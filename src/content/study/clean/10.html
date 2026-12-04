@@ -1,0 +1,120 @@
+<h2>리팩터링은 작은 걸음이다</h2>
+<p><strong>리팩터링</strong>은 겉으로 보이는 동작은 그대로 두고 코드 구조만 바꾸는 일이다(개념은 lang 12). 핵심은 &quot;동작을 바꾸지 않는다&quot;는 약속이고, 그 약속을 지키는 방법은 <strong>작은 단계 + 단계마다 확인</strong>이다. 한 번에 크게 바꾸면 테스트가 깨졌을 때 어느 변경이 원인인지 알 수 없고, 되돌리기도 어렵다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[테스트 통과] --&gt; B[작은 변경 하나]
+  B --&gt; C{테스트}
+  C -- 통과 --&gt; D[커밋]
+  D --&gt; B
+  C -- 실패 --&gt; E[되돌리기]
+  E --&gt; B
+</code></pre>
+<p><strong>두 모자</strong> 비유가 널리 쓰인다. 기능을 더하는 모자와 리팩터링하는 모자를 동시에 쓰지 않는다. 기능을 더하다 구조가 걸리면, 모자를 바꿔 먼저 리팩터링하고(테스트 통과 유지), 다시 모자를 바꿔 기능을 더한다. 커밋도 나눈다. 그래야 리뷰어가 &quot;이 커밋은 동작이 같아야 한다&quot;는 기준으로 볼 수 있다.</p>
+<p>편집기의 <strong>자동 리팩터링</strong>(IntelliJ 의 Extract Method·Rename·Change Signature·Inline, VS Code 의 Extract to function)은 손으로 고치는 것보다 안전하다. 도구가 사용처를 모두 찾아 함께 바꾸고, 지역 변수 캡처·반환값을 알아서 처리한다. 다만 문자열·리플렉션·프레임워크 규칙으로 쓰이는 곳은 도구도 못 본다(01).</p>
+<h2>자주 쓰는 기법</h2>
+<table>
+<thead>
+<tr>
+<th>기법</th>
+<th>무엇을</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>함수 추출 / 인라인</td>
+<td>이름 있는 함수로 빼기, 거꾸로 되돌리기</td>
+<td>매개변수 재대입·break·this(02)</td>
+</tr>
+<tr>
+<td>변수 추출 / 인라인</td>
+<td>식에 이름 붙이기</td>
+<td>단락 평가·부작용 식의 호출 횟수(02·03)</td>
+</tr>
+<tr>
+<td>이름 바꾸기</td>
+<td>변수·함수·클래스</td>
+<td>공개 API 는 이주 단계로</td>
+</tr>
+<tr>
+<td>함수 선언 바꾸기</td>
+<td>이름·매개변수 추가·삭제</td>
+<td>부르는 곳이 많으면 이주 단계로</td>
+</tr>
+<tr>
+<td>함수 옮기기</td>
+<td>데이터가 있는 클래스로</td>
+<td>기능 욕심 해소(09)</td>
+</tr>
+<tr>
+<td>클래스 추출</td>
+<td>함께 쓰이는 필드·메서드 무리를 새 클래스로</td>
+<td>큰 클래스 해소</td>
+</tr>
+<tr>
+<td>매개변수 객체 만들기</td>
+<td>늘 함께 다니는 값을 타입으로</td>
+<td>데이터 뭉치 해소</td>
+</tr>
+<tr>
+<td>임시 변수를 질의 함수로</td>
+<td><code>const base = qty * price</code> → <code>base()</code></td>
+<td>그 사이 상태가 바뀌면 값이 달라진다</td>
+</tr>
+<tr>
+<td>반복문 쪼개기</td>
+<td>한 반복문에서 두 가지를 계산 → 두 반복문</td>
+<td>한 번만 돌 수 있는 순회(생성기·Iterator·Stream)</td>
+</tr>
+<tr>
+<td>문장 밀어 옮기기</td>
+<td>관련 문장을 가까이 모으기</td>
+<td>부작용 있는 문장 사이를 넘으면 순서가 바뀐다</td>
+</tr>
+<tr>
+<td>단계 쪼개기</td>
+<td>파싱 단계와 계산 단계 나누기</td>
+<td>중간 자료 구조를 만든다</td>
+</tr>
+<tr>
+<td>조건을 다형성으로</td>
+<td>반복 switch → 클래스별 메서드</td>
+<td>기본 가지 보존(05·08)</td>
+</tr>
+<tr>
+<td>플래그 인자 없애기</td>
+<td><code>render(true)</code> → 두 함수</td>
+<td>부르는 곳의 true·false 뜻 확인</td>
+</tr>
+</tbody></table>
+<h2>기법마다 동작이 바뀌는 지점</h2>
+<p>리팩터링 기법 대부분은 몇 가지 조건에서만 동작을 바꾼다. 그 조건을 알면 안심하고 쓸 수 있다.</p>
+<p><strong>반복문 쪼개기</strong> — 배열은 몇 번이든 돌 수 있지만, 생성기(generator)·<code>Iterator</code>·Java <code>Stream</code> 은 <strong>한 번만</strong> 돈다.</p>
+<pre><code class="language-ts">function* rows() { yield 10; yield 20; yield 30; }
+const it = rows();
+let sum = 0, count = 0;
+for (const r of it) sum += r;     // 60
+for (const r of it) count++;      // 0 — 이미 다 돌았다
+</code></pre>
+<p>Java 에서는 이미 쓴 <code>Stream</code> 을 다시 쓰면 <code>IllegalStateException</code> 이 난다. 쪼개기 전에 순회 대상이 다시 돌 수 있는지 보고, 아니면 먼저 배열·리스트로 모은다.</p>
+<p><strong>문장 밀어 옮기기</strong> — <code>logs.push(count); count++;</code> 와 <code>count++; logs.push(count);</code> 는 기록되는 값이 다르다. 두 문장이 같은 상태를 읽거나 쓰면 순서를 바꿀 수 없다. 서로 무관한 문장(다른 변수만 쓰는 순수 계산)일 때만 자유롭게 옮긴다.</p>
+<p><strong>임시 변수를 질의 함수로</strong> — <code>const total = cart.total();</code> 을 쓰는 곳마다 <code>cart.total()</code> 로 바꾸면, 그 사이에 장바구니가 바뀌는 코드가 있을 때 값이 달라진다. 질의가 부작용이 없고 그 사이 상태가 변하지 않을 때만 같다.</p>
+<p><strong>함수 선언 바꾸기(TS 기본값 매개변수)</strong> — 매개변수를 추가하며 기본값을 주면(<code>function f(a: number, b: number = 10) { return a + b; }</code>) <code>undefined</code> 를 넘긴 호출은 기본값을 받지만, <code>null</code> 을 넘긴 호출은 <code>null</code> 을 그대로 받는다. <code>f(1)</code> 과 <code>f(1, undefined)</code> 는 11, <code>f(1, null)</code> 은 1 이 된다.</p>
+<h2>공개 API 를 바꾸는 이주 단계</h2>
+<p>부르는 곳이 많거나 다른 팀·프론트가 부르는 함수·API 는 한 번에 바꿀 수 없다. <strong>이주(migration) 단계</strong>로 나눈다.</p>
+<pre><code class="language-java">// 1단계: 새 메서드를 만들고 옛 메서드는 새 메서드를 부르게 한다
+@Deprecated(forRemoval = true)
+public Page&lt;Post&gt; list(int page) { return find(new PostQuery(page, 20)); }
+public Page&lt;Post&gt; find(PostQuery q) { ... }
+
+// 2단계: 부르는 곳을 하나씩 새 메서드로 옮긴다(커밋 여러 개)
+// 3단계: 아무도 옛 메서드를 부르지 않으면 지운다
+</code></pre>
+<p>REST API 도 같다. 새 칸·새 경로를 먼저 더하고, 프론트를 옮기고, 옛 것을 뺀다. 옛 것과 새 것이 <strong>함께 동작하는 기간</strong>이 있어야 배포 순서가 꼬여도 서비스가 깨지지 않는다(11 레거시 코드 다루기).</p>
+<h2>리팩터링과 성능, 그리고 언제 하나</h2>
+<p>함수를 추출하고 반복문을 쪼개면 &quot;느려지지 않나&quot; 걱정하기 쉽다. 대부분의 경우 차이는 측정되지 않을 만큼 작고, JIT·엔진 최적화가 함수 호출을 펼쳐 준다. 원칙은 <strong>먼저 읽기 좋게 만들고, 측정해서 느린 곳만 최적화</strong>하는 것이다. 구조가 깔끔하면 느린 곳을 찾고 고치기도 쉽다(perf).</p>
+<p>리팩터링하기 좋은 때는 다음과 같다.</p>
+<ul>
+<li>기능을 더하기 직전 — 새 기능이 들어갈 자리를 먼저 정리한다(&quot;변경을 쉽게 만든 다음, 쉬운 변경을 하라&quot;)</li>
+<li>버그를 고치기 직전 — 코드를 이해하려고 읽다가 이름을 바꾸고 함수를 뽑는다</li>
+<li>코드 리뷰 중 — 리뷰어가 이해하기 어려웠던 곳(12)</li>
+</ul>
+<p>반대로 곧 버릴 코드, 테스트가 전혀 없어 동작을 확인할 길이 없는 코드(먼저 테스트를 붙인다 — 11), 배포 직전의 급한 수정에는 리팩터링을 섞지 않는다.</p>

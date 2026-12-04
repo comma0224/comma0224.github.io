@@ -1,0 +1,95 @@
+<h2>구현 문제는 무엇을 보나</h2>
+<p>구현·시뮬레이션 문제는 특별한 알고리즘보다 <strong>요구한 규칙을 빠짐없이, 순서대로</strong> 코드로 옮기는 능력을 본다. 제한은 대개 작아(격자 50 × 50, 명령 1000개 등) 그대로 따라 해도 시간이 남는다. 대신 규칙이 길고 예외가 많아 <strong>한 줄을 잘못 읽으면 전부 틀린다</strong>.</p>
+<p>실전 순서는 이렇다.</p>
+<ol>
+<li>규칙을 번호 붙여 목록으로 다시 적는다(무엇이 먼저, 언제 멈춤, 경계에서 어떻게)</li>
+<li>상태를 무엇으로 들고 다닐지 정한다(위치·방향·판·시간)</li>
+<li>규칙 하나를 함수 하나로 옮긴다</li>
+<li>예제를 한 단계씩 출력해 손 계산과 맞춘다</li>
+</ol>
+<h2>격자와 방향 배열</h2>
+<p>격자 이동은 <strong>방향 배열</strong>로 쓴다. 상하좌우를 if 네 개로 쓰면 실수가 늘어난다.</p>
+<pre><code class="language-python">dr = [-1, 0, 1, 0]   # 위, 오른쪽, 아래, 왼쪽 (시계 방향 순서)
+dc = [0, 1, 0, -1]
+
+def inside(r, c):
+    return 0 &lt;= r &lt; n and 0 &lt;= c &lt; m
+
+d = 0                 # 위를 보고 시작
+d = (d + 1) % 4       # 오른쪽으로 90도 돌기
+d = (d + 3) % 4       # 왼쪽으로 90도 돌기 ((d - 1) % 4 와 같음)
+nr, nc = r + dr[d], c + dc[d]
+</code></pre>
+<p>방향을 <strong>시계 방향 순서</strong>로 적어 두면 회전이 <code>+1</code>·<code>-1</code> 나머지 연산 하나가 된다. 반대 방향은 <code>(d + 2) % 4</code> 다. 대각선까지 8방향이면 배열 길이를 8로 늘린다.</p>
+<p>행(r)은 아래로 갈수록 커지고 열(c)은 오른쪽으로 갈수록 커진다. 수학 좌표 (x, y)와 헷갈려 <code>grid[x][y]</code> 로 쓰는 실수가 흔하므로, 코드 전체에서 <strong><code>grid[행][열]</code></strong> 하나로 통일한다.</p>
+<h2>판 돌리기·뒤집기</h2>
+<p>2차원 리스트를 90도 돌리는 일은 자주 나온다. 파이썬은 <code>zip</code> 으로 짧게 쓸 수 있다.</p>
+<pre><code class="language-python">g = [[1, 2, 3],
+     [4, 5, 6]]
+cw  = [list(r) for r in zip(*g[::-1])]   # 시계 90도: [[4, 1], [5, 2], [6, 3]]
+ccw = [list(r) for r in zip(*g)][::-1]   # 반시계 90도: [[3, 6], [2, 5], [1, 4]]
+flip = [row[::-1] for row in g]          # 좌우 뒤집기
+</code></pre>
+<p><code>n × m</code> 판을 돌리면 <code>m × n</code> 이 된다. 정사각형만 생각하고 크기를 그대로 쓰면 직사각형 입력에서 틀린다. 인덱스로 직접 쓰면 시계 90도는 <code>new[c][n - 1 - r] = g[r][c]</code> 이다.</p>
+<h2>동시에 일어나는 일은 새 판에</h2>
+<p>&quot;모든 칸이 <strong>동시에</strong> 바뀐다&quot;는 규칙(퍼지기·생명 게임·물 흐름)에서 같은 판을 고치며 읽으면, 이미 바뀐 칸을 다시 읽어 결과가 달라진다.</p>
+<pre><code class="language-python">def step(g):
+    new = [row[:] for row in g]          # 읽기는 g, 쓰기는 new
+    for r in range(n):
+        for c in range(m):
+            if g[r][c] == 1:
+                for d in range(4):
+                    nr, nc = r + dr[d], c + dc[d]
+                    if inside(nr, nc) and g[nr][nc] == 0:
+                        new[nr][nc] = 1
+    return new
+</code></pre>
+<p>반대로 &quot;하나씩 차례로 움직인다&quot;는 규칙이면 같은 판을 바로 고쳐야 다음 것이 앞의 결과를 본다. 문제 문장에서 <strong>동시에인지 차례로인지</strong>를 먼저 찾는다.</p>
+<table>
+<thead>
+<tr>
+<th>규칙 문장</th>
+<th>판 처리</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>모든 칸이 동시에</td>
+<td>읽는 판과 쓰는 판을 나눈다</td>
+</tr>
+<tr>
+<td>번호 순서대로 하나씩</td>
+<td>같은 판을 바로 고친다</td>
+</tr>
+<tr>
+<td>움직인 뒤 겹치면 합친다</td>
+<td>새 판에 모은 뒤 겹침 처리</td>
+</tr>
+</tbody></table>
+<h2>시간·날짜 계산</h2>
+<p>시각은 <strong>가장 작은 단위 하나로 바꿔</strong> 계산하고 출력할 때 되돌린다.</p>
+<pre><code class="language-python">def to_min(s):                 # &#39;23:40&#39; → 1420
+    h, m = map(int, s.split(&#39;:&#39;))
+    return h * 60 + m
+
+t = (to_min(&#39;23:40&#39;) + 50) % (24 * 60)    # 하루를 넘으면 나머지
+print(f&#39;{t // 60:02d}:{t % 60:02d}&#39;)      # 00:30
+</code></pre>
+<p>요일은 7 로, 하루 안 시각은 1440 으로 나머지를 취한다. 달마다 일수가 다른 날짜는 일수 표를 리스트로 두고, 윤년(4의 배수, 100의 배수 제외, 400의 배수 포함)을 따로 처리한다. 파이썬 <code>datetime</code> 을 써도 된다.</p>
+<h2>실수를 줄이는 습관</h2>
+<ul>
+<li><strong>입력 크기와 출력 형식을 먼저 확인</strong>: 0 칸부터인지 1 칸부터인지, 출력이 <code>행 열</code> 순서인지</li>
+<li><strong>경계 검사를 함수로</strong>: <code>inside(r, c)</code> 를 한 번 만들어 모든 곳에서 쓴다</li>
+<li><strong>같은 동작은 함수 하나로</strong>: 네 방향 코드를 복사해 붙이면 한 곳만 고치고 나머지를 빠뜨린다</li>
+<li><strong>단계별 출력으로 확인</strong>: 예제를 한 턴씩 찍어 손 계산과 비교하고, 제출 전에 디버그 출력을 지운다</li>
+<li><strong>종료 조건을 정확히</strong>: &quot;N 번 뒤&quot;, &quot;더 바뀌지 않을 때까지&quot;, &quot;밖으로 나가면&quot; 중 무엇인지</li>
+</ul>
+<pre><code class="language-mermaid">flowchart TD
+  A[규칙 목록으로 다시 적기] --&gt; B[상태 정하기 위치·방향·판]
+  B --&gt; C[규칙마다 함수]
+  C --&gt; D{동시에? 차례로?}
+  D --&gt;|동시에| E[새 판에 쓰기]
+  D --&gt;|차례로| F[같은 판 바로 고치기]
+  E --&gt; G[예제를 단계별 출력으로 확인]
+  F --&gt; G
+</code></pre>
+<p>구현 문제는 시간 복잡도보다 <strong>읽기 실수</strong>가 점수를 깎는다. 서두르지 말고 규칙을 다시 적는 1…2분이 디버깅 30분을 아낀다.</p>

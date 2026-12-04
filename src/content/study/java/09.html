@@ -1,0 +1,154 @@
+<h2>스레드 만들고 기다리기</h2>
+<p>스레드·경쟁 상태·교착 상태의 개념은 os 03·05·06 과 lang 11 에서 다뤘다. 이 목차는 Java 코드에서 그 문제가 어떻게 생기고 어떻게 막는지를 본다. 직접 <code>Thread</code> 를 만드는 일은 실무에서 드물고(10 목차의 실행기를 쓴다), 여기서는 원리를 보기 위해 쓴다.</p>
+<pre><code class="language-java">Thread t = new Thread(() -&gt; System.out.println(&quot;in &quot; + Thread.currentThread().getName()), &quot;worker&quot;);
+t.run();     // 새 스레드가 아니다 — 지금 스레드(main)에서 그냥 메서드를 부른다: &quot;in main&quot;
+t.start();   // 새 스레드를 만들어 그 안에서 run 을 실행: &quot;in worker&quot;
+t.join();    // worker 가 끝날 때까지 기다린다
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>상태(<code>getState()</code>)</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>NEW</code></td>
+<td>만들었지만 <code>start()</code> 전</td>
+</tr>
+<tr>
+<td><code>RUNNABLE</code></td>
+<td>실행 중이거나 실행 대기</td>
+</tr>
+<tr>
+<td><code>BLOCKED</code></td>
+<td><code>synchronized</code> 자물쇠를 기다림</td>
+</tr>
+<tr>
+<td><code>WAITING</code>·<code>TIMED_WAITING</code></td>
+<td><code>join</code>·<code>wait</code>·<code>sleep</code> 등으로 기다림</td>
+</tr>
+<tr>
+<td><code>TERMINATED</code></td>
+<td><code>run</code> 이 끝남 — 다시 <code>start()</code> 하면 <code>IllegalThreadStateException</code></td>
+</tr>
+</tbody></table>
+<p><code>main</code> 이 끝나도 데몬이 아닌 스레드가 남아 있으면 JVM 은 끝나지 않는다. 배경 정리 작업처럼 JVM 종료를 막지 않아야 할 스레드는 <code>setDaemon(true)</code> 로 만든다.</p>
+<h2>경쟁 상태 — count++ 은 한 번에 일어나지 않는다</h2>
+<pre><code class="language-java">static int count = 0;
+Runnable r = () -&gt; { for (int i = 0; i &lt; 100_000; i++) count++; };
+Thread a = new Thread(r), b = new Thread(r);
+a.start(); b.start(); a.join(); b.join();
+System.out.println(count);    // 200000 이 나온다는 보장이 없다 — 예: 194973
+</code></pre>
+<p><code>count++</code> 은 <strong>읽기 → 1 더하기 → 쓰기</strong> 세 단계다. 두 스레드가 같은 값을 읽고 각자 더해 쓰면 한 번의 증가가 사라진다(lost update). 실행할 때마다 결과가 다르고, 테스트에서 우연히 맞게 나오기도 해 찾기 어렵다.</p>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant A as 스레드 A
+  participant M as count
+  participant B as 스레드 B
+  A-&gt;&gt;M: 읽기 (5)
+  B-&gt;&gt;M: 읽기 (5)
+  A-&gt;&gt;M: 쓰기 (6)
+  B-&gt;&gt;M: 쓰기 (6) — A 의 증가가 사라짐
+</code></pre>
+<p>웹 서버에서 이 문제가 가장 자주 나오는 곳은 <strong>Spring 빈의 필드</strong>다. <code>@Service</code>·<code>@RestController</code> 빈은 기본으로 하나(싱글턴)만 만들어져 모든 요청 스레드가 함께 쓴다. 요청마다 다른 값을 필드에 담으면 다른 사용자의 값과 섞인다.</p>
+<pre><code class="language-java">@Service
+public class ReportService {
+    private Member current;                      // 위험: 모든 요청이 같은 필드를 공유
+    public Report make(Member m) {
+        current = m;                              // 다른 요청이 그 사이 current 를 덮어쓸 수 있다
+        return build();                           // 남의 정보로 보고서가 만들어질 수 있다
+    }
+}
+</code></pre>
+<p>요청마다 다른 값은 <strong>지역 변수·매개변수</strong>로 넘긴다. 빈의 필드는 다른 빈(의존성)과 설정처럼 바뀌지 않는 것만 둔다. 같은 까닭으로 <code>HashMap</code>·<code>ArrayList</code>·<code>SimpleDateFormat</code> 처럼 스레드 안전하지 않은 객체를 static 이나 빈 필드에 두고 여러 요청이 고치면 안 된다(<code>DateTimeFormatter</code> 는 불변이라 안전하다).</p>
+<h2>synchronized — 한 번에 한 스레드만</h2>
+<p><code>synchronized</code> 는 객체마다 있는 <strong>모니터 자물쇠</strong>를 잡아 한 번에 한 스레드만 들어가게 한다.</p>
+<pre><code class="language-java">static synchronized void inc() { safe++; }      // static 메서드: 클래스 객체(C09.class)를 잠근다
+synchronized void add() { total++; }             // 인스턴스 메서드: this 를 잠근다
+void add2() {
+    synchronized (lock) { total++; }             // 블록: 지정한 객체를 잠근다 — 범위를 좁힐 수 있다
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>성질</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>상호 배제</td>
+<td>같은 자물쇠를 쓰는 블록끼리만 막는다 — 다른 객체를 잠그면 서로 막지 않는다</td>
+</tr>
+<tr>
+<td>가시성</td>
+<td>자물쇠를 풀 때 쓴 값은, 같은 자물쇠를 잡는 다음 스레드에게 보인다</td>
+</tr>
+<tr>
+<td>재진입</td>
+<td>이미 잡은 스레드는 같은 자물쇠를 또 잡을 수 있다(자기 자신에게 막히지 않음)</td>
+</tr>
+<tr>
+<td>비용</td>
+<td>경쟁이 심하면 기다림이 생긴다 — 블록은 짧게, 안에서 I/O 하지 않기</td>
+</tr>
+</tbody></table>
+<p>읽기와 쓰기를 <strong>모두</strong> 같은 자물쇠로 감싸야 한다. 쓰기만 <code>synchronized</code> 로 하고 읽기는 그냥 하면, 읽는 스레드가 오래된 값이나 반쯤 바뀐 상태를 볼 수 있다. 또 자물쇠는 <strong>같은 객체</strong>여야 한다. 요청마다 <code>new Object()</code> 를 잠그면 아무것도 막지 못한다.</p>
+<h2>volatile 과 가시성</h2>
+<p>멀티코어 CPU 와 JIT 는 성능을 위해 값을 레지스터·캐시에 두고 명령 순서를 바꾼다. 그래서 한 스레드가 바꾼 값이 다른 스레드에 <strong>언제 보일지</strong> 보장되지 않는다. 대표적인 증상은 멈춤 깃발이다.</p>
+<pre><code class="language-java">private volatile boolean running = true;   // volatile 이 없으면 아래 반복이 끝나지 않을 수 있다
+void loop() { while (running) { work(); } }
+void stop() { running = false; }           // 다른 스레드가 부른다
+</code></pre>
+<p><code>volatile</code> 은 그 변수의 읽기·쓰기를 늘 메인 메모리 기준으로 보이게 하고 앞뒤 명령 순서 바꾸기를 막는다(Java 메모리 모델의 happens-before 관계). 하지만 <strong>원자성은 주지 않는다</strong>. <code>volatile int count; count++;</code> 는 여전히 세 단계라 경쟁 상태가 그대로다. 정리하면 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>도구</th>
+<th>가시성</th>
+<th>원자성(여러 단계를 한 덩어리로)</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>아무것도 없음</td>
+<td>없음</td>
+<td>없음</td>
+<td>한 스레드만 쓰는 값</td>
+</tr>
+<tr>
+<td><code>volatile</code></td>
+<td>있음</td>
+<td>없음(읽기 하나·쓰기 하나만)</td>
+<td>멈춤 깃발, 한 번 쓰고 여럿이 읽는 값</td>
+</tr>
+<tr>
+<td><code>synchronized</code></td>
+<td>있음</td>
+<td>있음</td>
+<td>여러 필드를 함께 바꾸기, 검사 후 행동</td>
+</tr>
+<tr>
+<td><code>AtomicInteger</code> 등(10 목차)</td>
+<td>있음</td>
+<td>있음(한 변수)</td>
+<td>카운터</td>
+</tr>
+<tr>
+<td>불변 객체 + <code>final</code> 필드</td>
+<td>있음(생성 뒤)</td>
+<td>바꿀 일이 없음</td>
+<td>설정·값 객체 — 가장 단순한 안전</td>
+</tr>
+</tbody></table>
+<h2>중단과 교착 상태</h2>
+<p>Java 에서 스레드를 강제로 죽이는 안전한 방법은 없다(<code>stop()</code> 은 막혔다). 대신 <code>interrupt()</code> 로 <strong>멈춰 달라고 요청</strong>하고, 스레드가 그것을 확인해 스스로 끝낸다. <code>sleep</code>·<code>wait</code>·<code>join</code> 중에 중단되면 <code>InterruptedException</code> 이 나고 중단 표시는 <strong>지워진다</strong>. 그래서 잡았을 때 할 수 있는 일을 하지 못하면 표시를 되살려 위로 알린다.</p>
+<pre><code class="language-java">try {
+    Thread.sleep(1000);
+} catch (InterruptedException e) {
+    Thread.currentThread().interrupt();   // 표시를 되살린다 — 삼키면 종료 요청이 사라진다
+    return;                                // 하던 일을 정리하고 끝낸다
+}
+</code></pre>
+<p><strong>교착 상태</strong>는 두 스레드가 서로 상대가 쥔 자물쇠를 기다릴 때 생긴다. 스레드 A 가 <code>lockA</code> 를 잡고 <code>lockB</code> 를, 스레드 B 가 <code>lockB</code> 를 잡고 <code>lockA</code> 를 기다리면 둘 다 영원히 멈춘다. 가장 흔한 예방은 <strong>자물쇠를 잡는 순서를 모든 곳에서 같게</strong> 하는 것이다(예: 계좌 이체에서 id 가 작은 계좌부터 잠근다). 멈춘 서버에서는 <code>jstack &lt;pid&gt;</code> 나 <code>jcmd &lt;pid&gt; Thread.print</code> 로 스레드 덤프를 떠 <code>BLOCKED</code> 상태와 &quot;Found one Java-level deadlock&quot; 을 찾는다. DB 의 교착 상태는 sqlp·db 과목에서 다뤘다.</p>

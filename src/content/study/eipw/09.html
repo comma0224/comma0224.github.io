@@ -1,0 +1,219 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 Q-Net 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>소프트웨어 개발 방법론</h2>
+<p><strong>개발 방법론</strong>은 소프트웨어를 만드는 절차·기법·산출물을 체계로 정리한 것이다. 시험에는 방법론 이름과 중심 개념을 짝짓는 문제가 나온다. 생명주기 모델과 애자일은 01 목차, 공학적 원리는 swe 과목을 참고한다.</p>
+<table>
+<thead>
+<tr>
+<th>방법론</th>
+<th>중심</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>구조적 방법론</td>
+<td>처리(프로세스)</td>
+<td>자료 흐름도, 하향식 분해, 분할과 정복</td>
+</tr>
+<tr>
+<td>정보공학 방법론</td>
+<td>데이터</td>
+<td>기업 전체 정보 전략부터. 정보 전략 계획 → 업무 영역 분석 → 업무 시스템 설계 → 업무 시스템 구축</td>
+</tr>
+<tr>
+<td>객체지향 방법론</td>
+<td>객체</td>
+<td>데이터와 기능을 묶은 객체, 상속·재사용</td>
+</tr>
+<tr>
+<td>컴포넌트 기반(CBD)</td>
+<td>컴포넌트</td>
+<td>만들어 둔 부품을 조립. 재사용으로 생산성·품질 향상</td>
+</tr>
+<tr>
+<td>애자일</td>
+<td>고객·변화</td>
+<td>짧은 반복, 작동하는 소프트웨어</td>
+</tr>
+<tr>
+<td>제품 계열 방법론</td>
+<td>공통 기능</td>
+<td>비슷한 제품군(임베디드)에 공통 부분을 재사용. 영역공학과 응용공학</td>
+</tr>
+</tbody></table>
+<p><strong>소프트웨어 재사용</strong>은 이미 만든 소프트웨어를 다시 쓰는 것이다. 블록(모듈)을 조립하는 <strong>합성 중심</strong>(부품 조립)과, 추상화된 패턴을 구체화해 새 프로그램을 만드는 <strong>생성 중심</strong>(패턴 구성)이 있다.</p>
+<p><strong>소프트웨어 재공학</strong>은 기존 시스템을 버리지 않고 개선해 유지보수성을 높이는 것이다. 과정은 <strong>분석 → 재구성 → 역공학 → 이관</strong>이다. <strong>역공학</strong>(Reverse Engineering)은 완성된 코드에서 거꾸로 설계 정보·문서를 뽑아내는 것이고, <strong>이관</strong>(Migration)은 다른 운영 환경으로 옮기는 것이다.</p>
+<p><strong>CASE</strong>(Computer Aided Software Engineering)는 개발 과정을 자동화하는 도구다. 요구 분석·설계를 돕는 <strong>상위 CASE</strong>, 코드 생성·테스트를 돕는 <strong>하위 CASE</strong>, 둘을 아우르는 <strong>통합 CASE</strong> 가 있다.</p>
+<p><strong>테일러링</strong>(Tailoring)은 표준 방법론을 프로젝트 특성에 맞게 고치는 일이다. 고려 사항은 내부 요건(목표 환경, 요구사항, 프로젝트 규모, 보유 기술)과 외부 요건(법적 제약, 표준 품질 기준)으로 나뉜다.</p>
+<p><strong>소프트웨어 개발 프레임워크</strong>는 공통 기능을 미리 만들어 둔 반제품 같은 틀이다(Spring, 전자정부 표준 프레임워크, .NET). 특성은 <strong>모듈화</strong>, <strong>재사용성</strong>, <strong>확장성</strong>, <strong>제어의 역흐름</strong>(IoC — 개발자 코드를 프레임워크가 불러 줌)이다. 라이브러리는 개발자가 부르고, 프레임워크는 개발자 코드를 부른다는 점이 다르다.</p>
+<h2>비용 산정: LOC 와 인월</h2>
+<p>비용 산정 기법은 <strong>하향식</strong>(경험 많은 전문가가 전체를 보고 판단 — 전문가 감정, <strong>델파이 기법</strong>: 여러 전문가 의견을 조정자가 익명으로 모아 반복 조율)과 <strong>상향식</strong>(작은 작업 단위부터 쌓아 올림 — LOC 기법, 개발 단계별 인월수 기법, 수학적 산정 기법)으로 나뉜다.</p>
+<p><strong>LOC</strong>(Lines Of Code) 기법은 원시 코드 줄 수의 낙관치·중간치·비관치를 정해 예측치를 구한다.</p>
+<blockquote>
+<p>예측치 = (낙관치 + 4 × 중간치 + 비관치) / 6</p>
+</blockquote>
+<p>예측한 줄 수로 다음을 계산한다. <strong>인월</strong>(Man-Month)은 한 사람이 한 달 동안 하는 일의 양이다.</p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>식</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>노력(인월)</td>
+<td>개발 기간 × 투입 인원 = LOC / 1인당 월평균 생산 코드 줄 수</td>
+</tr>
+<tr>
+<td>개발 비용</td>
+<td>노력(인월) × 1인당 월평균 인건비</td>
+</tr>
+<tr>
+<td>개발 기간</td>
+<td>노력(인월) / 투입 인원</td>
+</tr>
+<tr>
+<td>생산성</td>
+<td>LOC / 노력(인월)</td>
+</tr>
+</tbody></table>
+<p>예: 예상 코드 30,000줄, 개발자 5명, 1인당 월 300줄을 만든다면 노력은 30,000 / 300 = <strong>100 인월</strong>, 개발 기간은 100 / 5 = <strong>20개월</strong>이다. 1인당 월 인건비가 500만 원이면 비용은 100 × 500만 = 5억 원이다.</p>
+<p><strong>개발 단계별 인월수</strong>(Effort Per Task) 기법은 LOC 기법을 보완해 생명주기 단계(분석·설계·구현·테스트)별로 노력을 따로 산정한다.</p>
+<p>사람을 더 넣는다고 기간이 비례해서 줄지는 않는다. 늦어진 프로젝트에 인력을 더하면 의사소통·교육 비용이 늘어 더 늦어진다는 것이 <strong>브룩스의 법칙</strong>이다.</p>
+<h2>수학적 산정: COCOMO · Putnam · FP</h2>
+<p><strong>COCOMO</strong>(Constructive Cost Model)는 보헴(Boehm)이 제안한 모델로, LOC 를 기반으로 프로그램 유형에 따라 다른 식을 적용해 노력(인월)을 구한다.</p>
+<table>
+<thead>
+<tr>
+<th>유형</th>
+<th>규모</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>조직형(Organic)</td>
+<td>5만(50 KDSI) 라인 이하</td>
+<td>사무 처리용, 업무용, 과학용</td>
+</tr>
+<tr>
+<td>반분리형(Semi-Detached)</td>
+<td>30만(300 KDSI) 라인 이하</td>
+<td>운영체제, 데이터베이스 관리 시스템</td>
+</tr>
+<tr>
+<td>내장형(Embedded)</td>
+<td>30만 라인 이상</td>
+<td>신호기 제어, 미사일 유도 같은 초대형 규모 트랜잭션 처리</td>
+</tr>
+</tbody></table>
+<p>(KDSI 는 전달된 원시 코드 1,000줄.) 같은 줄 수라도 조직형 → 반분리형 → 내장형으로 갈수록 노력이 많이 든다. 세부 정도에 따라 <strong>기본형</strong>(Basic), <strong>중간형</strong>(Intermediate — 15가지 비용 요소 반영), <strong>발전형</strong>(Detailed — 단계별로 비용 요소 적용)으로 나눈다.</p>
+<p><strong>Putnam 모형</strong>은 생명주기 전 과정 동안 사용될 노력의 분포를 예상하는 모형으로, <strong>Rayleigh-Norden 곡선</strong>을 기초로 한다. 대형 프로젝트에 맞으며, 이를 자동화한 도구가 <strong>SLIM</strong> 이다.</p>
+<p><strong>기능 점수</strong>(FP, Function Point)는 코드 줄 수가 아니라 <strong>기능</strong>의 수와 복잡도로 규모를 잰다. 언어에 따라 줄 수가 달라지는 문제를 피할 수 있다. 기능 유형은 외부 입력, 외부 출력, 외부 조회, 내부 논리 파일, 외부 인터페이스 파일이다. FP 를 자동화한 도구가 <strong>ESTIMACS</strong> 다.</p>
+<h2>일정 관리와 위험 관리</h2>
+<p>프로젝트 관리의 대상은 <strong>3P</strong> — <strong>People</strong>(사람, 가장 중요), <strong>Problem</strong>(문제 인식), <strong>Process</strong>(작업 계획)다. 일을 계층적으로 잘게 나눈 <strong>WBS</strong>(작업 분할 구조도)를 만들고, 그 작업들로 일정을 짠다.</p>
+<p><strong>PERT</strong>(Program Evaluation and Review Technique)는 작업 시간이 불확실할 때 낙관치(a)·보통치(m)·비관치(b) 세 값으로 기대 시간을 구한다.</p>
+<blockquote>
+<p>기대 시간 = (a + 4m + b) / 6,  분산 = ((b − a) / 6)²</p>
+</blockquote>
+<p>예: a = 4일, m = 6일, b = 14일이면 기대 시간은 (4 + 24 + 14) / 6 = 7일이다.</p>
+<p><strong>CPM</strong>(Critical Path Method)은 작업과 순서를 노드·간선으로 그려 <strong>임계 경로</strong>(Critical Path — 시작부터 끝까지 가장 긴 경로)를 찾는다. 임계 경로의 길이가 프로젝트 최소 완료 기간이며, 이 경로의 작업이 늦어지면 전체가 늦어진다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  S((시작)) --&gt;|A 3일| X((1))
+  S --&gt;|B 5일| Y((2))
+  X --&gt;|C 4일| E((끝))
+  Y --&gt;|D 4일| E
+</code></pre>
+<p>위 그림에서 경로 A→C 는 7일, B→D 는 9일이므로 임계 경로는 B→D, 최소 완료 기간은 9일이다. A→C 에는 2일의 여유가 있다.</p>
+<p><strong>간트 차트</strong>(Gantt Chart)는 작업을 막대로 시간축 위에 그려 각 작업의 시작·끝·기간을 보여 주는 <strong>시간선 차트</strong>다. 작업 사이 의존 관계는 잘 드러나지 않는다.</p>
+<p><strong>위험 관리</strong>는 <strong>위험 식별 → 위험 분석·평가 → 위험 관리 계획(대응) → 위험 감시</strong> 순서로 진행한다. 대응 전략은 회피, 전가, 완화, 수용이 있다. 소프트웨어 프로젝트의 대표적인 위험은 <strong>인력 부족</strong>, 예산 관리 실패, <strong>요구사항 변경</strong>이다.</p>
+<h2>프로세스 표준과 성숙도 모델</h2>
+<table>
+<thead>
+<tr>
+<th>표준·모델</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ISO/IEC 12207</td>
+<td>소프트웨어 생명주기 프로세스 표준. 기본(획득·공급·개발·운영·유지보수) · 지원(문서화·형상 관리·품질 보증·검증·확인 등) · 조직(관리·기반 구조·개선·교육) 생명주기 프로세스</td>
+</tr>
+<tr>
+<td>CMMI</td>
+<td>조직의 소프트웨어 개발 능력 성숙도 평가 모델(카네기 멜런 SEI)</td>
+</tr>
+<tr>
+<td>SPICE(ISO/IEC 15504)</td>
+<td>소프트웨어 프로세스 평가·개선 국제 표준</td>
+</tr>
+</tbody></table>
+<p><strong>CMMI 성숙도 5단계</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>이름</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>초기(Initial)</td>
+<td>정해진 절차 없음, 개인 능력에 의존</td>
+</tr>
+<tr>
+<td>2</td>
+<td>관리(Managed)</td>
+<td>프로젝트 단위로 계획·관리</td>
+</tr>
+<tr>
+<td>3</td>
+<td>정의(Defined)</td>
+<td>조직 차원의 표준 프로세스</td>
+</tr>
+<tr>
+<td>4</td>
+<td>정량적 관리(Quantitatively Managed)</td>
+<td>프로세스를 수치로 측정·통제</td>
+</tr>
+<tr>
+<td>5</td>
+<td>최적화(Optimizing)</td>
+<td>프로세스를 지속적으로 개선</td>
+</tr>
+</tbody></table>
+<p><strong>SPICE 프로세스 수행 능력 6단계</strong>(0~5):</p>
+<table>
+<thead>
+<tr>
+<th>수준</th>
+<th>이름</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>불완전(Incomplete)</td>
+</tr>
+<tr>
+<td>1</td>
+<td>수행(Performed)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>관리(Managed)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>확립(Established)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>예측(Predictable)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>최적화(Optimizing)</td>
+</tr>
+</tbody></table>
+<p>CMMI 는 1단계부터 5단계, SPICE 는 0단계부터 5단계라는 차이를 기억해 둔다. 두 모델 모두 마지막 단계는 &quot;최적화&quot;다.</p>

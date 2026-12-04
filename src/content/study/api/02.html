@@ -1,0 +1,149 @@
+<h2>주소는 자원을 가리킨다</h2>
+<p>REST 식 API 에서 URL 은 <strong>무엇</strong>(자원)을 가리키고, <strong>어떻게</strong>(읽기·만들기·지우기)는 메서드가 맡는다. 기본 규칙은 web 08 에서 본 그대로다 — 명사, 복수형, 소문자와 하이픈. 이 목차는 그 규칙을 실제로 적용하다 갈리는 경우를 다룬다.</p>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>주소</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>글 모음</td>
+<td><code>/posts</code></td>
+<td>모음은 복수형</td>
+</tr>
+<tr>
+<td>글 하나</td>
+<td><code>/posts/7</code></td>
+<td>모음 안의 하나는 식별자로</td>
+</tr>
+<tr>
+<td>7번 글의 댓글 모음</td>
+<td><code>/posts/7/comments</code></td>
+<td>댓글이 글에 딸려 있어 글 없이 의미가 없음</td>
+</tr>
+<tr>
+<td>댓글 하나</td>
+<td><code>/comments/31</code></td>
+<td>댓글 id 만으로 하나가 정해지면 짧게</td>
+</tr>
+<tr>
+<td>내 정보</td>
+<td><code>/me</code></td>
+<td>로그인한 사람 자신을 가리키는 별칭</td>
+</tr>
+<tr>
+<td>내 알림 설정</td>
+<td><code>/me/notification-settings</code></td>
+<td>한 사람에게 하나뿐인 자원은 단수</td>
+</tr>
+</tbody></table>
+<p>한 사람에게 하나뿐인 자원(내 설정·내 프로필)은 <code>/me/settings</code> 처럼 <strong>단수 하위 자원</strong>으로 두고 id 를 붙이지 않는다. 모음이 아니기 때문이다.</p>
+<h2>계층은 얕게, 관계는 쿼리로</h2>
+<p>중첩 주소는 &#39;딸려 있음&#39; 을 보여 주지만 깊어지면 쓰기 어렵다. 댓글 하나를 지우는데 <code>/communities/dev/posts/7/comments/31</code> 처럼 상위 id 를 모두 알아야 한다면, 화면은 댓글 id 하나만 들고 있을 때 곤란해진다.</p>
+<pre><code class="language-text">나쁜 예   DELETE /communities/dev/posts/7/comments/31
+좋은 예   DELETE /comments/31                        ← 댓글 id 만으로 충분
+목록      GET    /posts/7/comments                   ← 어느 글의 댓글인지는 의미가 있음
+걸러 보기 GET    /comments?author=nick&amp;sort=latest   ← 관계·조건은 쿼리로
+</code></pre>
+<p>기준은 간단하다. <strong>하나를 가리키는 데 꼭 필요한 것만 경로에</strong>, 걸러 보기·정렬·쪽 번호처럼 &#39;같은 모음을 다르게 보는 것&#39; 은 <strong>쿼리 문자열</strong>에 둔다. 경로가 다르면 다른 자원, 쿼리가 다르면 같은 자원의 다른 모습이라고 생각하면 된다.</p>
+<h2>값을 어디에 넣나</h2>
+<p>요청에 담는 값은 네 곳에 들어갈 수 있다. 자리마다 성질이 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>자리</th>
+<th>예</th>
+<th>알맞은 값</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>경로</td>
+<td><code>/posts/7</code></td>
+<td>자원을 가리키는 식별자</td>
+<td>로그·브라우저 기록에 남는다</td>
+</tr>
+<tr>
+<td>쿼리</td>
+<td><code>?page=2&amp;tag=java</code></td>
+<td>걸러 보기·정렬·쪽</td>
+<td>로그에 남는다, 길이 한계가 있다</td>
+</tr>
+<tr>
+<td>본문</td>
+<td><code>{&quot;title&quot;: &quot;…&quot;}</code></td>
+<td>만들거나 바꿀 내용</td>
+<td>GET 에는 본문을 쓰지 않는다</td>
+</tr>
+<tr>
+<td>헤더</td>
+<td><code>Authorization</code>, <code>Accept-Language</code></td>
+<td>요청 전체에 걸친 정보(인증·언어·멱등 키)</td>
+<td>자원 식별에 쓰지 않는다</td>
+</tr>
+</tbody></table>
+<p>비밀번호·토큰·API 키를 주소에 넣으면 안 된다. 주소는 nginx 접근 로그, 브라우저 기록, <code>Referer</code> 헤더, 공유한 링크로 퍼진다. 비밀은 헤더나 본문에 둔다. 검색어처럼 길거나 복잡한 조건은 쿼리로 시작하되, 정말 길어지면 <code>POST /posts/search</code> 처럼 본문으로 받는 것을 고려한다.</p>
+<h2>식별자 고르기</h2>
+<table>
+<thead>
+<tr>
+<th>식별자</th>
+<th>예</th>
+<th>좋은 점</th>
+<th>아쉬운 점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>순번 숫자</td>
+<td><code>/posts/1024</code></td>
+<td>짧고 정렬됨</td>
+<td>전체 개수·가입 속도가 드러나고, 다음 번호를 쉽게 짐작</td>
+</tr>
+<tr>
+<td>UUID·무작위</td>
+<td><code>/files/3f9c…</code></td>
+<td>짐작 불가, 서버 여러 대가 따로 만들어도 겹치지 않음</td>
+<td>길고 사람이 읽기 어려움</td>
+</tr>
+<tr>
+<td>슬러그(이름)</td>
+<td><code>/communities/dev</code></td>
+<td>읽기 좋고 기억하기 쉬움</td>
+<td>이름을 바꾸면 주소가 깨짐</td>
+</tr>
+</tbody></table>
+<p>짐작하기 어려운 id 를 쓴다고 권한 검사를 생략해도 되는 것은 아니다. <code>/notes/1025</code> 를 넣어 남의 메모가 보인다면 id 모양이 아니라 <strong>권한 검사가 빠진 것</strong>이 문제다(07 목차). 슬러그는 바꾸지 않을 이름에만 쓴다 — 예시 서비스의 커뮤니티 주소처럼 &quot;한 번 정하면 바꾸지 않는다&quot; 는 규칙을 함께 둔다.</p>
+<h2>동작과 이름 규칙</h2>
+<p>모든 일이 &#39;만들기·읽기·바꾸기·지우기&#39; 에 들어맞지는 않는다. 동작을 표현하는 흔한 방법은 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>동작</th>
+<th>방법</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>추천하기·취소</td>
+<td>하위 자원 만들기·지우기</td>
+<td><code>PUT /posts/7/like</code> · <code>DELETE /posts/7/like</code></td>
+</tr>
+<tr>
+<td>상태 바꾸기</td>
+<td>필드 바꾸기</td>
+<td><code>PATCH /posts/7</code> <code>{&quot;hidden&quot;: true}</code></td>
+</tr>
+<tr>
+<td>한 번 하는 일</td>
+<td>동작 자원 만들기</td>
+<td><code>POST /mails/verification</code> · <code>POST /exports</code></td>
+</tr>
+<tr>
+<td>정말 동사뿐</td>
+<td>끝에 동사 하나(예외로)</td>
+<td><code>POST /notes/7/restore</code></td>
+</tr>
+</tbody></table>
+<p>예외를 쓰더라도 <strong>한 API 안에서 같은 방식</strong>을 지키는 것이 중요하다. 그 밖에 정해 둘 소소한 규칙은 끝 슬래시(<code>/posts/</code> 와 <code>/posts</code> 를 같게 볼지 — 하나로 정하고 다른 쪽은 거절하거나 넘겨준다), 대소문자(소문자만), 접두어다. 예시 서비스처럼 nginx 가 <code>/api</code> 를 떼고 넘기거나, <code>/me/**</code>·<code>/staff/**</code> 처럼 경로 앞부분으로 권한 묶음을 나누는 방식도 주소 설계의 일부다. 앞부분으로 권한을 나누면 필터 하나가 묶음 전체를 지킬 수 있지만, 경로를 비교하기 전에 <code>%2F</code>·<code>//</code>·<code>;</code> 같은 변형을 컨트롤러와 같은 방식으로 정리해야 우회되지 않는다.</p>

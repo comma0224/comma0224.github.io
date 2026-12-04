@@ -1,0 +1,103 @@
+<h2>많이 넣기</h2>
+<p>행을 하나씩 INSERT 하면 행마다 네트워크 왕복·문장 파싱·커밋(디스크에 로그 쓰기)이 따라온다. 10만 행을 autocommit 으로 하나씩 넣으면 커밋만 10만 번이다. 대량으로 넣을 때 줄이는 것은 이 <strong>고정 비용의 횟수</strong>다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>줄이는 것</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>여러 행 VALUES <code>INSERT … VALUES (…), (…), …</code></td>
+<td>왕복·파싱</td>
+<td>한 문장에 수백…수천 행</td>
+</tr>
+<tr>
+<td>트랜잭션으로 묶어 N 행마다 COMMIT</td>
+<td>커밋 횟수</td>
+<td>너무 크게 묶으면 긴 트랜잭션</td>
+</tr>
+<tr>
+<td>드라이버 배치(JDBC <code>addBatch</code>)</td>
+<td>왕복</td>
+<td>드라이버 설정에 따라 여러 행 VALUES 로 다시 쓰기도</td>
+</tr>
+<tr>
+<td><code>LOAD DATA [LOCAL] INFILE</code></td>
+<td>거의 모든 것</td>
+<td>파일에서 바로 — 가장 빠름, 권한·보안 설정 필요</td>
+</tr>
+</tbody></table>
+<p>묶음 크기는 &quot;클수록 좋다&quot; 가 아니다. 한 문장이 너무 크면 <code>max_allowed_packet</code> 에 걸리고, 한 트랜잭션이 너무 크면 잠금과 되돌리기 기록이 커지고 복제본에 한꺼번에 전달되어 지연이 생긴다. 보통 <strong>수백…수천 행 단위로 커밋</strong>하며, 실제 데이터로 몇 가지 크기를 재 보고 정한다.</p>
+<p>빈 표에 아주 많은 행을 처음 채울 때는 보조 인덱스를 나중에 만드는 편이 빠를 수 있다. 행마다 여러 인덱스를 고치는 것보다 다 넣은 뒤 한 번에 정렬해 인덱스를 만드는 것이 싸기 때문이다. 다만 UNIQUE 검사가 필요한 칸은 처음부터 두어 잘못된 데이터를 막는다.</p>
+<p>같은 키가 있으면 갱신하는 대량 upsert 는 <code>INSERT … ON DUPLICATE KEY UPDATE</code> 를 여러 행 VALUES 와 함께 쓴다.</p>
+<pre><code class="language-sql">INSERT INTO daily_sales (day, category, cnt, amount)
+VALUES (&#39;2026-10-22&#39;, &#39;도서&#39;, 12, 120000), (&#39;2026-10-22&#39;, &#39;음반&#39;, 5, 40000)
+ON DUPLICATE KEY UPDATE cnt = VALUES(cnt), amount = VALUES(amount);
+</code></pre>
+<p>새로 넣으려던 값을 가리키는 <code>VALUES(칸)</code> 문법은 MariaDB 에서 쓰이고(10.3.3 부터 <code>VALUE(칸)</code> 도 같은 뜻), MySQL 8.0 은 이 문법을 줄여 나가며 <code>AS new</code> 별칭 방식을 권한다. 제품마다 다르니 쓰는 버전 문서를 확인한다.</p>
+<h2>많이 바꾸기·지우기: 나눠서</h2>
+<p>&quot;1년 지난 로그 삭제&quot; 를 <code>DELETE FROM logs WHERE created_at &lt; &#39;2025-10-23&#39;</code> 한 문장으로 하면, 수백만 행이 한 트랜잭션이 된다. 그 사이 해당 행들(과 갭)이 잠기고, 되돌리기 기록이 커지고, 실패하면 되돌리는 데도 그만큼 걸리고, 복제본은 이 큰 덩어리를 한 번에 받아 따라잡느라 늦어진다. 대량 변경은 <strong>작게 나눠 커밋하고, 사이에 쉰다</strong>.</p>
+<pre><code class="language-sql">-- 방법 1: 기본 키 범위로 나누기 (가장 예측 가능)
+DELETE FROM logs WHERE id &gt;= 1 AND id &lt; 10001 AND created_at &lt; &#39;2025-10-23&#39;;
+DELETE FROM logs WHERE id &gt;= 10001 AND id &lt; 20001 AND created_at &lt; &#39;2025-10-23&#39;;
+-- … 앱이나 스크립트가 범위를 옮기며 반복, 사이에 잠깐 쉼
+
+-- 방법 2: LIMIT 으로 반복 (지운 행이 0 이 될 때까지)
+DELETE FROM logs WHERE created_at &lt; &#39;2025-10-23&#39; ORDER BY id LIMIT 5000;
+</code></pre>
+<p>기본 키 범위 방식은 묶음마다 읽는 범위가 정해져 있어 시간이 고르다. LIMIT 방식은 간단하지만, 조건 칸에 인덱스가 없으면 매번 처음부터 훑어 뒤로 갈수록 느려진다(앞쪽 지워진 자리도 다시 지나간다). 어느 쪽이든 <strong>WHERE 칸에 인덱스</strong>가 있어야 하고, 묶음 크기와 쉬는 시간은 운영 부하와 복제 지연을 보며 정한다.</p>
+<p><strong>OFFSET 으로 나누는 것은 피한다.</strong> <code>LIMIT 10000 OFFSET 20000</code> 으로 다음 묶음을 고르면, 앞에서 지우거나 바꾼 행 때문에 묶음이 밀려 행을 건너뛰고, 뒤로 갈수록 느려진다.</p>
+<p>UPDATE 도 같다. 새 칸에 옛 데이터를 채우는 백필은 기본 키 범위로 나눠 <code>UPDATE … SET new_col = … WHERE id BETWEEN ? AND ? AND new_col IS NULL</code> 처럼 이미 채운 행은 건너뛰게 짜면, 중간에 끊겨도 다시 돌릴 수 있다(멱등).</p>
+<h2>표째 다루기</h2>
+<table>
+<thead>
+<tr>
+<th>할 일</th>
+<th>방법</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>표 전부 비우기</td>
+<td><code>TRUNCATE TABLE</code></td>
+<td>DELETE 보다 훨씬 빠름, 되돌릴 수 없음(DDL), AUTO_INCREMENT 초기화</td>
+</tr>
+<tr>
+<td>대부분 지우고 일부만 남기기</td>
+<td>새 표에 남길 행만 복사 → <code>RENAME TABLE</code> 로 바꿔치기</td>
+<td>지울 행이 남길 행보다 훨씬 많을 때</td>
+</tr>
+<tr>
+<td>오래된 기간 통째로 버리기</td>
+<td>파티션 <code>DROP PARTITION</code></td>
+<td>행을 하나씩 지우지 않고 파일째 버림</td>
+</tr>
+</tbody></table>
+<p><code>RENAME TABLE logs TO logs_old, logs_new TO logs;</code> 는 여러 표 이름을 한 번에 바꾸는 원자적 작업이라 바꿔치기에 쓴다. 복사하는 사이 들어온 새 행을 어떻게 옮길지(쓰기 멈춤·트리거·나중에 차이만 복사)는 미리 정한다.</p>
+<h2>파티션</h2>
+<p><strong>파티션</strong>은 표 하나를 기준 값(대개 날짜) 범위로 여러 조각에 나눠 저장한다. 밖에서는 한 표처럼 보인다.</p>
+<pre><code class="language-sql">CREATE TABLE access_logs (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  created_at DATETIME NOT NULL,
+  path VARCHAR(200) NOT NULL,
+  PRIMARY KEY (id, created_at)          -- 파티션 기준 칸이 모든 UNIQUE 키에 들어가야 한다
+)
+PARTITION BY RANGE COLUMNS (created_at) (
+  PARTITION p202609 VALUES LESS THAN (&#39;2026-10-01&#39;),
+  PARTITION p202610 VALUES LESS THAN (&#39;2026-11-01&#39;),
+  PARTITION pmax    VALUES LESS THAN (MAXVALUE)
+);
+
+ALTER TABLE access_logs DROP PARTITION p202609;   -- 9월치를 순식간에 버림
+</code></pre>
+<p>파티션의 가장 큰 쓸모는 <strong>오래된 기간을 통째로 버리는 것</strong>이다. 수천만 행 DELETE 대신 파티션 하나를 지우면 파일을 버리는 것과 같아 순식간이다. 조회 조건에 기준 칸이 있으면 필요한 파티션만 읽는 <strong>파티션 가지치기</strong>도 된다.</p>
+<p>대신 제약이 있다. 파티션 기준 칸이 <strong>기본 키와 모든 UNIQUE 키에 들어가야</strong> 해서 <code>email UNIQUE</code> 같은 전역 유일 규칙을 걸기 어렵다. FK 도 쓸 수 없다(글 쓴 때 기준 InnoDB 파티션 표). 기준 칸이 없는 조회는 모든 파티션을 뒤져 오히려 느려질 수 있다. 그래서 파티션은 &quot;날짜로 쌓이고 날짜로 지우는 큰 로그성 표&quot; 에 주로 쓰고, 일반 업무 표의 성능 문제는 먼저 인덱스로 푼다.</p>
+<h2>많이 읽기</h2>
+<p>수백만 행을 내보내거나 다른 시스템으로 옮길 때, <code>SELECT * FROM 큰표</code> 한 번으로 받으면 앱이 결과를 모두 메모리에 올리려다 멈출 수 있다(JDBC 드라이버는 기본으로 결과 전체를 받아 둔다). 큰 결과는 <strong>키셋으로 나눠</strong> 읽는다.</p>
+<pre><code class="language-sql">SELECT id, … FROM orders WHERE id &gt; ? ORDER BY id LIMIT 5000;   -- 마지막 id 를 넘겨 반복
+</code></pre>
+<p>이 방식은 묶음마다 기본 키 범위만 읽고, 앱 메모리도 5000행 분량이면 된다. 드라이버의 스트리밍(행을 받는 대로 처리) 기능을 쓰는 방법도 있지만, 그 연결이 끝까지 결과를 붙잡고 있어 긴 트랜잭션과 같은 부담이 생긴다. 무거운 내보내기는 운영 DB 대신 복제본에서 돌린다.</p>
+<h2>지운 뒤의 디스크</h2>
+<p>InnoDB 에서 많은 행을 지워도 <strong>표 파일은 줄어들지 않는다</strong>. 빈 공간은 같은 표의 새 행이 다시 쓴다. 디스크를 실제로 돌려받으려면 표를 다시 만드는 <code>OPTIMIZE TABLE</code>(InnoDB 에서는 <code>ALTER TABLE … FORCE</code> 와 같은 재구성)을 한다. 재구성은 표 크기만큼 시간과 여유 디스크가 필요하고 버전에 따라 잠금 정도가 다르므로(12 목차) 사용이 적은 시간에 한다. 자주 지우는 큰 표라면 처음부터 파티션으로 설계해 지우기와 공간 회수를 함께 해결하는 편이 낫다.</p>

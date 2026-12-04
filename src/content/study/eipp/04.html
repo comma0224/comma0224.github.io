@@ -1,0 +1,213 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 Q-Net 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>개발 환경과 서버 구성</h2>
+<p>서버 프로그램을 만들려면 먼저 개발 환경을 갖춘다. 하드웨어(서버) 쪽은 역할에 따라 나눈다.</p>
+<table>
+<thead>
+<tr>
+<th>서버</th>
+<th>하는 일</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>웹 서버</td>
+<td>정적 파일(HTML·이미지·JS)을 보내고 요청을 WAS 로 넘김</td>
+<td>nginx, Apache HTTP Server</td>
+</tr>
+<tr>
+<td>WAS(웹 애플리케이션 서버)</td>
+<td>동적 처리(비즈니스 로직, DB 조회)</td>
+<td>Tomcat, JBoss(WildFly), WebLogic, Jeus</td>
+</tr>
+<tr>
+<td>DB 서버</td>
+<td>데이터 저장·조회</td>
+<td>MySQL, MariaDB, Oracle</td>
+</tr>
+<tr>
+<td>파일 서버</td>
+<td>파일 저장·공유</td>
+<td>NAS, 객체 저장소</td>
+</tr>
+</tbody></table>
+<p>예를 들어 Spring Boot 앱은 안에 Tomcat(WAS)을 품고 있고, 그 앞에 nginx(웹 서버)를 두어 정적 파일과 HTTPS 를 맡긴 뒤 <code>/api</code> 요청만 Spring 으로 넘기는 구성이 흔하다.</p>
+<p>소프트웨어 쪽은 요구 관리 도구, 설계·모델링 도구(UML), 구현 도구(IDE: IntelliJ·Eclipse·VS Code), 테스트 도구(JUnit), 형상 관리 도구(Git), 빌드 도구(Gradle)를 갖춘다.</p>
+<p>서버 프로그램의 코드는 보통 계층으로 나눈다. 요청을 받는 <strong>Controller</strong>, 업무 규칙을 담는 <strong>Service</strong>, DB 를 다루는 <strong>DAO(Repository)</strong> 로 나누고, 계층 사이에 데이터를 실어 나르는 객체를 <strong>DTO</strong>(Data Transfer Object, 값을 바꿀 수 있음), 값 자체를 표현하고 바뀌지 않는 객체를 <strong>VO</strong>(Value Object)라 한다. SQL 을 직접 쓰지 않고 객체와 표를 이어 주는 기술을 <strong>ORM</strong>(JPA·Hibernate)이라 하며, SQL 을 XML 에 쓰고 객체와 매핑해 주는 <strong>MyBatis</strong> 는 SQL Mapper 라 부른다.</p>
+<p>아키텍처 패턴도 짧게 정리한다. <strong>레이어</strong>(계층마다 아래 계층만 사용), <strong>MVC</strong>(Model 데이터·View 화면·Controller 요청 처리), <strong>클라이언트-서버</strong>, <strong>파이프-필터</strong>(처리 단계를 필터로 이어 데이터를 흘림 — 유닉스 셸의 <code>|</code>), <strong>브로커</strong>(분산 컴포넌트 사이 요청을 중개), <strong>마스터-슬레이브</strong>(마스터가 일을 나눠 주고 결과를 모음, DB 복제), <strong>이벤트 버스</strong>(채널을 구독한 리스너에게 이벤트 전달), <strong>P2P</strong>(각 노드가 클라이언트이자 서버).</p>
+<h2>모듈화: 결합도와 응집도</h2>
+<p><strong>모듈화</strong>는 시스템을 기능 단위의 모듈로 나누는 것이다. 좋은 모듈은 <strong>결합도는 낮고 응집도는 높다</strong>. 결합도는 모듈 <strong>사이</strong>가 얼마나 얽혀 있는지, 응집도는 모듈 <strong>안</strong>의 요소들이 얼마나 한 목적으로 모여 있는지다. 실기에서는 순서를 쓰거나 설명에 맞는 이름을 쓰게 한다.</p>
+<p><strong>결합도</strong>(약함 → 강함, 왼쪽이 좋음)</p>
+<table>
+<thead>
+<tr>
+<th>순서</th>
+<th>결합도</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>자료(Data)</td>
+<td>필요한 값(자료 요소)만 매개변수로 주고받음</td>
+</tr>
+<tr>
+<td>2</td>
+<td>스탬프(Stamp)</td>
+<td>배열·구조체·객체 같은 자료 구조를 통째로 넘김</td>
+</tr>
+<tr>
+<td>3</td>
+<td>제어(Control)</td>
+<td>상대 모듈의 처리 흐름을 바꾸는 제어 신호(플래그)를 넘김</td>
+</tr>
+<tr>
+<td>4</td>
+<td>외부(External)</td>
+<td>외부에 선언된 데이터(변수)를 여러 모듈이 참조</td>
+</tr>
+<tr>
+<td>5</td>
+<td>공통(Common)</td>
+<td>전역 변수 같은 공통 데이터 영역을 여러 모듈이 함께 씀</td>
+</tr>
+<tr>
+<td>6</td>
+<td>내용(Content)</td>
+<td>다른 모듈의 내부 변수·코드를 직접 참조·수정</td>
+</tr>
+</tbody></table>
+<p>외우는 말: <strong>자스제외공내</strong>.</p>
+<p><strong>응집도</strong>(강함 → 약함, 왼쪽이 좋음)</p>
+<table>
+<thead>
+<tr>
+<th>순서</th>
+<th>응집도</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>기능적(Functional)</td>
+<td>모든 요소가 하나의 기능만 수행</td>
+</tr>
+<tr>
+<td>2</td>
+<td>순차적(Sequential)</td>
+<td>한 활동의 출력이 다음 활동의 입력으로 쓰임</td>
+</tr>
+<tr>
+<td>3</td>
+<td>교환적·통신적(Communication)</td>
+<td>같은 입력·출력을 쓰는 서로 다른 기능이 모임</td>
+</tr>
+<tr>
+<td>4</td>
+<td>절차적(Procedural)</td>
+<td>여러 기능을 정해진 순서대로 수행</td>
+</tr>
+<tr>
+<td>5</td>
+<td>시간적(Temporal)</td>
+<td>같은 시점에 실행되는 기능이 모임(초기화 모듈)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>논리적(Logical)</td>
+<td>비슷한 성격의 기능을 모아 두고 플래그로 골라 실행</td>
+</tr>
+<tr>
+<td>7</td>
+<td>우연적(Coincidental)</td>
+<td>서로 관계없는 요소가 모임</td>
+</tr>
+</tbody></table>
+<p>외우는 말: <strong>기순교절시논우</strong>.</p>
+<pre><code class="language-java">// 제어 결합도의 예: flag 가 상대 모듈의 흐름을 바꾼다
+void print(Report r, boolean asPdf) {
+    if (asPdf) toPdf(r); else toHtml(r);
+}
+</code></pre>
+<p>이 코드는 <code>asPdf</code> 라는 제어 신호를 넘겨 호출된 모듈이 무엇을 할지를 호출한 쪽이 정한다. 두 메서드로 나누면(<code>printPdf</code>, <code>printHtml</code>) 자료 결합도로 낮아진다.</p>
+<h2>팬인·팬아웃과 공통 모듈</h2>
+<p>모듈 구조도에서 <strong>팬인(Fan-In)</strong> 은 어떤 모듈을 <strong>호출하는(위에서 들어오는)</strong> 모듈 수, <strong>팬아웃(Fan-Out)</strong> 은 어떤 모듈이 <strong>호출하는(아래로 나가는)</strong> 모듈 수다.</p>
+<pre><code class="language-mermaid">flowchart TB
+  A --&gt; B
+  A --&gt; C
+  A --&gt; D
+  B --&gt; E
+  C --&gt; E
+  C --&gt; F
+  D --&gt; F
+  E --&gt; G
+  F --&gt; G
+</code></pre>
+<p>이 그림에서 A 의 팬아웃은 3(B·C·D), E 의 팬인은 2(B·C), G 의 팬인은 2(E·F), C 의 팬아웃은 2(E·F)다. 팬인이 높으면 재사용이 잘 된 것이지만 그 모듈이 잘못되면 영향이 넓으니 꼼꼼히 테스트해야 한다. 팬아웃이 너무 높으면 불필요한 호출이 많을 수 있어 구조를 다시 본다. 좋은 설계는 <strong>팬인은 높이고 팬아웃은 낮추는</strong> 쪽이다.</p>
+<p><strong>공통 모듈</strong>은 여러 화면·기능에서 함께 쓰는 모듈(날짜 형식, 로그인 확인, 오류 응답)이다. 공통 모듈 명세 원칙은 <strong>정확성</strong>(필요한 것만 정확히), <strong>명확성</strong>(해석이 하나로), <strong>완전성</strong>(빠짐없이), <strong>일관성</strong>(충돌 없이), <strong>추적성</strong>(요구사항 출처를 따라갈 수 있게)이다. 재사용 규모에 따라 함수·객체 재사용, 컴포넌트 재사용, 애플리케이션 재사용으로 나눈다.</p>
+<h2>배치 프로그램</h2>
+<p><strong>배치 프로그램</strong>은 사용자와 상호작용 없이 정해진 때에 대량의 데이터를 한꺼번에 처리하는 프로그램이다(매일 새벽 통계 집계, 오래된 기록 삭제, 백업). 필수 요소는 다섯이다.</p>
+<table>
+<thead>
+<tr>
+<th>필수 요소</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>대용량 데이터</td>
+<td>많은 데이터를 처리할 수 있어야 한다</td>
+</tr>
+<tr>
+<td>자동화</td>
+<td>심각한 오류가 아니면 사람 개입 없이 돈다</td>
+</tr>
+<tr>
+<td>견고성</td>
+<td>잘못된 데이터가 들어와도 비정상 종료하지 않는다</td>
+</tr>
+<tr>
+<td>안정성·신뢰성</td>
+<td>오류가 어디서 났는지 추적할 수 있다</td>
+</tr>
+<tr>
+<td>성능</td>
+<td>다른 작업을 방해하지 않고 정해진 시간 안에 끝난다</td>
+</tr>
+</tbody></table>
+<p>실행 방식은 <strong>정기 배치</strong>(매일·매주처럼 정해진 시간), <strong>이벤트성 배치</strong>(조건이 맞을 때), <strong>On-Demand 배치</strong>(사용자가 요청할 때)로 나눈다. 배치 스케줄러로는 <strong>Spring Batch</strong>(대용량 처리 프레임워크 — Job·Step·Reader·Processor·Writer), <strong>Quartz</strong>(Java 작업 스케줄러 — Job·Trigger·Scheduler), 리눅스의 <strong>cron</strong> 이 있다.</p>
+<p>cron 표현식은 <code>분 시 일 월 요일</code> 다섯 칸이다.</p>
+<table>
+<thead>
+<tr>
+<th>표현식</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>0 4 * * *</code></td>
+<td>매일 04:00</td>
+</tr>
+<tr>
+<td><code>*/10 * * * *</code></td>
+<td>10분마다</td>
+</tr>
+<tr>
+<td><code>30 2 * * 1</code></td>
+<td>매주 월요일 02:30 (요일 0·7 = 일요일)</td>
+</tr>
+<tr>
+<td><code>0 9 1 * *</code></td>
+<td>매월 1일 09:00</td>
+</tr>
+</tbody></table>
+<h2>운영체제 기초: 스케줄링·메모리·권한</h2>
+<p><strong>CPU 스케줄링</strong>은 준비된 프로세스 중 누가 CPU 를 쓸지 정한다. <strong>비선점</strong>은 한 번 받은 CPU 를 끝날 때까지 쓰고(FCFS·SJF·HRN·우선순위), <strong>선점</strong>은 도중에 빼앗길 수 있다(RR·SRT·다단계 큐).</p>
+<ul>
+<li><strong>SJF</strong>: 실행 시간이 짧은 것부터. 평균 대기 시간이 가장 짧다. 실행 시간이 5, 2, 8, 4 인 P1<del>P4 가 모두 0초에 도착하면 P2(0</del>2) → P4(2<del>6) → P1(6</del>11) → P3(11~19) 순서로, 대기 시간 0·2·6·11 의 평균은 19/4 = <strong>4.75</strong>. 같은 작업을 도착 순(FCFS)으로 하면 대기 시간 0·5·7·15 로 평균 <strong>6.75</strong> 다.</li>
+<li><strong>HRN</strong>: 우선순위 = <strong>(대기 시간 + 서비스 시간) / 서비스 시간</strong>. 값이 큰 것부터. 오래 기다린 작업의 순위가 올라가 SJF 의 기아(starvation)를 줄인다.</li>
+<li><strong>RR(라운드 로빈)</strong>: 시간 할당량(quantum)만큼씩 돌아가며 쓴다. P1 5, P2 3, P3 1 이고 할당량 2 면 P1(0<del>2) P2(2</del>4) P3(4<del>5 끝) P1(5</del>7) P2(7<del>8 끝) P1(8</del>9 끝).</li>
+</ul>
+<p><strong>페이지 교체</strong>는 빈 프레임이 없을 때 어떤 페이지를 내보낼지 정한다. <strong>FIFO</strong> 는 가장 먼저 들어온 것, <strong>LRU</strong> 는 가장 오래 쓰지 않은 것, <strong>LFU</strong> 는 사용 횟수가 가장 적은 것, <strong>OPT</strong> 는 앞으로 가장 오래 쓰지 않을 것(이론상 최적)을 내보낸다. 프레임 3개, 참조열 <code>4 1 2 4 3 4 1 5 4</code> 에서 FIFO 는 7번, LRU 는 6번 부재가 난다.</p>
+<p><strong>리눅스 권한</strong>은 소유자·그룹·기타 각각 r(4)·w(2)·x(1)의 합이다. <code>chmod 751 run.sh</code> 는 <code>rwxr-x--x</code>. <strong>umask</strong> 는 새로 만들 파일에서 뺄 권한이다. 기본 최대치가 디렉터리 777, 파일 666 이므로 <code>umask 027</code> 이면 디렉터리는 750, 파일은 640 이 된다.</p>

@@ -1,0 +1,132 @@
+<h2>보기만 하고 먹지 않는다</h2>
+<p>앞뒤 살피기(lookaround)는 &quot;이 자리 뒤에 X 가 온다&quot;, &quot;이 자리 앞에 Y 가 있다&quot; 를 <strong>확인만</strong> 하고 글자를 먹지 않는 조건이다. <code>^</code>·<code>$</code>·<code>\b</code> 처럼 자리와 맞는 앵커의 한 종류라서 일치 결과에 들어가지 않는다.</p>
+<table>
+<thead>
+<tr>
+<th>표기</th>
+<th>이름</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>X(?=Y)</code></td>
+<td>앞으로 살피기(lookahead)</td>
+<td>뒤에 Y 가 오는 X</td>
+</tr>
+<tr>
+<td><code>X(?!Y)</code></td>
+<td>부정 앞으로 살피기</td>
+<td>뒤에 Y 가 오지 않는 X</td>
+</tr>
+<tr>
+<td><code>(?&lt;=Y)X</code></td>
+<td>뒤로 살피기(lookbehind)</td>
+<td>앞에 Y 가 있는 X</td>
+</tr>
+<tr>
+<td><code>(?&lt;!Y)X</code></td>
+<td>부정 뒤로 살피기</td>
+<td>앞에 Y 가 없는 X</td>
+</tr>
+</tbody></table>
+<p>이름이 헷갈리기 쉽다. <strong>ahead 는 글의 오른쪽(아직 읽지 않은 쪽)</strong>, behind 는 왼쪽(이미 지나온 쪽)을 본다. 표기에 <code>&lt;</code> 가 있으면 왼쪽을 보는 것이다.</p>
+<pre><code class="language-js">&#39;100won 200usd&#39;.match(/\d+(?=won)/g)   // [&#39;100&#39;]    won 은 결과에 없다
+&#39;$30 €40 $5&#39;.match(/(?&lt;=\$)\d+/g)       // [&#39;30&#39;, &#39;5&#39;]
+&#39;abc&#39;.match(/(?&lt;=a)b(?=c)/)[0]           // &#39;b&#39;
+</code></pre>
+<p>먹지 않는다는 것은 살핀 뒤에도 <strong>엔진의 자리가 그대로</strong>라는 뜻이다. <code>a(?=b)c</code> 는 a 다음 자리가 b 인지 확인한 뒤 같은 자리에서 c 를 찾으므로 &#39;abc&#39; 와 맞지 않는다. <code>a(?=b)bc</code> 라야 맞는다. 그룹 대신 앞뒤 살피기를 쓰면 바꾸기 문자열에서 그룹을 다시 넣을 필요가 없다는 것도 장점이다.</p>
+<h2>조건을 여러 개 겹치기</h2>
+<p>앞으로 살피기는 자리를 옮기지 않으므로 <strong>같은 자리에서 여러 조건</strong>을 차례로 확인할 수 있다. 가입 화면의 비밀번호 규칙이 대표적인 예다.</p>
+<pre><code class="language-js">// 8자 이상, 숫자 하나 이상, 영문 소문자 하나 이상
+const ok = /^(?=.*\d)(?=.*[a-z]).{8,}$/
+ok.test(&#39;abcdefgh&#39;)   // false  숫자 없음
+ok.test(&#39;abcdefg1&#39;)   // true
+</code></pre>
+<pre><code class="language-mermaid">flowchart LR
+  A[&quot;^ 자리&quot;] --&gt; B{&quot;(?=.*\d) 뒤 어딘가에 숫자?&quot;}
+  B -- 예, 자리는 그대로 --&gt; C{&quot;(?=.*[a-z]) 소문자?&quot;}
+  C -- 예, 자리는 그대로 --&gt; D[&quot;.{8,}$ 실제로 8자 이상 먹기&quot;]
+</code></pre>
+<p><code>^</code> 를 빼면 조건을 글 가운데 아무 자리에서나 확인하게 되어 뜻이 흐려진다. 실무에서는 정규식 하나에 모든 규칙을 넣기보다 규칙마다 따로 검사하는 편이 낫다. 어느 규칙을 어겼는지 사용자에게 알려 줄 수 있기 때문이다.</p>
+<p>부정 앞으로 살피기는 &quot;이런 글은 빼고&quot; 를 적을 때 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>정규식</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>^(?!.*\.test\.).*\.js$</code></td>
+<td>.js 파일이지만 이름에 <code>.test.</code> 가 없는 것</td>
+</tr>
+<tr>
+<td><code>Java(?!Script)</code></td>
+<td>JavaScript 가 아닌 Java</td>
+</tr>
+<tr>
+<td><code>\b(?!un)\w+</code></td>
+<td>un 으로 시작하지 않는 낱말</td>
+</tr>
+<tr>
+<td><code>q(?!u)</code></td>
+<td>뒤에 u 가 없는 q — 글 끝의 q 도 맞음</td>
+</tr>
+<tr>
+<td><code>^(?!\s*$).+</code></td>
+<td>공백만으로 된 줄이 아닌 것</td>
+</tr>
+</tbody></table>
+<p><code>q(?!u)</code> 와 <code>q[^u]</code> 는 다르다. <code>[^u]</code> 는 글자 하나를 <strong>먹어야</strong> 하므로 글 끝의 q 와 맞지 않는다. <code>(?!u)</code> 는 &quot;u 가 아니다&quot; 만 확인하니 끝에서도 맞는다.</p>
+<h2>자리에 끼워 넣기</h2>
+<p>앞뒤 살피기만으로 된 정규식은 글자가 아니라 <strong>자리</strong>와 맞는다. 그 자리를 바꾸기 대상으로 삼으면 글자 사이에 무언가를 끼워 넣을 수 있다.</p>
+<pre><code class="language-js">&#39;1234567&#39;.replace(/\B(?=(\d{3})+(?!\d))/g, &#39;,&#39;)               // &#39;1,234,567&#39;
+&#39;helloWorld&#39;.replace(/(?&lt;=[a-z])(?=[A-Z])/g, &#39;_&#39;).toLowerCase() // &#39;hello_world&#39;
+&#39;helloWorldFooBar&#39;.split(/(?=[A-Z])/)                           // [&#39;hello&#39;, &#39;World&#39;, &#39;Foo&#39;, &#39;Bar&#39;]
+</code></pre>
+<p>천 단위 쉼표 정규식을 풀면 이렇다. &quot;뒤로 세 자리 묶음이 한 번 이상 이어지고(<code>(\d{3})+</code>) 그 뒤에는 숫자가 더 없는(<code>(?!\d)</code>) 자리&quot; 다. 앞의 <code>\B</code> 는 낱말 경계가 아닌 자리, 곧 숫자 덩어리 맨 앞을 뺀다. <code>\B</code> 가 없으면 <code>123</code> 이 <code>,123</code> 이 된다. 다만 소수점 아래까지 긴 숫자에서는 소수 부분에도 쉼표가 붙을 수 있으니, 실제 화면에서는 <code>Intl.NumberFormat</code> 이나 <code>toLocaleString()</code> 이 안전하다.</p>
+<p>앞으로 살피기 안에 잡는 그룹을 넣으면 <strong>겹치는 일치</strong>도 얻을 수 있다. 보통 <code>\d\d</code> 로 <code>1234</code> 를 찾으면 12·34 두 개지만, <code>(?=(\d\d))</code> 는 자리마다 먹지 않고 들여다보기만 하므로 12·23·34 를 모두 잡는다.</p>
+<h2>뒤로 살피기의 언어 차이</h2>
+<p>뒤로 살피기는 언어마다 허용 범위가 크게 다르다. 엔진이 왼쪽으로 몇 글자를 되짚어야 하는지 알아야 하기 때문이다.</p>
+<table>
+<thead>
+<tr>
+<th>언어(글 쓴 때 기준)</th>
+<th>뒤로 살피기 안의 길이</th>
+<th>예 <code>(?&lt;=ab|c)x</code> · <code>(?&lt;=a+)x</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>JavaScript(ES2018 이상, node·최신 브라우저)</td>
+<td>아무 길이</td>
+<td>둘 다 된다</td>
+</tr>
+<tr>
+<td>Python re</td>
+<td><strong>고정 길이만</strong>, 대안끼리도 길이가 같아야</td>
+<td>둘 다 오류 (&#39;look-behind requires fixed-width pattern&#39;)</td>
+</tr>
+<tr>
+<td>Java</td>
+<td>길이 상한이 있으면 된다(<code>a{1,3}</code>)</td>
+<td>대안 된다</td>
+</tr>
+<tr>
+<td>PCRE2 10.42(GNU grep -P)</td>
+<td>대안마다 고정 길이면 된다</td>
+<td>대안 된다, <code>a+</code> 는 오류</td>
+</tr>
+</tbody></table>
+<p>Python 에서 길이가 다른 대안이 필요하면 <code>(?:(?&lt;=ab)|(?&lt;=c))x</code> 처럼 뒤로 살피기를 나눠 대안으로 묶는다. 서드파티 <code>regex</code> 모듈은 가변 길이를 지원한다. PCRE2 는 10.43 부터 길이 상한이 있는 뒤로 살피기(<code>a{1,3}</code>)도 받지만 <code>a+</code> 는 여전히 오류다(grep -P 결과는 그 PC 의 PCRE2 판에 따라 다르다). 오래된 브라우저(사파리 16.4 이전 등)는 JavaScript 뒤로 살피기 자체를 몰라 <strong>정규식을 읽는 순간 문법 오류</strong>가 나고, 그 파일의 스크립트 전체가 멈출 수 있다.</p>
+<p>PCRE(grep -P·PHP)에는 <code>\K</code> 라는 대안이 있다. &quot;여기까지 맞은 것은 결과에서 버려라&quot; 라는 뜻으로, 길이 제한 없이 앞부분을 조건으로만 쓸 수 있다.</p>
+<pre><code class="language-bash">echo &#39;id=12 id=345&#39; | grep -oP &#39;id=\K\d+&#39;      # 12 와 345 가 한 줄씩
+echo &#39;id=12 id=345&#39; | grep -oP &#39;(?&lt;=id=)\d+&#39;   # 같은 결과
+</code></pre>
+<p><code>grep -E</code>(ERE)에는 앞뒤 살피기가 아예 없다. 필요하면 <code>-P</code> 를 쓰거나 sed·awk 로 그룹을 꺼낸다.</p>
+<h2>자주 하는 실수</h2>
+<ul>
+<li><strong>부정 뒤로 살피기와 숫자 덩어리</strong> — <code>(?&lt;!\$)\d+</code> 로 &#39;$30&#39; 을 빼려 하면 3 다음 자리부터 시작한 <code>0</code> 이 맞는다. 덩어리 중간에서 시작하지 못하게 <code>(?&lt;![\$\d])\d+</code> 나 <code>\b</code> 를 함께 쓴다</li>
+<li><strong><code>\d+(?!won)</code> 의 되돌아가기</strong> — &#39;100won&#39; 에서 100 뒤가 won 이라 실패하면 엔진이 하나 돌려줘 <code>10</code> 으로 맞춘다. 숫자 끝까지 확인하려면 <code>\d+(?![\dw])</code> 처럼 숫자도 함께 막는다</li>
+<li><strong>앞으로 살피기 안의 <code>.*</code></strong> — 줄 끝까지 훑으므로 긴 글에서 조건이 많으면 느려진다. 입력 길이를 먼저 막는다</li>
+<li><strong>결과에 넣고 싶은 것을 살피기에 넣기</strong> — 살핀 부분은 일치에 들어가지 않는다. 결과에 필요하면 보통 패턴이나 그룹으로 쓴다</li>
+</ul>

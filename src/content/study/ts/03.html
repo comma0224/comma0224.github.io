@@ -1,0 +1,88 @@
+<h2>타입을 매개변수로 받는다</h2>
+<p>배열의 첫 요소를 돌려주는 함수를 만든다고 하자. <code>(a: any[]) =&gt; any</code> 로 쓰면 무엇이 나오는지 잃어버리고, <code>number[]</code>·<code>string[]</code> 마다 함수를 따로 만들면 같은 코드가 반복된다. <strong>제네릭</strong>은 타입을 함수의 매개변수처럼 받아 &quot;넣은 타입이 그대로 나온다&quot; 는 관계를 적는 방법이다.</p>
+<pre><code class="language-ts">function first&lt;T&gt;(a: T[]): T | undefined {
+  return a[0];
+}
+const n = first([1, 2]);         // number | undefined
+const s = first([&#39;a&#39;]);          // string | undefined
+const e = first([]);             // undefined — T 를 정할 근거가 없어 never 가 된다
+</code></pre>
+<p><code>T</code> 는 부를 때마다 정해진다. 대개 인자를 보고 <strong>추론</strong>하므로 <code>first&lt;number&gt;([1, 2])</code> 처럼 직접 적을 일은 드물다. 제네릭의 원리(타입 매개변수·Java 의 지우기)는 lang 과목 &#39;제네릭과 예외&#39; 에서 다뤘고, 여기서는 TypeScript 에서 실제로 부딪히는 규칙을 본다.</p>
+<p>추론 결과는 일반 변수와 같은 넓히기 규칙을 따른다. <code>id&lt;T&gt;(x: T): T</code> 에 <code>&#39;a&#39;</code> 를 넣으면 <code>const r = id(&#39;a&#39;)</code> 는 <code>&#39;a&#39;</code>, <code>let r = id(&#39;a&#39;)</code> 는 <code>string</code> 이다. 리터럴을 그대로 유지하고 싶으면 TypeScript 5.0 의 <code>const</code> 타입 매개변수(<code>function f&lt;const T&gt;(x: T)</code>)를 쓰면 <code>f([&#39;a&#39;, &#39;b&#39;])</code> 가 <code>readonly [&#39;a&#39;, &#39;b&#39;]</code> 로 추론된다.</p>
+<h2>제약: <code>extends</code> 로 &quot;적어도 이것은 있다&quot;</h2>
+<p>아무 제약 없는 <code>T</code> 는 무엇이든 될 수 있어서, 몸체에서 쓸 수 있는 것이 거의 없다. strict 모드에서는 <code>T</code> 가 <code>null</code>·<code>undefined</code> 일 수도 있으므로 <code>x.toString()</code> 조차 오류다. 필요한 모양을 <code>extends</code> 로 요구한다.</p>
+<pre><code class="language-ts">function len&lt;T extends { length: number }&gt;(x: T) {
+  return x.length;      // length 가 있다고 보장됨
+}
+len(&#39;abc&#39;); len([1, 2]);
+len(3);                 // 오류 — number 에는 length 가 없다
+</code></pre>
+<p>자주 쓰는 모양은 <code>keyof</code> 와 묶은 제약이다. 객체와 그 객체의 키를 함께 받아, 키에 맞는 값 타입을 돌려준다.</p>
+<pre><code class="language-ts">function get&lt;T, K extends keyof T&gt;(o: T, k: K): T[K] {
+  return o[k];
+}
+const m = { id: 1, nick: &#39;a&#39; };
+get(m, &#39;nick&#39;);   // string
+get(m, &#39;age&#39;);    // 오류: &#39;&quot;age&quot;&#39; 는 &#39;&quot;id&quot; | &quot;nick&quot;&#39; 에 없다
+</code></pre>
+<p>제약은 <strong>하한</strong>일 뿐 정확한 타입이 아니라는 점이 자주 헷갈린다. <code>function bad&lt;T extends string&gt;(x: T): T { return &#39;a&#39;; }</code> 는 오류다. 호출하는 쪽이 <code>T</code> 를 <code>&#39;b&#39;</code> 로 정할 수도 있는데 <code>&#39;a&#39;</code> 를 돌려주면 약속이 깨지기 때문이다(&quot;T could be instantiated with a different subtype&quot;).</p>
+<h2>여러 타입 매개변수와 추론</h2>
+<pre><code class="language-ts">function mapA&lt;T, U&gt;(a: T[], f: (x: T) =&gt; U): U[] { return a.map(f); }
+mapA([1], (x) =&gt; String(x));            // string[] — U 는 콜백 반환에서
+function merge&lt;A extends object, B extends object&gt;(a: A, b: B) { return { ...a, ...b }; }
+merge({ a: 1 }, { b: &#39;x&#39; });            // { a: number } &amp; { b: string }
+
+function pair&lt;T&gt;(a: T, b: T) { return [a, b]; }
+pair(1, &#39;a&#39;);                           // 오류 — T 는 첫 인자에서 number 로 정해진다
+pair&lt;string | number&gt;(1, &#39;a&#39;);          // 직접 적으면 통과
+</code></pre>
+<p>한 타입 매개변수가 여러 자리에 나오면 컴파일러가 후보를 모아 하나를 고르는데, 서로 맞지 않으면 오류가 난다. 어느 인자로 추론할지를 정하고 싶을 때는 TypeScript 5.4 의 <code>NoInfer&lt;T&gt;</code> 로 &quot;이 자리에서는 추론하지 말라&quot; 고 표시한다. <code>noinf&lt;T&gt;(a: T[], d: NoInfer&lt;T&gt;)</code> 에 <code>([1, 2], &#39;x&#39;)</code> 를 넣으면 T 는 배열에서 <code>number</code> 로 정해지고 <code>&#39;x&#39;</code> 가 오류가 된다.</p>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>쓰는 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>넣은 타입이 그대로 나온다</td>
+<td><code>&lt;T&gt;(x: T) =&gt; T</code></td>
+</tr>
+<tr>
+<td>적어도 이 속성은 있어야 한다</td>
+<td><code>&lt;T extends { … }&gt;</code></td>
+</tr>
+<tr>
+<td>객체와 그 키</td>
+<td><code>&lt;T, K extends keyof T&gt;</code> 와 <code>T[K]</code></td>
+</tr>
+<tr>
+<td>리터럴을 지키고 싶다</td>
+<td><code>&lt;const T&gt;</code></td>
+</tr>
+<tr>
+<td>기본 타입</td>
+<td><code>type ApiRes&lt;T = unknown&gt;</code></td>
+</tr>
+</tbody></table>
+<h2>제네릭 타입과 클래스</h2>
+<p>함수뿐 아니라 타입 별칭·interface·클래스도 타입 매개변수를 받는다.</p>
+<pre><code class="language-ts">type ApiRes&lt;T = unknown&gt; = { data: T; fetchedAt: string };
+type Page&lt;T&gt; = { items: T[]; next: string | null };
+class Box&lt;T&gt; {
+  constructor(public v: T) {}
+  get() { return this.v; }
+}
+new Box(3).get();       // number
+</code></pre>
+<p><code>ApiRes</code> 처럼 기본값을 주면 <code>ApiRes</code> 만 써도 <code>ApiRes&lt;unknown&gt;</code> 이 된다. 기본값으로 <code>any</code> 를 주면 쓰는 쪽이 타입을 잊었을 때 검사가 꺼지므로 <code>unknown</code> 이 안전하다.</p>
+<h2>제네릭이 거짓말이 되는 곳</h2>
+<p>제네릭은 &quot;넣은 것과 나오는 것의 관계&quot; 를 표현할 때 의미가 있다. 다음은 흔하지만 조심해야 하는 모양이다.</p>
+<pre><code class="language-ts">async function fetchJson&lt;T&gt;(url: string): Promise&lt;T&gt; {
+  const r = await fetch(url);
+  return r.json();        // any 를 그대로 T 로 — 검사 없음
+}
+const me = await fetchJson&lt;Member&gt;(&#39;/api/me&#39;);   // 사실상 as Member
+</code></pre>
+<p><code>T</code> 가 인자 어디에도 쓰이지 않고 반환에만 나오면, 그것은 부르는 쪽이 고른 타입을 그냥 믿는 <code>as</code> 와 같다. 편리해서 많이 쓰지만, 바깥 데이터라면 09·10 목차처럼 응답을 검증하는 함수를 함께 둔다. 같은 이유로 매개변수 하나에만 한 번 나오는 <code>T</code>(<code>&lt;T&gt;(x: T) =&gt; void</code>)는 그냥 <code>unknown</code> 으로 써도 된다. 타입 매개변수는 <strong>두 곳 이상을 이어 줄 때</strong> 쓰는 것이 기본 규칙이다.</p>
+<p><code>.tsx</code> 파일에서 화살표 함수 제네릭을 <code>&lt;T&gt;(x: T) =&gt; …</code> 로 쓰면 JSX 태그로 읽혀 오류가 난다. <code>&lt;T,&gt;(x: T) =&gt; …</code> 처럼 쉼표를 넣거나 <code>function</code> 선언을 쓴다.</p>

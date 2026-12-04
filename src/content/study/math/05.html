@@ -1,0 +1,77 @@
+<h2>나눗셈 정리와 나머지</h2>
+<p>정수 a 와 양의 정수 b 에 대해 a = bq + r, 0 ≤ r &lt; b 를 만족하는 정수 몫 q 와 나머지 r 이 <strong>유일하게</strong> 존재한다. 이것이 나눗셈 정리이고, 나머지를 a mod b 로 쓴다. 17 = 5·3 + 2 이므로 17 mod 5 = 2 다. r 이 0 이면 &quot;b 가 a 를 나눈다&quot;고 하고 b | a 로 쓴다.</p>
+<p>수학의 정의는 나머지가 항상 0 이상이지만, 프로그래밍 언어는 음수에서 갈린다. C·Java·JavaScript 의 <code>%</code> 는 <strong>피제수의 부호</strong>를 따르고(<code>-7 % 3 == -1</code>), 파이썬의 <code>%</code> 는 <strong>제수의 부호</strong>를 따른다(<code>-7 % 3 == 2</code>). 수학적 나머지는 파이썬 쪽이다. 음수가 들어올 수 있는 인덱스 계산(원형 버퍼, 요일 계산)에서 C·Java 는 <code>((a % n) + n) % n</code> 으로 보정해야 한다.</p>
+<pre><code class="language-python">-7 % 3        # 2  (파이썬: 제수 3 의 부호)
+-7 // 3       # -3 (내림 나눗셈, -3 * 3 + 2 = -7)
+</code></pre>
+<pre><code class="language-java">-7 % 3        // -1 (Java: 피제수 -7 의 부호)
+-7 / 3        // -2 (0 쪽으로 자름, -2 * 3 + (-1) = -7)
+</code></pre>
+<p>어느 쪽이든 <code>a == b * (a / b) + a % b</code> 라는 관계는 유지된다. 몫을 어느 쪽으로 자르느냐가 나머지 부호를 결정한다.</p>
+<h2>약수·배수·최대공약수</h2>
+<p>두 정수의 <strong>최대공약수</strong> gcd(a, b) 는 둘을 모두 나누는 가장 큰 양의 정수다. gcd 가 1 이면 두 수는 <strong>서로소</strong>다. <strong>최소공배수</strong> lcm(a, b) 는 둘의 공통 배수 중 가장 작은 양의 정수이고, gcd · lcm = a · b 라는 관계가 있다. lcm 은 보통 a / gcd(a, b) · b 로 계산한다 — a · b 를 먼저 하면 오버플로 위험이 있어 나눗셈을 먼저 한다.</p>
+<p><strong>유클리드 호제법</strong>은 gcd(a, b) = gcd(b, a mod b) 라는 성질로 gcd 를 빠르게 구한다. a 와 b 의 공약수는 a − bq 와 b 의 공약수와 정확히 같기 때문이다.</p>
+<pre><code class="language-python">def gcd(a, b):
+    while b:
+        a, b = b, a % b
+    return a
+
+gcd(252, 105)   # 252 = 105·2 + 42 → 105 = 42·2 + 21 → 42 = 21·2 + 0 → 21
+</code></pre>
+<p>두 단계마다 a 가 적어도 절반이 되므로 O(log min(a, b)) 번 만에 끝난다. 소인수분해로 gcd 를 구하면 수가 커질수록 불가능해지지만 호제법은 수백 자리 수에도 바로 쓰인다.</p>
+<p><strong>확장 유클리드 호제법</strong>은 gcd(a, b) = ax + by 를 만족하는 정수 x, y 까지 함께 구한다(베주 항등식). 이 x 가 다음 절의 모듈러 역원을 구하는 열쇠다.</p>
+<h2>소수와 소인수분해</h2>
+<p><strong>소수</strong>(prime)는 1 과 자기 자신만 약수로 갖는 2 이상의 정수다. 1 은 소수도 합성수도 아니다 — 1 을 소수로 치면 소인수분해의 유일성이 깨진다. <strong>산술의 기본 정리</strong>: 2 이상의 모든 정수는 소수의 곱으로 순서를 빼고 <strong>유일하게</strong> 쓸 수 있다. 360 = 2³ · 3² · 5.</p>
+<p>n 이 소수인지 확인할 때는 √n 까지만 나눠 보면 된다. n = a · b 이면 둘 중 하나는 √n 이하이기 때문이다. 100 이하라면 2, 3, 5, 7 로만 나눠 보면 된다.</p>
+<pre><code class="language-python">def is_prime(n):
+    if n &lt; 2:
+        return False
+    i = 2
+    while i * i &lt;= n:          # √n 까지
+        if n % i == 0:
+            return False
+        i += 1
+    return True
+</code></pre>
+<p>범위 안의 소수를 모두 찾을 때는 <strong>에라토스테네스의 체</strong>가 빠르다. 2 부터 시작해 소수를 만날 때마다 그 배수를 모두 지운다. 지우기는 i·i 부터 시작해도 된다 — 그보다 작은 배수는 더 작은 소수에 의해 이미 지워졌다. 시간은 O(n log log n) 으로 거의 선형이다.</p>
+<p>소인수분해에서 n = p₁^a₁ · p₂^a₂ · … 일 때 <strong>약수의 개수</strong>는 (a₁+1)(a₂+1)… 이다. 360 의 약수는 4 · 3 · 2 = 24 개다. 각 소인수를 0 번부터 aᵢ 번까지 고르는 곱의 법칙이다.</p>
+<p>큰 수의 소인수분해가 어렵다는 사실(알려진 효율적 알고리즘이 없음)이 RSA 암호의 안전성 근거다. 두 큰 소수를 곱하기는 쉽지만 곱에서 두 소수를 되찾기는 어렵다.</p>
+<h2>모듈러 산술</h2>
+<p>a 와 b 를 n 으로 나눈 나머지가 같으면 <strong>합동</strong>이라 하고 a ≡ b (mod n) 으로 쓴다. 이는 n | (a − b) 와 같은 말이다. 합동은 동치 관계이고, 덧셈·뺄셈·곱셈과 잘 어울린다.</p>
+<ul>
+<li>(a + b) mod n = ((a mod n) + (b mod n)) mod n</li>
+<li>(a · b) mod n = ((a mod n) · (b mod n)) mod n</li>
+</ul>
+<p>이 성질 덕분에 <strong>큰 수의 계산을 중간마다 나머지로 줄이며</strong> 할 수 있다. 시계가 12 시간 주기로 도는 것(14 시 = 2 시), 요일 계산(100 일 뒤는 100 mod 7 = 2 → 이틀 뒤 요일), 해시 테이블의 인덱스(hash mod 버킷 수), 알고리즘 문제의 &quot;답을 10⁹+7 로 나눈 나머지&quot;가 모두 모듈러 산술이다.</p>
+<pre><code class="language-python">MOD = 10**9 + 7
+def fact_mod(n):
+    r = 1
+    for i in range(2, n + 1):
+        r = r * i % MOD          # 매 단계 나머지로 줄여 오버플로 방지
+    return r
+</code></pre>
+<p><strong>나눗셈은 그대로 되지 않는다.</strong> 6 ≡ 2 (mod 4) 이지만 양변을 2 로 나눈 3 ≡ 1 (mod 4) 는 거짓이다. 대신 <strong>모듈러 역원</strong>을 곱한다. a 의 역원 a⁻¹ 는 a · a⁻¹ ≡ 1 (mod n) 인 수이고, <strong>gcd(a, n) = 1 일 때만 존재</strong>한다. 3 의 mod 7 역원은 5 다(3·5 = 15 ≡ 1). 역원은 확장 유클리드로 구하거나, n 이 소수이면 페르마 소정리로 a^(n−2) 를 쓴다.</p>
+<p><strong>거듭제곱</strong>은 지수를 반으로 쪼개는 <strong>빠른 거듭제곱</strong>으로 O(log e) 에 구한다. a^e 에서 e 가 짝수면 (a²)^(e/2), 홀수면 a · a^(e−1) 이다. 매 단계 mod 를 취하면 수가 커지지 않는다.</p>
+<pre><code class="language-python">def pow_mod(a, e, n):
+    r = 1
+    a %= n
+    while e &gt; 0:
+        if e &amp; 1:            # 지수의 현재 비트가 1 이면 곱한다
+            r = r * a % n
+        a = a * a % n
+        e &gt;&gt;= 1
+    return r
+
+pow(3, 100, 7)   # 파이썬 내장 — 같은 일을 한다
+</code></pre>
+<h2>페르마 소정리와 중국인의 나머지 정리</h2>
+<p><strong>페르마 소정리</strong>: p 가 소수이고 p ∤ a 이면 a^(p−1) ≡ 1 (mod p). 따라서 a^(p−2) ≡ a⁻¹ (mod p) 로 <strong>소수 모듈러에서의 역원</strong>을 빠른 거듭제곱 한 번으로 얻는다. 조합 수 nCr mod p 를 구할 때 분모의 역원을 이렇게 만든다. 이를 일반화한 <strong>오일러 정리</strong> a^φ(n) ≡ 1 (mod n) (gcd(a, n) = 1) 이 RSA 의 수학적 근거다. φ(n) 은 n 이하에서 n 과 서로소인 수의 개수로, p 가 소수면 φ(p) = p − 1, φ(pq) = (p−1)(q−1) 이다.</p>
+<p><strong>중국인의 나머지 정리</strong>(CRT): 서로소인 m₁, m₂ 에 대해 x ≡ a₁ (mod m₁), x ≡ a₂ (mod m₂) 를 동시에 만족하는 x 는 mod m₁m₂ 에서 유일하게 존재한다. &quot;3 으로 나누면 2, 5 로 나누면 3&quot; 인 수는 15 주기로 하나(8)뿐이다. 큰 수 계산을 작은 모듈러 여러 개로 쪼개 병렬로 처리한 뒤 합치는 데 쓰인다.</p>
+<pre><code class="language-mermaid">graph LR
+  G[&quot;gcd / 유클리드&quot;] --&gt; E[&quot;확장 유클리드 → 역원&quot;]
+  P[&quot;소수&quot;] --&gt; F[&quot;페르마 소정리 → 역원 a^(p−2)&quot;]
+  E --&gt; D[&quot;모듈러 나눗셈&quot;]
+  F --&gt; D
+  D --&gt; C[&quot;nCr mod p · RSA · 해시&quot;]
+</code></pre>
+<p>정수론은 추상적으로 보이지만 해시 함수, 난수 생성기(선형 합동법 xₙ₊₁ = (a·xₙ + c) mod m), 체크섬, 암호까지 컴퓨터가 정수를 다루는 거의 모든 곳에 모듈러 산술이 들어 있다.</p>

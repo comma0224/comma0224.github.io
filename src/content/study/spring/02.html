@@ -1,0 +1,151 @@
+<h2>빌드 파일 읽기 — 스타터와 의존성 범위</h2>
+<p>Spring Boot 프로젝트는 대개 Gradle(<code>build.gradle</code>) 이나 Maven(<code>pom.xml</code>) 으로 묶는다. Gradle 파일의 핵심은 세 부분이다.</p>
+<pre><code class="language-groovy">plugins {
+    id &#39;java&#39;
+    id &#39;org.springframework.boot&#39; version &#39;3.5.x&#39;          // bootJar·bootRun 작업
+    id &#39;io.spring.dependency-management&#39; version &#39;1.1.x&#39;   // 버전 목록(BOM) 적용
+}
+dependencies {
+    implementation &#39;org.springframework.boot:spring-boot-starter-web&#39;
+    implementation &#39;org.springframework.boot:spring-boot-starter-jdbc&#39;
+    runtimeOnly &#39;org.mariadb.jdbc:mariadb-java-client&#39;
+    compileOnly &#39;org.projectlombok:lombok&#39;
+    annotationProcessor &#39;org.projectlombok:lombok&#39;
+    testImplementation &#39;org.springframework.boot:spring-boot-starter-test&#39;
+}
+</code></pre>
+<p><strong>스타터</strong>(starter)는 한 기능에 필요한 라이브러리 묶음이다. <code>spring-boot-starter-web</code> 하나로 Spring MVC·내장 Tomcat·Jackson 이 함께 들어온다. 의존성마다 버전을 적지 않는 까닭은 dependency-management 플러그인이 <strong>Spring Boot 가 서로 맞춰 둔 버전 목록</strong>(BOM)을 적용하기 때문이다. 라이브러리 버전을 직접 올리면 이 짝이 깨질 수 있으니, 보안 패치처럼 이유가 있을 때만 덮어쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>범위</th>
+<th>컴파일 때</th>
+<th>실행 때</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>implementation</code></td>
+<td>보임</td>
+<td>들어감</td>
+<td>대부분의 라이브러리</td>
+</tr>
+<tr>
+<td><code>runtimeOnly</code></td>
+<td>안 보임</td>
+<td>들어감</td>
+<td>JDBC 드라이버 — 코드는 <code>DataSource</code> 만 안다</td>
+</tr>
+<tr>
+<td><code>compileOnly</code></td>
+<td>보임</td>
+<td>안 들어감</td>
+<td>Lombok 처럼 컴파일 때만 쓰는 것</td>
+</tr>
+<tr>
+<td><code>testImplementation</code></td>
+<td>테스트만</td>
+<td>테스트만</td>
+<td>JUnit·Mockito</td>
+</tr>
+</tbody></table>
+<p><code>./gradlew bootJar</code> 는 의존성까지 모두 담은 <strong>실행 가능한 jar 하나</strong>를 만든다. 서버에서는 <code>java -jar app.jar</code> 로 돌리며, 이 jar 를 Docker 이미지에 넣는 것이 흔한 배포 모양이다(14 목차).</p>
+<p>글 쓴 때(2026) 기준 Spring Boot 4.x 는 스타터를 기능별로 더 잘게 나눴다(예: 웹 MVC 스타터 이름이 <code>spring-boot-starter-webmvc</code> 로 바뀌고, Flyway 같은 기능도 전용 스타터가 생김). 3.x 에서 올릴 때는 공식 이전 안내를 따라 스타터 이름부터 맞춘다.</p>
+<h2>폴더와 패키지 구조</h2>
+<pre><code class="language-text">src/main/java/com/example/app/
+  Application.java          // @SpringBootApplication — 맨 위 패키지
+  common/                   // 오류 응답·공통 도구
+  auth/  member/  post/     // 기능별 패키지: 컨트롤러·서비스·저장소를 함께
+src/main/resources/
+  application.properties    // 설정
+  db/migration/             // Flyway SQL (08 목차)
+  static/  templates/       // 정적 파일·서버 렌더링 템플릿(쓸 때만)
+src/test/java/...           // 같은 패키지 모양으로 테스트
+</code></pre>
+<p>패키지는 <strong>계층별</strong>(<code>controller/</code>·<code>service/</code>·<code>repository/</code>)보다 <strong>기능별</strong>(<code>post/</code>·<code>member/</code>)로 나누는 편이 기능을 고칠 때 한 폴더만 보면 되고, 패키지 안에서만 쓰는 클래스를 <code>public</code> 없이 숨길 수 있다. 메인 클래스는 컴포넌트 스캔 때문에 반드시 맨 위 패키지에 둔다(01 목차).</p>
+<h2>자동 설정 — 조건이 맞으면 알아서 만든다</h2>
+<p><code>@SpringBootApplication</code> 은 <code>@Configuration</code> + <code>@ComponentScan</code> + <code>@EnableAutoConfiguration</code> 을 합친 것이다. 자동 설정은 수백 개의 설정 클래스를 <strong>조건부로</strong> 켠다.</p>
+<table>
+<thead>
+<tr>
+<th>조건 애너테이션</th>
+<th>뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>@ConditionalOnClass</code></td>
+<td>이 클래스가 클래스패스에 있으면</td>
+<td>MariaDB 드라이버가 있으면 DataSource 설정</td>
+</tr>
+<tr>
+<td><code>@ConditionalOnMissingBean</code></td>
+<td>사용자가 같은 타입 빈을 안 만들었으면</td>
+<td>내가 <code>ObjectMapper</code> 빈을 만들면 기본 것은 물러남</td>
+</tr>
+<tr>
+<td><code>@ConditionalOnProperty</code></td>
+<td>설정 값이 이러면</td>
+<td><code>spring.flyway.enabled=false</code> 면 Flyway 끔</td>
+</tr>
+</tbody></table>
+<p>그래서 &quot;기본 동작을 바꾸고 싶다&quot;는 대개 <strong>설정 값을 바꾸거나 같은 타입 빈을 내가 만드는</strong> 것으로 해결된다. 무엇이 왜 켜졌는지 궁금하면 <code>--debug</code> 로 띄워 <strong>조건 평가 보고서</strong>(CONDITIONS EVALUATION REPORT)를 본다. 반대로 원하지 않는 자동 설정은 <code>@SpringBootApplication(exclude = …)</code> 로 뺀다. 의존성을 하나 추가했을 뿐인데 동작이 바뀌는 것(예: Spring Security 스타터를 넣자 모든 주소에 로그인 창이 뜸)도 이 조건 때문이다.</p>
+<h2>설정 값의 우선순위와 환경 변수</h2>
+<p>같은 키가 여러 곳에 있으면 <strong>더 바깥(실행 때 가까운) 쪽이 이긴다</strong>. 자주 쓰는 순서는 다음과 같다(위가 이김).</p>
+<ol>
+<li>명령줄 인자 <code>--server.port=9090</code></li>
+<li>OS 환경 변수 <code>SERVER_PORT=9090</code></li>
+<li>jar 밖의 <code>application-{profile}.properties</code></li>
+<li>jar 밖의 <code>application.properties</code></li>
+<li>jar 안의 <code>application-{profile}.properties</code></li>
+<li>jar 안의 <code>application.properties</code></li>
+</ol>
+<p>환경 변수는 <strong>느슨한 묶기</strong>(relaxed binding)로 이어진다. 점을 밑줄로, 대시는 빼고, 대문자로 쓰면 된다: <code>app.jwt.secret</code> ↔ <code>APP_JWT_SECRET</code>, <code>app.files.image-dir</code> ↔ <code>APP_FILES_IMAGEDIR</code>. 또 설정 파일 안에서 <code>${DB_PASSWORD}</code> 처럼 다른 값을 끌어오고, <code>${DB_HOST:localhost}</code> 처럼 콜론 뒤에 기본값을 둘 수 있다.</p>
+<pre><code class="language-properties">spring.datasource.url=jdbc:mariadb://${DB_HOST:localhost}:3306/${DB_NAME}
+spring.datasource.password=${DB_PASSWORD}
+app.upload.max-size=10MB
+</code></pre>
+<p>비밀 값(DB 비밀번호·JWT 키·외부 API 키)은 <strong>설정 파일에 직접 적어 git 에 올리지 않는다.</strong> 파일에는 <code>${…}</code> 자리만 두고 실제 값은 서버의 환경 변수나 <code>.env</code>(git 무시, Docker Compose 가 읽음)로 넣는다. <code>@Value</code> 로 받는 값에 기본값 없는 자리표시자(<code>${MAIL_API_KEY}</code>)가 있고 그 환경 변수가 없으면 시작할 때 &quot;자리표시자를 풀 수 없다&quot; 오류로 멈추는데, 이것은 잘못된 설정으로 조용히 뜨는 것보다 낫다. 다만 <code>spring.datasource.url</code> 처럼 <code>@ConfigurationProperties</code> 로 묶이는 키는 풀지 못한 <code>${DB_NAME}</code> 이 글자 그대로 들어가 DB 에 붙을 때에야 실패하므로, 꼭 필요한 값은 검증을 붙이거나 배포 전에 환경 변수를 확인한다. 반대로 비밀에 <code>${JWT_SECRET:dev-secret}</code> 같은 기본값을 두면 운영에서 환경 변수를 빠뜨려도 약한 키로 떠 버리니 피한다.</p>
+<h2>@Value 와 @ConfigurationProperties</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>@Value(&quot;${app.mail.from}&quot;)</code></th>
+<th><code>@ConfigurationProperties(&quot;app.mail&quot;)</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>단위</td>
+<td>값 하나</td>
+<td>접두사 아래 묶음</td>
+</tr>
+<tr>
+<td>타입</td>
+<td>글자를 변환</td>
+<td>객체·목록·<code>Duration</code>·<code>DataSize</code> 로 묶기</td>
+</tr>
+<tr>
+<td>검증</td>
+<td>없음</td>
+<td><code>@Validated</code> + <code>@NotBlank</code> 등</td>
+</tr>
+<tr>
+<td>오타</td>
+<td>키가 없으면 시작 실패</td>
+<td>모르는 키는 그냥 무시(주의)</td>
+</tr>
+</tbody></table>
+<pre><code class="language-java">@ConfigurationProperties(&quot;app.upload&quot;)
+@Validated
+public record UploadProps(@NotNull DataSize maxSize, @NotBlank String dir, Duration keep) {}
+</code></pre>
+<p>레코드로 쓰면 생성자로 묶여 바뀌지 않는 설정 객체가 된다. 등록은 <code>@ConfigurationPropertiesScan</code> 이나 <code>@EnableConfigurationProperties(UploadProps.class)</code> 로 한다. <code>Duration</code> 은 <code>30s</code>·<code>10m</code>, <code>DataSize</code> 는 <code>10MB</code> 처럼 적을 수 있어 단위 실수가 줄어든다. 설정 파일에서 <code>app.upload.max-sise</code> 처럼 <strong>키 이름을 틀리면 오류 없이 무시</strong>되고 기본값(또는 null)이 쓰이므로, 꼭 필요한 값에는 검증을 붙여 시작할 때 잡는다.</p>
+<h2>프로필 — 환경마다 다른 설정</h2>
+<p>프로필은 환경 이름표다. <code>application-dev.properties</code>·<code>application-prod.properties</code> 를 두고 <code>SPRING_PROFILES_ACTIVE=prod</code> 로 고르면, 기본 파일 위에 그 프로필 파일이 덮어써진다. 빈에도 <code>@Profile(&quot;dev&quot;)</code> 를 붙여 개발 때만 등록할 수 있다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[&quot;application.properties&lt;br/&gt;(공통)&quot;] --&gt; C[최종 설정]
+  B[&quot;application-prod.properties&lt;br/&gt;(prod 일 때 덮어씀)&quot;] --&gt; C
+  D[&quot;환경 변수·명령줄&lt;br/&gt;(가장 셈)&quot;] --&gt; C
+</code></pre>
+<p>프로필은 적게 쓰는 것이 좋다. 환경마다 달라지는 것은 대개 <strong>값</strong>(주소·비밀·크기)이므로 환경 변수로 넣고, 프로필은 &quot;개발에서는 가짜 메일 발송&quot; 처럼 <strong>동작</strong>이 달라야 할 때만 쓴다. 프로필마다 코드 경로가 갈리면 운영에서만 도는 코드가 생기고, 그 코드는 개발 중에 한 번도 실행되지 않은 채 배포된다.</p>

@@ -1,0 +1,401 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 Q-Net 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>보안 요소와 접근 통제</h2>
+<p>정보 보안의 3대 요소는 <strong>기밀성</strong>(Confidentiality — 허락된 사람만 내용을 봄), <strong>무결성</strong>(Integrity — 허락된 사람만 내용을 바꿈), <strong>가용성</strong>(Availability — 허락된 사람이 필요할 때 씀)이다. 여기에 <strong>인증</strong>(사용자가 맞는지 확인)과 <strong>부인 방지</strong>(보내고·받고 나서 아니라고 하지 못함)를 더하기도 한다. 원리와 실무 대책은 sec 과목을 참고한다.</p>
+<p><strong>인증 유형</strong>은 무엇으로 확인하느냐로 나눈다.</p>
+<table>
+<thead>
+<tr>
+<th>유형</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>지식 기반(Something You Know)</td>
+<td>비밀번호, PIN</td>
+</tr>
+<tr>
+<td>소유 기반(Something You Have)</td>
+<td>OTP 기기, 스마트카드, 휴대폰 인증</td>
+</tr>
+<tr>
+<td>생체 기반(Something You Are)</td>
+<td>지문, 얼굴, 홍채</td>
+</tr>
+<tr>
+<td>행위 기반(Something You Do)</td>
+<td>서명, 걸음걸이, 타자 습관</td>
+</tr>
+<tr>
+<td>위치 기반(Somewhere You Are)</td>
+<td>접속 위치(GPS·IP)</td>
+</tr>
+</tbody></table>
+<p>두 가지 이상의 유형을 함께 쓰는 것이 다중 요소 인증이다(비밀번호 + 휴대폰 코드). <strong>AAA</strong> 는 <strong>인증</strong>(Authentication — 누구인가), <strong>인가</strong>(Authorization — 무엇을 할 수 있는가), <strong>과금·계정 관리</strong>(Accounting — 무엇을 했는가 기록)다.</p>
+<p><strong>접근 통제</strong> 정책:</p>
+<table>
+<thead>
+<tr>
+<th>정책</th>
+<th>권한을 정하는 기준</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>임의 접근 통제(DAC)</td>
+<td>사용자 <strong>신분</strong></td>
+<td>데이터 소유자가 권한을 줌, 유연</td>
+</tr>
+<tr>
+<td>강제 접근 통제(MAC)</td>
+<td>데이터 <strong>보안 등급</strong>과 사용자 허가 등급</td>
+<td>시스템(관리자)이 규칙으로 강제, 군사용</td>
+</tr>
+<tr>
+<td>역할 기반 접근 통제(RBAC)</td>
+<td><strong>역할</strong>(직무)</td>
+<td>역할에 권한을 주고 사용자에게 역할을 부여 — 회원·STAFF·관리자 같은 구조</td>
+</tr>
+</tbody></table>
+<p>보안 모델은 짝으로 외운다. <strong>벨-라파듈라</strong>(BLP)는 <strong>기밀성</strong> 모델로 &quot;<strong>No Read Up</strong>(높은 등급 읽기 금지), <strong>No Write Down</strong>(낮은 등급에 쓰기 금지)&quot;, <strong>비바</strong>(Biba)는 <strong>무결성</strong> 모델로 반대 방향인 &quot;<strong>No Read Down, No Write Up</strong>&quot; 이다. <strong>클락-윌슨</strong>은 무결성 중심의 상업용 모델, <strong>만리장성</strong>(Chinese Wall)은 이해 충돌을 막는 모델이다.</p>
+<h2>암호 기술</h2>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>대칭 키(개인 키, 비밀 키)</th>
+<th>비대칭 키(공개 키)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>키</td>
+<td>암호화·복호화 키가 같음</td>
+<td>공개 키로 암호화, 개인 키로 복호화</td>
+</tr>
+<tr>
+<td>속도</td>
+<td>빠름</td>
+<td>느림</td>
+</tr>
+<tr>
+<td>키 개수(n 명)</td>
+<td>n(n − 1) / 2</td>
+<td>2n</td>
+</tr>
+<tr>
+<td>알고리즘</td>
+<td>DES, 3DES, AES, SEED, ARIA, IDEA, RC4</td>
+<td>RSA, ECC, ElGamal, Diffie-Hellman(키 교환)</td>
+</tr>
+</tbody></table>
+<p>대칭 키는 다시 <strong>블록 암호</strong>(정해진 크기 블록 단위 — DES·AES·SEED·ARIA·IDEA)와 <strong>스트림 암호</strong>(비트·바이트 단위로 흘려 보냄 — RC4, LFSR)로 나뉜다.</p>
+<table>
+<thead>
+<tr>
+<th>알고리즘</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>DES</td>
+<td>미국 표준이었던 블록 암호. 블록 64비트, 키 56비트 — 지금은 짧아 안전하지 않음</td>
+</tr>
+<tr>
+<td>AES</td>
+<td>DES 를 대체한 미국 표준. 블록 128비트, 키 128·192·256비트</td>
+</tr>
+<tr>
+<td>SEED</td>
+<td>한국인터넷진흥원(KISA)이 개발한 블록 암호, 블록 128비트</td>
+</tr>
+<tr>
+<td>ARIA</td>
+<td>국가보안기술연구소가 학계와 개발한 국내 블록 암호, 블록 128비트</td>
+</tr>
+<tr>
+<td>RSA</td>
+<td>큰 수의 <strong>소인수분해</strong>가 어렵다는 점을 이용한 공개 키 암호</td>
+</tr>
+<tr>
+<td>ECC</td>
+<td><strong>타원 곡선</strong> 기반, 짧은 키로 RSA 와 비슷한 안전성</td>
+</tr>
+<tr>
+<td>ElGamal</td>
+<td><strong>이산 대수</strong> 문제 기반</td>
+</tr>
+</tbody></table>
+<p><strong>해시</strong>는 임의 길이의 입력을 고정 길이 값으로 바꾸는 <strong>일방향</strong> 함수다(되돌릴 수 없음). MD5(128비트, 지금은 충돌이 알려져 안전하지 않음), SHA-1(160비트), SHA-2 계열(SHA-256 등), HAVAL 등이 있다. 비밀번호는 해시로 저장하되, 같은 비밀번호가 같은 해시가 되지 않도록 무작위 값인 <strong>솔트</strong>(Salt)를 붙이고, 해시를 여러 번 반복하는 <strong>키 스트레칭</strong>으로 대입 공격을 느리게 만든다(bcrypt·PBKDF2·Argon2).</p>
+<p>공개 키 기반 구조(<strong>PKI</strong>)는 인증 기관(CA)이 공개 키의 주인을 보증하는 인증서를 발급하는 체계이고, <strong>전자 서명</strong>은 보낸 사람의 개인 키로 서명해 무결성과 부인 방지를 제공한다. 웹의 <strong>HTTPS</strong>(TLS)는 공개 키로 대칭 키를 안전하게 나눈 뒤 실제 데이터는 빠른 대칭 키로 암호화한다.</p>
+<h2>공격 기법</h2>
+<p><strong>서비스 거부</strong>(DoS) 공격은 자원을 고갈시켜 정상 사용자가 쓰지 못하게 한다. 여러 대를 동원하면 <strong>분산 서비스 거부</strong>(DDoS)다.</p>
+<table>
+<thead>
+<tr>
+<th>공격</th>
+<th>방법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Ping of Death</td>
+<td>허용 크기(65,535바이트)를 넘는 ICMP 패킷을 보내 조각 처리에 과부하</td>
+</tr>
+<tr>
+<td>SYN Flooding</td>
+<td>TCP 연결 요청(SYN)만 대량으로 보내고 응답하지 않아 대기 큐를 가득 채움</td>
+</tr>
+<tr>
+<td>Smurf</td>
+<td>출발지를 피해자로 속인 ICMP 요청을 <strong>브로드캐스트</strong> 주소로 보내 응답이 피해자에게 몰리게 함</td>
+</tr>
+<tr>
+<td>Land</td>
+<td><strong>출발지와 목적지 IP 를 같게</strong> 만든 패킷으로 자기 자신에게 무한 응답</td>
+</tr>
+<tr>
+<td>Teardrop</td>
+<td>조각난 패킷의 <strong>오프셋(Fragment Offset)</strong> 을 조작해 재조립 오류 유발</td>
+</tr>
+<tr>
+<td>HTTP GET Flooding</td>
+<td>정상처럼 보이는 웹 요청을 대량으로 보냄</td>
+</tr>
+</tbody></table>
+<p>DDoS 공격 도구로는 Trinoo, TFN, TFN2K, Stacheldraht 가 알려져 있다. 공격 구조는 공격자 → 마스터(핸들러) → 에이전트(좀비 PC) 순이다.</p>
+<table>
+<thead>
+<tr>
+<th>공격·악성코드</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>스니핑(Sniffing)</td>
+<td>네트워크의 패킷을 몰래 엿들음</td>
+</tr>
+<tr>
+<td>스푸핑(Spoofing)</td>
+<td>IP·ARP·DNS 정보를 위조해 다른 대상으로 속임</td>
+</tr>
+<tr>
+<td>세션 하이재킹</td>
+<td>인증된 세션(쿠키·세션 ID)을 가로채 그 사용자 행세</td>
+</tr>
+<tr>
+<td>바이러스</td>
+<td>다른 파일(숙주)에 붙어 퍼짐</td>
+</tr>
+<tr>
+<td>웜(Worm)</td>
+<td>숙주 없이 <strong>스스로 복제</strong>해 네트워크로 퍼짐</td>
+</tr>
+<tr>
+<td>트로이 목마</td>
+<td>정상 프로그램으로 위장, 자기 복제는 하지 않음</td>
+</tr>
+<tr>
+<td>랜섬웨어</td>
+<td>파일을 암호화하고 풀어 주는 대가로 돈을 요구</td>
+</tr>
+<tr>
+<td>루트킷</td>
+<td>침입 흔적을 숨기고 관리자 권한을 유지하는 도구 모음</td>
+</tr>
+<tr>
+<td>백도어</td>
+<td>정상 인증을 우회해 들어오는 비밀 통로</td>
+</tr>
+<tr>
+<td>키로거</td>
+<td>키보드 입력을 몰래 기록</td>
+</tr>
+<tr>
+<td>APT(지능형 지속 위협)</td>
+<td>특정 대상을 오랫동안 치밀하게 노림</td>
+</tr>
+<tr>
+<td>제로데이 공격</td>
+<td>패치가 나오기 전의 취약점을 이용</td>
+</tr>
+<tr>
+<td>피싱 · 스미싱 · 큐싱</td>
+<td>가짜 메일·문자(SMS)·QR 코드로 속여 정보를 빼냄</td>
+</tr>
+<tr>
+<td>파밍</td>
+<td>DNS·호스트 파일을 바꿔 진짜 주소를 입력해도 가짜 사이트로 보냄</td>
+</tr>
+<tr>
+<td>워터링 홀</td>
+<td>대상이 자주 가는 사이트를 감염시켜 기다림</td>
+</tr>
+<tr>
+<td>크리덴셜 스터핑</td>
+<td>다른 곳에서 유출된 계정 정보를 그대로 대입</td>
+</tr>
+<tr>
+<td>사회 공학</td>
+<td>기술이 아니라 사람의 신뢰·실수를 이용</td>
+</tr>
+</tbody></table>
+<h2>시큐어 코딩과 보안 솔루션</h2>
+<p><strong>시큐어 코딩</strong>은 개발 단계에서 보안 약점을 없애는 코딩 방법이다. 행정안전부 가이드의 보안 약점 <strong>7가지 유형</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>유형</th>
+<th>대표 약점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>입력 데이터 검증 및 표현</td>
+<td>SQL 삽입, XSS(크로스 사이트 스크립트), 경로 조작, 운영체제 명령어 삽입, 버퍼 오버플로</td>
+</tr>
+<tr>
+<td>보안 기능</td>
+<td>적절한 인증·인가 없음, 취약한 암호화, 하드코딩된 비밀번호</td>
+</tr>
+<tr>
+<td>시간 및 상태</td>
+<td>검사 시점과 사용 시점(TOCTOU) 경쟁 조건, 종료되지 않는 반복</td>
+</tr>
+<tr>
+<td>에러 처리</td>
+<td>오류 메시지로 내부 정보 노출, 오류 상황 대응 부재</td>
+</tr>
+<tr>
+<td>코드 오류</td>
+<td>널 포인터 역참조, 자원(파일·연결) 해제 누락</td>
+</tr>
+<tr>
+<td>캡슐화</td>
+<td>잘못된 세션으로 정보 노출, 남겨진 디버그 코드</td>
+</tr>
+<tr>
+<td>API 오용</td>
+<td>DNS 조회 결과에 의존한 보안 결정, 위험한 API 사용</td>
+</tr>
+</tbody></table>
+<p>대표 대책: <strong>SQL 삽입</strong>은 입력을 SQL 문자열에 이어 붙이지 않고 <strong>준비된 문</strong>(PreparedStatement, 바인드 변수)을 쓴다. <strong>XSS</strong> 는 출력할 때 HTML 특수 문자를 인코딩하고 허용 목록으로 정리한다. <strong>CSRF</strong>(사이트 간 요청 위조)는 로그인한 사용자의 브라우저가 원치 않는 요청을 보내게 하는 공격으로, CSRF 토큰·SameSite 쿠키로 막는다. <strong>버퍼 오버플로</strong>는 길이 검사와 함께 스택 가드(카나리 값), 스택 실드, <strong>ASLR</strong>(주소 공간 배치 무작위화)로 막는다.</p>
+<pre><code class="language-java">// 위험: 입력이 SQL 구문이 될 수 있다
+String sql = &quot;SELECT * FROM member WHERE email = &#39;&quot; + email + &quot;&#39;&quot;;
+// 안전: 입력은 값으로만 들어간다
+PreparedStatement ps = conn.prepareStatement(&quot;SELECT * FROM member WHERE email = ?&quot;);
+ps.setString(1, email);
+</code></pre>
+<p>보안을 개발 생명주기 전체에 넣는 <strong>Secure SDLC</strong> 방법론으로 CLASP, MS-SDL, Seven Touchpoints 가 있다.</p>
+<table>
+<thead>
+<tr>
+<th>보안 솔루션</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>방화벽</td>
+<td>정해진 규칙으로 들어오고 나가는 트래픽을 허용·차단</td>
+</tr>
+<tr>
+<td>IDS(침입 탐지)</td>
+<td>침입을 <strong>탐지</strong>해 알림. 오용 탐지(알려진 패턴)·이상 탐지(평소와 다른 행동)</td>
+</tr>
+<tr>
+<td>IPS(침입 방지)</td>
+<td>탐지에 더해 <strong>차단</strong>까지</td>
+</tr>
+<tr>
+<td>WAF</td>
+<td>웹 애플리케이션 공격(SQL 삽입·XSS)을 막는 웹 방화벽</td>
+</tr>
+<tr>
+<td>VPN</td>
+<td>공용망 위에 암호화된 사설 터널</td>
+</tr>
+<tr>
+<td>NAC</td>
+<td>접속하는 단말의 보안 상태를 확인해 네트워크 접근 통제</td>
+</tr>
+<tr>
+<td>DLP</td>
+<td>내부 정보 유출 방지</td>
+</tr>
+<tr>
+<td>ESM · SIEM</td>
+<td>여러 보안 장비의 로그를 모아 통합 관리·상관 분석</td>
+</tr>
+<tr>
+<td>허니팟</td>
+<td>일부러 허술하게 만든 미끼 시스템으로 공격자를 유인·관찰</td>
+</tr>
+</tbody></table>
+<h2>최신 기술과 시스템 구축 용어</h2>
+<table>
+<thead>
+<tr>
+<th>용어</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>IaaS · PaaS · SaaS</td>
+<td>클라우드가 빌려주는 범위: 인프라(서버·저장소) · 플랫폼(실행 환경) · 소프트웨어(완성된 서비스)</td>
+</tr>
+<tr>
+<td>서버리스</td>
+<td>서버 관리 없이 함수 단위로 실행하고 쓴 만큼 비용(FaaS)</td>
+</tr>
+<tr>
+<td>엣지 컴퓨팅 · 포그 컴퓨팅</td>
+<td>데이터를 중앙 클라우드가 아니라 발생지 가까운 곳에서 처리</td>
+</tr>
+<tr>
+<td>SDN</td>
+<td>네트워크의 <strong>제어부와 전달부를 분리</strong>해 소프트웨어로 네트워크를 제어</td>
+</tr>
+<tr>
+<td>NFV</td>
+<td>라우터·방화벽 같은 네트워크 장비 기능을 가상화해 일반 서버에서 실행</td>
+</tr>
+<tr>
+<td>메시 네트워크</td>
+<td>노드들이 그물처럼 서로 연결돼 경로를 나눠 쓰는 네트워크</td>
+</tr>
+<tr>
+<td>IoT · MQTT</td>
+<td>사물 인터넷 · IoT 용 가벼운 발행-구독 메시지 프로토콜</td>
+</tr>
+<tr>
+<td>블록체인</td>
+<td>거래 기록 블록을 해시로 이어 여러 참여자가 나눠 보관하는 분산 원장</td>
+</tr>
+<tr>
+<td>디지털 트윈</td>
+<td>실제 사물을 가상 공간에 똑같이 만들어 모의 실험</td>
+</tr>
+<tr>
+<td>빅데이터 · 하둡</td>
+<td>크기·속도·다양성(3V)이 큰 데이터 · 분산 저장(HDFS)과 분산 처리(맵리듀스) 프레임워크</td>
+</tr>
+<tr>
+<td>NoSQL</td>
+<td>관계형이 아닌 DB: 키-값(Redis)·문서(MongoDB)·컬럼·그래프</td>
+</tr>
+<tr>
+<td>데이터 마이닝</td>
+<td>대량 데이터에서 규칙을 찾음: 분류·연관·연속(순차 패턴)·군집</td>
+</tr>
+<tr>
+<td>컨테이너</td>
+<td>운영체제 커널을 공유하는 가벼운 격리 실행 환경(Docker), 묶음 관리는 쿠버네티스</td>
+</tr>
+<tr>
+<td>MSA</td>
+<td>작은 서비스 여러 개로 나눠 독립 배포하는 아키텍처</td>
+</tr>
+<tr>
+<td>매시업</td>
+<td>여러 웹 서비스의 API·데이터를 섞어 새 서비스를 만듦</td>
+</tr>
+</tbody></table>
+<p>저장 장치 구성도 나온다. <strong>RAID 0</strong> 은 데이터를 여러 디스크에 나눠 쓰는 <strong>스트라이핑</strong>(빠르지만 하나만 고장 나도 전부 잃음), <strong>RAID 1</strong> 은 똑같이 두 벌 쓰는 <strong>미러링</strong>(안전하지만 용량이 절반), <strong>RAID 5</strong> 는 <strong>패리티를 여러 디스크에 분산</strong>해 디스크 하나가 고장 나도 복구한다(최소 3개, 사용 용량은 디스크 n 개 중 n − 1 개). 저장 장치 연결 방식은 서버에 직접 붙이는 <strong>DAS</strong>, 네트워크로 파일 단위 공유하는 <strong>NAS</strong>, 전용 고속망(광 채널)으로 블록 단위 저장소를 묶는 <strong>SAN</strong> 이 있다. 서버 두 대 이상을 묶어 하나가 고장 나면 다른 쪽이 이어받게 하는 것이 <strong>고가용성</strong>(HA) 구성이다.</p>

@@ -1,0 +1,138 @@
+<h2>좋은 단위 테스트의 조건</h2>
+<p>단위 테스트는 함수나 클래스 하나를 바깥 세계(DB·네트워크·시계) 없이 확인한다. 좋은 단위 테스트의 조건은 흔히 <strong>FIRST</strong> 로 정리한다.</p>
+<table>
+<thead>
+<tr>
+<th>글자</th>
+<th>뜻</th>
+<th>어기면 생기는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Fast</td>
+<td>밀리초 단위로 빠르다</td>
+<td>덜 돌리게 되어 버그를 늦게 안다</td>
+</tr>
+<tr>
+<td>Independent</td>
+<td>다른 테스트와 순서·상태를 나누지 않는다</td>
+<td>혼자 돌리면 통과, 같이 돌리면 실패</td>
+</tr>
+<tr>
+<td>Repeatable</td>
+<td>언제 어디서 돌려도 같은 결과</td>
+<td>자정·월말·다른 PC 에서만 실패</td>
+</tr>
+<tr>
+<td>Self-validating</td>
+<td>통과·실패를 테스트가 스스로 판단</td>
+<td>사람이 출력 로그를 읽어야 함</td>
+</tr>
+<tr>
+<td>Timely</td>
+<td>코드와 함께(또는 먼저) 쓴다</td>
+<td>나중에 쓰면 테스트하기 어려운 구조로 굳음</td>
+</tr>
+</tbody></table>
+<p>한 테스트는 <strong>한 가지 행동</strong>을 확인한다. 확인 줄이 여러 개여도 같은 행동의 여러 면이면 괜찮다. 서로 다른 규칙을 한 테스트에 몰면 첫 확인이 실패하는 순간 뒤의 규칙은 확인되지 않고, 이름도 &quot;여러 가지를 한다&quot; 가 되어 문서 구실을 못 한다.</p>
+<h2>결과를 확인하라, 과정이 아니라</h2>
+<p>테스트는 <strong>겉으로 보이는 결과</strong>(돌려준 값, 바뀐 상태, 밖으로 나간 요청)를 확인해야 한다. 내부에서 어떤 private 메서드를 몇 번 불렀는지, 어떤 순서로 계산했는지를 확인하면, 같은 결과를 내는 더 나은 구현으로 바꿀 때도 테스트가 깨진다.</p>
+<pre><code class="language-java">// 나쁜 예 — 내부 캐시 필드를 들여다본다
+assertThat(service.cache).hasSize(1);
+
+// 좋은 예 — 같은 질문에 같은 답, 외부 호출은 한 번
+assertThat(service.find(&quot;a&quot;)).isEqualTo(service.find(&quot;a&quot;));
+verify(api, times(1)).fetch(&quot;a&quot;);
+</code></pre>
+<p>두 번째 예의 <code>verify</code> 는 &quot;외부 API 를 한 번만 부른다&quot; 가 요구 사항일 때만 의미가 있다. 요구 사항이 아닌 상호작용까지 확인하면 과한 명세가 된다(03).</p>
+<p>또 하나의 함정은 <strong>기대값을 본 코드와 같은 식으로 계산</strong>하는 것이다.</p>
+<pre><code class="language-ts">// 나쁜 예 — 구현과 같은 식이라 식이 틀려도 같이 틀린다
+expect(tax(10000)).toBe(10000 * RATE);
+// 좋은 예 — 손으로 계산한 구체적인 값
+expect(tax(10000)).toBe(1000);
+</code></pre>
+<p>다만 같은 식이라도 <strong>독립된 근거</strong>에서 온 값이면 괜찮다. 공개된 확률표를 테스트 안에 그대로 적고 &quot;본 코드의 계산 = 표 × 1.05&quot; 를 확인하는 것은, 본 코드와 다른 출처를 기준으로 삼으므로 의미가 있다.</p>
+<h2>경계값과 대표값</h2>
+<p>모든 입력을 확인할 수 없으므로 입력을 <strong>같은 동작을 하는 묶음(동치 분할)</strong> 으로 나누고, 묶음마다 대표값 하나와 <strong>경계</strong>를 확인한다. 버그는 경계에 모인다.</p>
+<table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>묶음</th>
+<th>고를 값</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>닉네임 2~12자</td>
+<td>너무 짧음 / 알맞음 / 너무 김</td>
+<td>1, 2, 12, 13</td>
+</tr>
+<tr>
+<td>할인율 0~50%</td>
+<td>음수 / 범위 안 / 초과</td>
+<td>-1, 0, 50, 51</td>
+</tr>
+<tr>
+<td>하루 5번까지</td>
+<td>5번 이하 / 6번째</td>
+<td>5번째 성공, 6번째 실패</td>
+</tr>
+<tr>
+<td>목록</td>
+<td>빈 것 / 하나 / 여럿</td>
+<td>0개, 1개, 3개</td>
+</tr>
+</tbody></table>
+<p><code>&lt;</code> 와 <code>&lt;=</code> 를 헷갈린 버그는 경계 바로 위·아래 값을 둘 다 넣어야 잡힌다. 대표값 10 하나로는 <code>x &lt; 12</code> 와 <code>x &lt;= 12</code> 가 구별되지 않는다.</p>
+<h2>결정적인 테스트 — 시각·난수·순서</h2>
+<p>같은 코드에서 결과가 바뀌는 테스트는 신뢰를 잃는다. 흔한 원인과 처방은 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>원인</th>
+<th>증상</th>
+<th>처방</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>지금 시각(<code>LocalDate.now()</code>, <code>Date.now()</code>)</td>
+<td>자정·월말에만 실패</td>
+<td>시각을 인자나 <code>Clock</code> 으로 넣는다</td>
+</tr>
+<tr>
+<td>난수</td>
+<td>가끔 기대 범위를 벗어남</td>
+<td>씨앗(seed)을 고정한 난수를 넣는다</td>
+</tr>
+<tr>
+<td><code>HashMap</code>·<code>HashSet</code> 순서</td>
+<td>다른 JDK·PC 에서 순서가 바뀜</td>
+<td>순서를 확인하지 않거나 정렬 후 비교</td>
+</tr>
+<tr>
+<td>공유 static 상태</td>
+<td>실행 순서에 따라 결과가 달라짐</td>
+<td>테스트마다 새 객체를 만든다</td>
+</tr>
+<tr>
+<td>부동소수점</td>
+<td><code>0.1 + 0.2 != 0.3</code></td>
+<td>오차 범위 비교(<code>isCloseTo</code>, <code>toBeCloseTo</code>)</td>
+</tr>
+</tbody></table>
+<p>난수를 쓰는 코드는 난수 함수를 인자로 받게 하면 테스트에서 씨앗 고정 함수를 넣을 수 있다. 같은 씨앗이면 같은 수열이 나오므로 결과가 매번 같다.</p>
+<pre><code class="language-ts">function seeded(seed: number) {        // 같은 씨앗 → 같은 난수열
+  let a = seed &gt;&gt;&gt; 0;
+  return () =&gt; { a = (a * 1664525 + 1013904223) &gt;&gt;&gt; 0; return a / 2 ** 32; };
+}
+expect(simulate(seeded(42))).toEqual(simulate(seeded(42)));
+</code></pre>
+<h2>읽히는 테스트</h2>
+<p>테스트는 실패했을 때 읽힌다. 실패 보고를 보고 바로 원인을 짐작할 수 있어야 한다.</p>
+<ul>
+<li><strong>이름</strong>은 조건과 기대 결과를 말한다: <code>색이나_반복이_빠지면_500이_아니라_400</code>.</li>
+<li><strong>테스트 안에 분기·반복을 넣지 않는다.</strong> <code>if</code> 가 있는 테스트는 어느 길로 갔는지 알 수 없고, 테스트의 버그를 잡을 테스트가 없다. 입력 여러 개는 매개변수 테스트(04)로 나눈다.</li>
+<li><strong>준비는 필요한 것만 보이게.</strong> 도우미 함수로 반복을 줄이되, 결과에 영향을 주는 값은 테스트 본문에 드러낸다. 도우미 안에 숨은 값 때문에 결과가 정해지면 읽는 사람이 이유를 찾지 못한다(미스터리 손님).</li>
+<li><strong>주석으로 &#39;왜&#39; 를 남긴다.</strong> 버그 재현 테스트라면 어떤 상황에서 무엇이 틀렸는지 한 줄.</li>
+</ul>
+<p>좋은 단위 테스트는 결국 &quot;이 규칙이 깨지면 이 테스트 하나만 빨개진다&quot; 는 상태를 목표로 한다.</p>

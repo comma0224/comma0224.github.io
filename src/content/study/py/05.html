@@ -1,0 +1,130 @@
+<h2>딕셔너리 기본</h2>
+<p><strong>딕셔너리</strong>(<code>dict</code>)는 <strong>키로 값을 찾는</strong> 모음이다. 중괄호 안에 <code>키: 값</code> 을 쓴다. JSON 객체와 모양이 거의 같아서, API 응답이나 설정 파일을 읽으면 대부분 딕셔너리가 된다. 키로 찾는 속도는 원소 수와 관계없이 거의 일정하다(해시 테이블의 원리는 ds 과목).</p>
+<pre><code class="language-python">user = {&quot;name&quot;: &quot;comma&quot;, &quot;level&quot;: 30, &quot;tags&quot;: [&quot;dev&quot;, &quot;maple&quot;]}
+user[&quot;name&quot;]            # &#39;comma&#39;
+user[&quot;level&quot;] = 31      # 있는 키면 값 바꾸기
+user[&quot;email&quot;] = None    # 없는 키면 새로 추가
+del user[&quot;email&quot;]       # 지우기
+&quot;name&quot; in user          # True — in 은 키를 본다
+len(user)               # 3
+</code></pre>
+<p>키는 <strong>안 바뀌는(해시 가능한)</strong> 값이어야 한다. 문자열·숫자·튜플은 되지만 리스트·딕셔너리는 안 된다. 날짜와 서버 이름을 함께 키로 쓰고 싶으면 <code>(date, server)</code> 튜플을 쓴다. 3.7 부터 딕셔너리는 <strong>넣은 순서를 기억</strong>한다. 그래서 JSON 으로 저장할 때 키 순서가 그대로 유지된다.</p>
+<p><code>1</code> 과 <code>True</code> 는 같은 값으로 취급되어 같은 키가 된다(<code>{1: &quot;a&quot;, True: &quot;b&quot;}</code> 는 <code>{1: &#39;b&#39;}</code>). 실무에서 일부러 섞을 일은 드물지만, 숫자 키와 bool 키를 한 딕셔너리에 넣지 않는 편이 안전하다.</p>
+<h2>없는 키 다루기</h2>
+<p>없는 키를 <code>d[key]</code> 로 읽으면 <strong>KeyError</strong> 가 난다. 외부에서 받은 JSON 처럼 키가 빠져 있을 수 있는 자료에서는 <code>get</code> 을 쓴다.</p>
+<pre><code class="language-python">cfg = {&quot;width&quot;: 800}
+cfg.get(&quot;height&quot;)          # None — 오류 대신
+cfg.get(&quot;height&quot;, 600)     # 600 — 기본값 지정
+cfg.pop(&quot;width&quot;, None)     # 꺼내며 지우기, 없어도 오류 없음
+cfg.setdefault(&quot;tags&quot;, []).append(&quot;new&quot;)   # 없으면 넣고, 그 값을 돌려줌
+</code></pre>
+<p>중첩된 응답에서 깊이 들어갈 때는 단계마다 <code>get</code> 으로 기본값을 주거나, 정말 있어야 하는 값이라면 일부러 <code>d[&quot;key&quot;]</code> 로 써서 없을 때 바로 오류가 나게 한다. 둘 중 무엇을 쓸지는 &quot;빠지면 정상인가, 버그인가&quot;로 고른다. 없는 것이 버그인데 <code>get</code> 으로 조용히 None 을 받으면 엉뚱한 곳에서 늦게 터진다.</p>
+<p>그룹으로 모을 때는 <code>collections.defaultdict</code> 가 편하다. 없는 키를 처음 읽는 순간 정해 둔 함수로 기본값을 만들어 넣는다.</p>
+<pre><code class="language-python">from collections import defaultdict
+
+by_ext = defaultdict(list)
+for name in [&quot;a.png&quot;, &quot;b.jpg&quot;, &quot;c.png&quot;]:
+    ext = name.rsplit(&quot;.&quot;, 1)[-1]
+    by_ext[ext].append(name)       # 키 확인 없이 바로 append
+print(dict(by_ext))                # {&#39;png&#39;: [&#39;a.png&#39;, &#39;c.png&#39;], &#39;jpg&#39;: [&#39;b.jpg&#39;]}
+</code></pre>
+<h2>돌기, 합치기, 만들기</h2>
+<p>딕셔너리를 그냥 돌면 <strong>키</strong>가 나온다. 값이 필요하면 <code>values()</code>, 둘 다 필요하면 <code>items()</code> 를 쓴다.</p>
+<pre><code class="language-python">for key in user: ...
+for value in user.values(): ...
+for key, value in user.items():
+    print(f&quot;{key} = {value}&quot;)
+</code></pre>
+<p>돌면서 같은 딕셔너리에 키를 넣거나 지우면 <code>RuntimeError: dictionary changed size during iteration</code> 이 난다. 지울 키를 먼저 리스트로 모으거나 <code>for k in list(d):</code> 처럼 키 목록 복사본을 돌거나, 남길 것만 골라 새 딕셔너리를 만든다.</p>
+<table>
+<thead>
+<tr>
+<th>하고 싶은 일</th>
+<th>쓰기</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>두 딕셔너리 합치기(새 것)</td>
+<td><code>merged = defaults | overrides</code> (3.9+) 또는 <code>{**defaults, **overrides}</code></td>
+</tr>
+<tr>
+<td>제자리에서 덮어쓰기</td>
+<td><code>cfg.update(overrides)</code> 또는 <code>cfg |= overrides</code></td>
+</tr>
+<tr>
+<td>조건으로 거르기</td>
+<td><code>{k: v for k, v in d.items() if v &gt; 0}</code></td>
+</tr>
+<tr>
+<td>키·값 뒤집기</td>
+<td><code>{v: k for k, v in d.items()}</code></td>
+</tr>
+<tr>
+<td>값 기준 정렬</td>
+<td><code>sorted(d.items(), key=lambda kv: kv[1])</code></td>
+</tr>
+<tr>
+<td>값이 가장 큰 키</td>
+<td><code>max(d, key=d.get)</code></td>
+</tr>
+</tbody></table>
+<p>합칠 때 같은 키가 있으면 <strong>뒤쪽 값이 이긴다</strong>. 기본 설정에 사용자 설정을 덮어쓰는 흔한 모양이 <code>defaults | user_cfg</code> 다. 위 표의 <code>{…}</code> 처럼 중괄호로 새 딕셔너리를 만드는 문법을 <strong>딕셔너리 컴프리헨션</strong>이라 한다.</p>
+<h2>Counter 로 세기</h2>
+<p>로그에서 수준별 개수를 세는 것처럼 &quot;몇 번 나왔나&quot;는 <code>collections.Counter</code> 가 맡는다.</p>
+<pre><code class="language-python">from collections import Counter
+
+levels = [&quot;ERROR&quot;, &quot;INFO&quot;, &quot;ERROR&quot;, &quot;WARN&quot;, &quot;ERROR&quot;, &quot;INFO&quot;]
+count = Counter(levels)
+print(count[&quot;ERROR&quot;])         # 3
+print(count[&quot;DEBUG&quot;])         # 0 — 없는 키도 KeyError 없이 0
+print(count.most_common(2))   # [(&#39;ERROR&#39;, 3), (&#39;INFO&#39;, 2)]
+count.update([&quot;WARN&quot;])        # 더 세기
+</code></pre>
+<p>직접 쓰면 <code>d[k] = d.get(k, 0) + 1</code> 을 반복해야 하는 일을 한 줄로 끝낸다. Counter 는 딕셔너리의 하위 타입이라 <code>items()</code> 나 JSON 저장도 그대로 된다.</p>
+<h2>집합</h2>
+<p><strong>집합</strong>(<code>set</code>)은 <strong>중복이 없고 순서가 없는</strong> 모음이다. 주로 두 가지에 쓴다. 중복 제거와 &quot;들어 있나?&quot; 검사다. 리스트의 <code>in</code> 은 처음부터 하나씩 비교하지만 집합의 <code>in</code> 은 딕셔너리 키처럼 바로 찾는다. 이미 처리한 파일 이름 수천 개를 기억해 두고 확인하는 일에 알맞다.</p>
+<pre><code class="language-python">seen = set()
+for name in incoming:
+    if name in seen:
+        continue
+    seen.add(name)
+
+tags = {&quot;dev&quot;, &quot;maple&quot;}
+empty = set()          # {} 는 빈 &#39;딕셔너리&#39;다
+</code></pre>
+<p>빈 집합은 <code>set()</code> 으로 만든다. <code>{}</code> 는 빈 딕셔너리라는 점이 자주 틀리는 부분이다. 원소도 딕셔너리 키처럼 안 바뀌는 값이어야 한다.</p>
+<table>
+<thead>
+<tr>
+<th>연산</th>
+<th>기호</th>
+<th>예: <code>a = {1, 2, 3}</code>, <code>b = {2, 3, 4}</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>합집합</td>
+<td><code>a | b</code></td>
+<td><code>{1, 2, 3, 4}</code></td>
+</tr>
+<tr>
+<td>교집합</td>
+<td><code>a &amp; b</code></td>
+<td><code>{2, 3}</code></td>
+</tr>
+<tr>
+<td>차집합</td>
+<td><code>a - b</code></td>
+<td><code>{1}</code></td>
+</tr>
+<tr>
+<td>대칭 차집합</td>
+<td><code>a ^ b</code></td>
+<td><code>{1, 4}</code></td>
+</tr>
+</tbody></table>
+<p>&quot;어제 폴더에는 있었는데 오늘 없는 파일&quot;은 <code>yesterday - today</code>, &quot;양쪽 모두에 있는 회원&quot;은 <code>a &amp; b</code> 처럼 비교 작업이 한 줄이 된다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  L[&quot;리스트: 순서 O, 중복 O&quot;] --&gt;|&quot;set(l)&quot;| S[&quot;집합: 순서 X, 중복 X&quot;]
+  L --&gt;|&quot;list(dict.fromkeys(l))&quot;| K[&quot;순서 지킨 중복 제거&quot;]
+</code></pre>
+<p><code>set(리스트)</code> 로 중복을 없애면 <strong>순서가 사라진다</strong>. 처음 나온 순서를 지키며 중복을 지우려면 <code>list(dict.fromkeys(l))</code> 를 쓴다. 딕셔너리가 넣은 순서를 기억하고 키가 중복되지 않는 성질을 빌리는 관용구다. 바뀌지 않는 집합이 필요하면(집합을 딕셔너리 키로 쓰는 등) <code>frozenset</code> 이 있다.</p>

@@ -1,0 +1,246 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 Q-Net 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>테스트의 원리와 단계</h2>
+<p>애플리케이션 테스트는 결함을 찾아 품질을 확인하는 활동이다. 시험에는 <strong>테스트 원리</strong>가 이름과 함께 나온다. 테스트 실무 원리는 swe 과목을 참고한다.</p>
+<table>
+<thead>
+<tr>
+<th>원리</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>결함 존재 증명</td>
+<td>테스트는 결함이 <strong>있음</strong>을 보여 줄 뿐, 결함이 없음을 증명하지 못한다</td>
+</tr>
+<tr>
+<td>완벽한 테스트 불가능</td>
+<td>모든 입력·경로를 다 시험할 수는 없다(위험 기반으로 고른다)</td>
+</tr>
+<tr>
+<td>초기 집중</td>
+<td>개발 초기에 테스트를 시작할수록 고치는 비용이 적다</td>
+</tr>
+<tr>
+<td>결함 집중</td>
+<td>결함의 대부분은 소수 모듈에 몰린다(파레토 법칙, 80:20)</td>
+</tr>
+<tr>
+<td>살충제 패러독스</td>
+<td>같은 테스트를 반복하면 더는 새 결함을 못 찾는다 → 테스트 케이스를 꾸준히 고친다</td>
+</tr>
+<tr>
+<td>정황 의존</td>
+<td>소프트웨어 성격(게임·금융·의료)에 따라 테스트 방법이 달라야 한다</td>
+</tr>
+<tr>
+<td>오류-부재의 궤변</td>
+<td>결함을 다 고쳐도 사용자 요구를 못 맞추면 품질이 높다고 할 수 없다</td>
+</tr>
+</tbody></table>
+<p><strong>검증</strong>(Verification)은 &quot;제품을 <strong>올바르게</strong> 만들고 있는가&quot;(명세대로인가), <strong>확인</strong>(Validation)은 &quot;<strong>올바른 제품</strong>을 만들고 있는가&quot;(사용자 요구에 맞는가)를 본다. 프로그램을 실행하지 않고 문서·코드를 검토하는 것은 <strong>정적 테스트</strong>(리뷰·인스펙션·정적 분석), 실행해 보는 것은 <strong>동적 테스트</strong>다.</p>
+<p><strong>V 모델</strong>은 개발 단계와 테스트 단계를 짝지은 모델이다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  R[요구사항 분석] -.짝.- AT[인수 테스트]
+  S[시스템 분석·설계] -.짝.- ST[시스템 테스트]
+  D[상세 설계] -.짝.- IT[통합 테스트]
+  C[구현·코딩] -.짝.- UT[단위 테스트]
+</code></pre>
+<ul>
+<li><strong>단위 테스트</strong>: 모듈 하나를 따로 시험. 주로 화이트박스</li>
+<li><strong>통합 테스트</strong>: 모듈을 합치며 인터페이스 결함을 찾음</li>
+<li><strong>시스템 테스트</strong>: 완성된 시스템이 기능·비기능 요구를 만족하는지. 회복·안전·강도(스트레스)·성능·병행 테스트 등</li>
+<li><strong>인수 테스트</strong>: 사용자가 받아들일지 확인. <strong>알파 테스트</strong>는 개발자의 장소에서 사용자가 개발자와 함께(통제된 환경), <strong>베타 테스트</strong>는 사용자의 실제 환경에서 개발자 없이 한다</li>
+</ul>
+<p>통합 방식도 자주 나온다. <strong>하향식 통합</strong>은 위 모듈부터 내려가며 합치고, 아직 없는 아래 모듈 대신 <strong>스텁</strong>(Stub — 흉내 내는 가짜 하위 모듈)을 쓴다. <strong>상향식 통합</strong>은 아래 모듈부터 <strong>클러스터</strong>로 묶어 올라가며, 위에서 불러 주는 <strong>드라이버</strong>(Driver — 시험용 상위 모듈)를 쓴다. 한꺼번에 합치는 빅뱅, 둘을 섞은 샌드위치(혼합식)도 있다. 고친 뒤 기존 기능이 망가지지 않았는지 다시 시험하는 것은 <strong>회귀 테스트</strong>다.</p>
+<h2>화이트박스 테스트와 커버리지</h2>
+<p><strong>화이트박스 테스트</strong>는 코드 내부 구조(제어 흐름·조건)를 보고 테스트 케이스를 만든다. 대표 기법은 <strong>기초 경로 검사</strong>(McCabe 가 제안, 독립 경로를 모두 지나게)와 <strong>제어 구조 검사</strong>(조건 검사·루프 검사·데이터 흐름 검사)다.</p>
+<p>기초 경로 수는 <strong>순환 복잡도</strong>(Cyclomatic Complexity)로 구한다.</p>
+<blockquote>
+<p>V(G) = E − N + 2  (E: 간선 수, N: 노드 수)  = 조건(판단) 노드 수 + 1  = 그래프의 닫힌 영역 수 + 1</p>
+</blockquote>
+<p><strong>커버리지</strong>(검증 기준)는 테스트가 코드를 얼마나 지나갔는지의 기준이다.</p>
+<table>
+<thead>
+<tr>
+<th>커버리지</th>
+<th>기준</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>구문(문장, Statement)</td>
+<td>모든 문장을 한 번 이상 실행</td>
+</tr>
+<tr>
+<td>결정(분기, Decision/Branch)</td>
+<td>각 판단문 <strong>전체</strong>가 참·거짓을 한 번 이상</td>
+</tr>
+<tr>
+<td>조건(Condition)</td>
+<td>판단문 안 <strong>개별 조건식</strong>이 참·거짓을 한 번 이상</td>
+</tr>
+<tr>
+<td>조건/결정</td>
+<td>결정과 조건을 모두 만족</td>
+</tr>
+<tr>
+<td>변경 조건/결정(MC/DC)</td>
+<td>각 개별 조건이 다른 조건과 상관없이 <strong>결과를 독립적으로 바꾸는지</strong> 확인</td>
+</tr>
+<tr>
+<td>다중 조건</td>
+<td>개별 조건의 <strong>모든 조합</strong>을 시험</td>
+</tr>
+</tbody></table>
+<p><code>if (a &gt; 0 &amp;&amp; b &gt; 0)</code> 이라면 결정 커버리지는 전체가 참인 경우와 거짓인 경우 두 개면 되지만, 조건 커버리지는 <code>a &gt; 0</code> 과 <code>b &gt; 0</code> 각각이 참·거짓이 되어야 한다. 다중 조건은 2² = 4 가지 조합이 모두 필요하다.</p>
+<h2>블랙박스 테스트와 테스트 케이스</h2>
+<p><strong>블랙박스 테스트</strong>는 내부를 보지 않고 명세(입력과 기대 출력)만 보고 시험한다.</p>
+<table>
+<thead>
+<tr>
+<th>기법</th>
+<th>방법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>동치 분할(Equivalence Partitioning)</td>
+<td>입력을 같은 결과를 낼 그룹으로 나눠 그룹마다 대표값만 시험</td>
+</tr>
+<tr>
+<td>경계값 분석(Boundary Value Analysis)</td>
+<td>오류가 잦은 <strong>경계 근처</strong> 값을 시험</td>
+</tr>
+<tr>
+<td>원인-결과 그래프</td>
+<td>입력(원인)과 출력(결과)의 관계를 그래프로 분석해 효용 높은 케이스 선정</td>
+</tr>
+<tr>
+<td>결정 테이블</td>
+<td>조건 조합과 행동을 표로</td>
+</tr>
+<tr>
+<td>상태 전이</td>
+<td>상태와 이벤트에 따른 전이를 시험</td>
+</tr>
+<tr>
+<td>오류 예측</td>
+<td>경험과 감으로 오류가 날 만한 곳을 시험</td>
+</tr>
+<tr>
+<td>비교 검사</td>
+<td>같은 요구로 만든 여러 버전에 같은 입력을 넣어 결과 비교</td>
+</tr>
+</tbody></table>
+<p>점수 입력이 0<del>100 만 유효하다면, 동치 분할은 &quot;음수 / 0</del>100 / 100 초과&quot; 그룹의 대표값(예 −5, 50, 120)을, 경계값 분석은 −1, 0, 1, 99, 100, 101 처럼 경계와 그 바로 옆을 고른다.</p>
+<p><strong>테스트 케이스</strong>는 식별자, 테스트 항목, 입력 데이터, <strong>기대 결과</strong>, 테스트 환경·조건, 절차로 구성한다. 기대 결과를 판단하는 기준(참값)을 <strong>테스트 오라클</strong>이라 한다.</p>
+<table>
+<thead>
+<tr>
+<th>오라클</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>참(True)</td>
+<td>모든 입력에 기대 결과를 제공 — 모든 오류 검출 가능</td>
+</tr>
+<tr>
+<td>샘플링(Sampling)</td>
+<td>일부 입력에만 기대 결과 제공</td>
+</tr>
+<tr>
+<td>휴리스틱(추정)</td>
+<td>일부는 정확히, 나머지는 추정</td>
+</tr>
+<tr>
+<td>일관성 검사</td>
+<td>변경 전후 결과가 같은지 확인</td>
+</tr>
+</tbody></table>
+<p>테스트 산출물로는 테스트 계획서, 테스트 케이스, 테스트 시나리오(케이스의 실행 순서 묶음), 테스트 결과서가 있다. 테스트 자동화 도구는 정적 분석, 테스트 실행(스크립트), 성능 테스트(부하 생성), 테스트 통제 도구로 나뉜다. 테스트 <strong>하네스</strong> 구성 요소에는 테스트 드라이버·스텁·슈트(케이스 묶음)·케이스·스크립트·목 오브젝트(Mock Object)가 있다.</p>
+<p>애플리케이션 성능 지표는 <strong>처리량</strong>(단위 시간에 처리한 일의 양), <strong>응답 시간</strong>(요청부터 응답까지), <strong>경과 시간</strong>(작업 시작부터 끝까지), <strong>자원 사용률</strong>(CPU·메모리·네트워크) 네 가지다.</p>
+<h2>소프트웨어 품질과 코드 품질</h2>
+<p><strong>ISO/IEC 9126</strong> 은 소프트웨어 품질 특성을 여섯 가지로 정한다.</p>
+<table>
+<thead>
+<tr>
+<th>특성</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>기능성</td>
+<td>요구 기능을 정확히 제공(적합성·정확성·상호 운용성·보안성)</td>
+</tr>
+<tr>
+<td>신뢰성</td>
+<td>정해진 조건에서 고장 없이 동작(성숙성·결함 허용성·회복성)</td>
+</tr>
+<tr>
+<td>사용성</td>
+<td>쉽게 이해하고 배우고 쓸 수 있음</td>
+</tr>
+<tr>
+<td>효율성</td>
+<td>자원·시간을 알맞게 씀</td>
+</tr>
+<tr>
+<td>유지보수성</td>
+<td>고치기 쉬움(분석성·변경성·안정성·시험성)</td>
+</tr>
+<tr>
+<td>이식성</td>
+<td>다른 환경으로 옮기기 쉬움(적응성·설치성·대체성)</td>
+</tr>
+</tbody></table>
+<p>후속 표준 <strong>ISO/IEC 25010</strong> 은 여기에 <strong>보안성</strong>과 <strong>호환성</strong>을 따로 떼어 8가지로 정리했다. 이 표준들을 묶은 품질 평가 체계가 <strong>ISO/IEC 25000(SQuaRE)</strong> 이다.</p>
+<p><strong>클린 코드</strong>는 읽기 쉽고 고치기 쉬운 코드다. 원칙은 <strong>가독성</strong>(이름을 잘 짓고 들여쓰기), <strong>단순성</strong>(한 번에 한 가지 일), <strong>의존성 배제</strong>(다른 모듈에 미치는 영향 최소화), <strong>중복성 최소화</strong>(DRY), <strong>추상화</strong>(상위는 간략히, 상세는 하위로)다. 나쁜 냄새가 나는 코드(<strong>코드 스멜</strong> — 긴 메서드, 중복 코드, 거대한 클래스)를 동작은 그대로 두고 구조만 다듬는 것이 <strong>리팩토링</strong>이다. 코드를 실행하지 않고 규칙 위반을 찾는 <strong>정적 분석 도구</strong>로 pmd·cppcheck·checkstyle·SonarQube, 실행하며 메모리 누수 등을 찾는 <strong>동적 분석 도구</strong>로 Avalanche·Valgrind 가 있다.</p>
+<h2>형상 관리와 패키징</h2>
+<p><strong>형상 관리</strong>(SCM, Software Configuration Management)는 개발 중 생기는 산출물(코드·문서)의 변경을 추적하고 통제하는 활동이다. 절차는 <strong>식별 → 통제 → 감사 → 기록(상태 보고)</strong> 이다.</p>
+<ul>
+<li><strong>형상 식별</strong>: 관리할 항목을 정하고 이름·버전을 붙임</li>
+<li><strong>형상 통제</strong>: 변경 요청을 검토·승인해 <strong>베이스라인</strong>(공식 승인된 기준선)에 반영. 형상 통제 위원회(CCB)가 결정</li>
+<li><strong>형상 감사</strong>: 베이스라인 변경이 올바른지 검토·승인</li>
+<li><strong>형상 기록</strong>: 변경 내용과 상태를 기록·보고</li>
+</ul>
+<p>버전 관리 도구는 방식에 따라 <strong>공유 폴더 방식</strong>(RCS·SCCS), <strong>클라이언트-서버 방식</strong>(CVS·SVN — 중앙 저장소 하나), <strong>분산 저장소 방식</strong>(Git — 각자 로컬 저장소를 가져 오프라인 작업 가능)으로 나뉜다. 용어는 저장소(Repository), 가져오기(Import — 처음 올림), 체크아웃(Check-out — 받아 옴), 체크인·커밋(Check-in/Commit — 변경 반영, 충돌 시 diff 로 비교), 동기화(Update — 최신으로 맞춤)다.</p>
+<pre><code class="language-bash">git switch -c feature/login
+git commit -m &quot;Add login form&quot;
+git push origin feature/login
+</code></pre>
+<p><strong>제품 소프트웨어 패키징</strong>은 개발을 마친 결과물을 사용자가 설치·쓸 수 있게 묶는 일이다. <strong>사용자 중심</strong>으로 하고, 모듈 단위로 패키징하며, 신규·변경 이력을 남기고 다양한 사용자 환경을 고려한다. 함께 설치 매뉴얼·사용자 매뉴얼·<strong>릴리스 노트</strong>(버전마다 바뀐 점·고친 결함을 정리한 문서)를 만든다.</p>
+<p><strong>DRM</strong>(Digital Rights Management)은 디지털 콘텐츠의 저작권을 보호하고 사용 권한을 관리하는 기술이다.</p>
+<table>
+<thead>
+<tr>
+<th>구성 요소</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>콘텐츠 제공자</td>
+<td>저작권을 가진 쪽</td>
+</tr>
+<tr>
+<td>콘텐츠 분배자</td>
+<td>쇼핑몰처럼 콘텐츠를 유통</td>
+</tr>
+<tr>
+<td>패키저</td>
+<td>콘텐츠를 메타 데이터와 함께 배포 가능한 단위로 묶음</td>
+</tr>
+<tr>
+<td>보안 컨테이너</td>
+<td>콘텐츠를 안전하게 담는 전자적 보안 장치</td>
+</tr>
+<tr>
+<td>DRM 컨트롤러</td>
+<td>사용자 쪽에서 콘텐츠 사용 권한을 통제</td>
+</tr>
+<tr>
+<td>클리어링 하우스</td>
+<td>저작권 사용 권한·라이선스 발급·결제를 관리</td>
+</tr>
+</tbody></table>
+<p>DRM 기술 요소에는 암호화, 키 관리, 암호화 파일 생성(패키저), 식별 기술, 저작권 표현, 정책 관리, 크랙 방지(Tamper Resistance), 인증이 있다.</p>

@@ -1,0 +1,116 @@
+<h2>두 포인터가 통하는 까닭</h2>
+<p>&quot;연속 구간&quot;이나 &quot;두 수의 쌍&quot;을 찾는 문제는 모든 (i, j) 를 보면 O(n^2) 이다. <strong>두 포인터</strong>는 두 인덱스를 한 방향으로만 움직여 O(n) 에 끝낸다. 이것이 맞으려면 <strong>한쪽을 움직였을 때 조건이 한 방향으로만 바뀐다</strong>는 성질(단조성)이 필요하다.</p>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>단조성</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>양수 배열의 구간 합</td>
+<td>오른쪽을 늘리면 합이 커지고, 왼쪽을 줄이면 작아진다</td>
+</tr>
+<tr>
+<td>정렬된 배열의 두 수 합</td>
+<td>왼쪽을 오른쪽으로 옮기면 커지고, 오른쪽을 왼쪽으로 옮기면 작아진다</td>
+</tr>
+<tr>
+<td>서로 다른 글자 수</td>
+<td>창을 넓히면 줄지 않고, 좁히면 늘지 않는다</td>
+</tr>
+</tbody></table>
+<p><strong>음수가 섞인 구간 합</strong>은 오른쪽을 늘려도 합이 줄 수 있어 단조성이 깨진다. 이때는 두 포인터가 답을 놓친다 — 누적 합과 딕셔너리(13 목차)를 쓴다.</p>
+<h2>양 끝에서 좁히기</h2>
+<p>정렬된 배열에서 합이 K 인 두 수를 찾는다. 왼쪽 끝 <code>l</code>, 오른쪽 끝 <code>r</code> 에서 시작해 합이 작으면 <code>l</code> 을, 크면 <code>r</code> 을 옮긴다.</p>
+<pre><code class="language-python">a.sort()
+l, r = 0, len(a) - 1
+while l &lt; r:
+    s = a[l] + a[r]
+    if s == K: break
+    if s &lt; K: l += 1          # 더 커져야 한다 → 작은 쪽을 버림
+    else: r -= 1              # 더 작아져야 한다 → 큰 쪽을 버림
+</code></pre>
+<p>합이 작을 때 <code>a[l]</code> 을 버려도 되는 까닭은, <code>a[l]</code> 과 짝지을 수 있는 가장 큰 수 <code>a[r]</code> 과 더해도 K 가 안 되었으니 <code>a[l]</code> 은 어떤 짝으로도 답이 될 수 없기 때문이다. 이 논리가 두 포인터의 정당성이다.</p>
+<p>세 수의 합(3-sum)은 하나를 고정하고 나머지 두 수를 두 포인터로 찾아 O(n^2) 다. 정렬은 O(n log n) 이라 전체에 묻힌다.</p>
+<h2>같은 방향으로 가는 두 포인터</h2>
+<p>양수 배열에서 &quot;합이 S 이상인 가장 짧은 연속 구간&quot;을 찾는다. 오른쪽 <code>r</code> 을 하나씩 늘리며 합에 더하고, 합이 S 이상인 동안 왼쪽 <code>l</code> 을 당기며 길이를 잰다.</p>
+<pre><code class="language-python">def shortest(a, S):
+    best = float(&#39;inf&#39;)
+    l = total = 0
+    for r, x in enumerate(a):
+        total += x
+        while total &gt;= S:
+            best = min(best, r - l + 1)
+            total -= a[l]; l += 1
+    return best if best != float(&#39;inf&#39;) else 0
+</code></pre>
+<p><code>while</code> 이 <code>for</code> 안에 있지만 <code>l</code> 은 전체에서 최대 n 번만 늘어나 O(n) 이다. 답이 없을 때(합 전체가 S 미만)의 출력을 잊지 않는다.</p>
+<p>&quot;합이 정확히 K 인 구간 개수&quot;도 양수 배열이면 같은 틀로 센다. 합이 K 를 넘는 동안 왼쪽을 당기고, 같아지면 센다.</p>
+<h2>길이가 정해진 창</h2>
+<p>길이 k 인 연속 구간 중 합이 최대인 것을 찾을 때, 창을 한 칸 밀 때마다 <strong>들어오는 하나를 더하고 나가는 하나를 뺀다</strong>. 매번 <code>sum(a[i:i+k])</code> 를 하면 O(nk) 다.</p>
+<pre><code class="language-python">cur = sum(a[:k])
+best = cur
+for i in range(k, len(a)):
+    cur += a[i] - a[i - k]     # 들어온 a[i], 나간 a[i-k]
+    best = max(best, cur)
+</code></pre>
+<p>창 안의 <strong>개수</strong>가 필요하면 <code>Counter</code> 를 들고 다니며 들어오는 글자는 +1, 나가는 글자는 -1 한다. 0 이 된 키는 지워야 <code>len(cnt)</code> 가 &quot;서로 다른 것의 수&quot;가 된다.</p>
+<table>
+<thead>
+<tr>
+<th>창 종류</th>
+<th>오른쪽</th>
+<th>왼쪽</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>고정 길이 k</td>
+<td>한 칸씩</td>
+<td>오른쪽 - k</td>
+</tr>
+<tr>
+<td>조건을 지키는 가장 긴 창</td>
+<td>한 칸씩</td>
+<td>조건이 깨지는 동안 당김</td>
+</tr>
+<tr>
+<td>조건을 만족하는 가장 짧은 창</td>
+<td>한 칸씩</td>
+<td>조건이 지켜지는 동안 당기며 기록</td>
+</tr>
+</tbody></table>
+<h2>조건을 지키는 가장 긴 창</h2>
+<p>&quot;서로 다른 글자가 최대 2개인 가장 긴 부분 문자열&quot; 같은 문제다.</p>
+<pre><code class="language-python">from collections import Counter
+def longest(s, k):
+    cnt = Counter()
+    l = best = 0
+    for r, ch in enumerate(s):
+        cnt[ch] += 1
+        while len(cnt) &gt; k:            # 조건이 깨졌다 → 왼쪽 당기기
+            cnt[s[l]] -= 1
+            if cnt[s[l]] == 0:
+                del cnt[s[l]]
+            l += 1
+        best = max(best, r - l + 1)    # 조건을 지키는 창의 길이
+    return best
+</code></pre>
+<p><code>del</code> 을 빼먹으면 개수가 0 인 키가 남아 <code>len(cnt)</code> 가 줄지 않고, while 이 멈추지 않아 왼쪽을 문자열 끝 너머까지 당기다 <code>IndexError</code> 가 난다. &quot;같은 글자가 없는 가장 긴 부분 문자열&quot;은 <code>k</code> 대신 &quot;들어온 글자의 개수가 2 이상&quot;을 깨진 조건으로 쓰면 된다.</p>
+<h2>정렬된 두 배열 합치기</h2>
+<p>두 포인터는 두 배열 사이에서도 쓴다. 정렬된 a, b 를 하나로 합치기, 공통 원소 찾기, &quot;a 의 각 원소에 대해 b 에서 가장 가까운 값&quot;이 모두 O(n + m) 이다.</p>
+<pre><code class="language-python">i = j = 0
+common = []
+while i &lt; len(a) and j &lt; len(b):
+    if a[i] == b[j]: common.append(a[i]); i += 1; j += 1
+    elif a[i] &lt; b[j]: i += 1
+    else: j += 1
+</code></pre>
+<pre><code class="language-mermaid">flowchart LR
+  A[문제: 연속 구간·쌍] --&gt; B{단조성이 있나}
+  B --&gt;|있다 양수·정렬| C[두 포인터 O n]
+  B --&gt;|없다 음수 섞임| D[누적 합 + 딕셔너리]
+  C --&gt; E{창 길이}
+  E --&gt;|고정| F[더하고 빼기]
+  E --&gt;|가변| G[조건 깨지면 왼쪽 당기기]
+</code></pre>

@@ -1,0 +1,233 @@
+<h2>커밋 메시지의 모양</h2>
+<p>커밋 메시지(commit message)는 몇 달 뒤의 나와 동료가 <code>git log</code> 로 읽는 <strong>변경의 기록</strong>이다. 모양은 세 부분이다. ① <strong>제목 줄</strong>(subject line) — 무엇을 했는지 한 줄, ② 빈 줄 하나, ③ <strong>본문</strong>(body) — 왜 바꿨는지와 무엇이 달라지는지, 그리고 맨 아래 <strong>꼬리말</strong>(footer) — 이슈 번호·깨지는 변경·공동 작성자.</p>
+<pre><code class="language-text">Fix double charge when payment request is retried
+
+The payment client retried timed-out requests without an idempotency
+key, so a slow response could lead to two charges for one order.
+
+Send the order ID as the Idempotency-Key header on every attempt.
+The payment provider now ignores repeated requests with the same key.
+
+Closes #317
+</code></pre>
+<p>제목 줄 규칙은 널리 같다. <strong>명령형 동사로 시작</strong>하고(Fix, Add, Remove), 첫 글자는 대문자, 끝에 마침표를 찍지 않으며, <strong>50자 안팎</strong>으로 짧게 쓴다. 본문은 72자 정도에서 줄을 바꾸고, &#39;무엇을&#39; 보다 <strong>&#39;왜&#39;</strong> 를 쓴다. 무엇을 바꿨는지는 diff 가 보여 주지만, 왜 바꿨는지는 메시지에만 남는다. 작은 변경(오타 수정)은 제목 줄 하나로 충분하다.</p>
+<h2>명령형으로 쓰는 까닭과 동사 고르기</h2>
+<p>제목 줄은 &#39;이 커밋을 적용하면 ___ 한다(If applied, this commit will ___)&#39; 의 빈칸을 채우는 꼴이다. 그래서 &#39;Fixed&#39; 나 &#39;Fixes&#39; 가 아니라 <strong>Fix</strong> 로 쓴다. git 자체가 만드는 메시지(Merge branch …, Revert &quot;…&quot;)도 명령형이다.</p>
+<table>
+<thead>
+<tr>
+<th>동사</th>
+<th>쓰는 때</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Add</td>
+<td>새 기능·파일·테스트를 더함</td>
+<td>Add CSV export to the members page</td>
+</tr>
+<tr>
+<td>Fix</td>
+<td>버그를 고침</td>
+<td>Fix crash when the cart is empty</td>
+</tr>
+<tr>
+<td>Remove</td>
+<td>코드·기능을 없앰</td>
+<td>Remove unused payment helpers</td>
+</tr>
+<tr>
+<td>Update</td>
+<td>이미 있는 것을 새 내용으로(문서·의존성)</td>
+<td>Update README with Docker setup</td>
+</tr>
+<tr>
+<td>Rename</td>
+<td>이름만 바꿈</td>
+<td>Rename <code>getData</code> to <code>fetchOrders</code></td>
+</tr>
+<tr>
+<td>Refactor</td>
+<td>동작은 그대로, 구조만 바꿈</td>
+<td>Refactor order validation into its own module</td>
+</tr>
+<tr>
+<td>Move</td>
+<td>위치를 옮김</td>
+<td>Move date helpers to utils/</td>
+</tr>
+<tr>
+<td>Bump</td>
+<td>버전 숫자를 올림</td>
+<td>Bump axios from 1.6.0 to 1.7.2</td>
+</tr>
+<tr>
+<td>Revert</td>
+<td>앞 커밋을 되돌림</td>
+<td>Revert &quot;Enable new checkout flow&quot;</td>
+</tr>
+<tr>
+<td>Improve · Speed up</td>
+<td>성능·품질을 낫게</td>
+<td>Speed up product search with an index</td>
+</tr>
+</tbody></table>
+<p>&#39;Update&#39; 와 &#39;Change&#39; 는 너무 넓어서 무엇이 달라졌는지 숨기기 쉽다. 버그를 고쳤으면 Fix, 기능을 더했으면 Add 처럼 <strong>결과가 드러나는 동사</strong>를 고른다. Fix 뒤에는 고친 결과가 아니라 <strong>증상</strong>을 쓴다(&#39;Fix login&#39; 보다 &#39;Fix login failing for emails with uppercase letters&#39;).</p>
+<h2>Conventional Commits — 종류 꼬리표</h2>
+<p>많은 팀이 제목 앞에 <strong>종류(type)</strong> 와 <strong>범위(scope)</strong> 를 붙이는 규칙을 쓴다. 형식은 <code>type(scope): description</code> 이고, 설명은 보통 소문자로 시작한다. 이 꼬리표로 변경 기록(CHANGELOG)과 버전 번호를 자동으로 만든다.</p>
+<table>
+<thead>
+<tr>
+<th>type</th>
+<th>뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>feat</td>
+<td>새 기능</td>
+<td>feat(auth): add login with Google</td>
+</tr>
+<tr>
+<td>fix</td>
+<td>버그 수정</td>
+<td>fix(cart): prevent negative quantities</td>
+</tr>
+<tr>
+<td>docs</td>
+<td>문서만</td>
+<td>docs: explain the release process</td>
+</tr>
+<tr>
+<td>style</td>
+<td>동작과 무관한 꼴(공백·세미콜론)</td>
+<td>style: apply prettier to src/</td>
+</tr>
+<tr>
+<td>refactor</td>
+<td>동작은 그대로 구조만</td>
+<td>refactor(api): extract error handler</td>
+</tr>
+<tr>
+<td>perf</td>
+<td>성능 개선</td>
+<td>perf(search): cache category counts</td>
+</tr>
+<tr>
+<td>test</td>
+<td>테스트 추가·수정</td>
+<td>test(cart): cover empty cart totals</td>
+</tr>
+<tr>
+<td>build · ci</td>
+<td>빌드 도구·CI 설정</td>
+<td>ci: run tests on pull requests</td>
+</tr>
+<tr>
+<td>chore</td>
+<td>그 밖의 잡일(설정·의존성)</td>
+<td>chore: bump eslint to 9.12</td>
+</tr>
+</tbody></table>
+<p>깨지는 변경(breaking change)은 type 뒤에 <code>!</code> 를 붙이거나(<code>feat(api)!: remove v1 endpoints</code>) 꼬리말에 <code>BREAKING CHANGE:</code> 를 적는다. 유의적 버전(semantic versioning)에서 fix 는 patch, feat 는 minor, 깨지는 변경은 major 를 올린다(vocad 05).</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[무엇을 했나] --&gt; B{동작이 바뀌나?}
+  B -- 새 기능 --&gt; C[feat]
+  B -- 버그 수정 --&gt; D[fix]
+  B -- 아니오 --&gt; E{무엇을 건드렸나?}
+  E -- 구조 --&gt; F[refactor]
+  E -- 문서 --&gt; G[docs]
+  E -- 테스트 --&gt; H[test]
+  E -- 설정·의존성 --&gt; I[chore·build·ci]
+</code></pre>
+<h2>좋은 예와 나쁜 예</h2>
+<table>
+<thead>
+<tr>
+<th>나쁜 예</th>
+<th>좋은 예</th>
+<th>나아진 점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>&#39;fixed bug&#39;</td>
+<td>&#39;Fix crash when uploading an empty file&#39;</td>
+<td>명령형 · 증상이 보임</td>
+</tr>
+<tr>
+<td>&#39;update&#39;</td>
+<td>&#39;Update Node.js to 22 in the Docker image&#39;</td>
+<td>무엇을 무엇으로</td>
+</tr>
+<tr>
+<td>&#39;WIP&#39; · &#39;asdf&#39; · &#39;test&#39;</td>
+<td>(합치기 전에 squash 로 정리)</td>
+<td>기록에 남길 말이 아님</td>
+</tr>
+<tr>
+<td>&#39;Changes for login.&#39;</td>
+<td>&#39;Add rate limiting to the login endpoint&#39;</td>
+<td>마침표 빼고 구체적으로</td>
+</tr>
+<tr>
+<td>&#39;Fixed the problem that the login was not working properly because the token was expired and so on&#39;</td>
+<td>제목 &#39;Refresh expired tokens before login requests&#39; + 본문에 까닭</td>
+<td>제목은 짧게, 설명은 본문</td>
+</tr>
+<tr>
+<td>&#39;Add feature and fix bug and update docs&#39;</td>
+<td>커밋 셋으로 나눔</td>
+<td>한 커밋에 한 가지 일</td>
+</tr>
+</tbody></table>
+<p>한 커밋에는 <strong>한 가지 논리적 변경</strong>만 담는다. 제목에 and 가 들어가면 나눌 수 있는지 먼저 본다. 그래야 문제가 생긴 커밋만 골라 되돌리거나(revert) 다른 브랜치로 옮길(cherry pick) 수 있다.</p>
+<h2>자주 하는 실수</h2>
+<table>
+<thead>
+<tr>
+<th>직역체·어색한 말</th>
+<th>자연스러운 말</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>&#39;Fixed login bug&#39;</td>
+<td>&#39;Fix login bug …&#39;</td>
+<td>제목 줄은 명령형</td>
+</tr>
+<tr>
+<td>&#39;Modify code&#39;</td>
+<td>&#39;Simplify price calculation&#39;</td>
+<td>무엇을 어떻게가 없다</td>
+</tr>
+<tr>
+<td>&#39;Reflect review&#39; · &#39;Apply review&#39;</td>
+<td>&#39;Address review comments&#39;</td>
+<td>&#39;리뷰 반영&#39; 직역. address 를 쓴다</td>
+</tr>
+<tr>
+<td>&#39;Add the function of the search&#39;</td>
+<td>&#39;Add search&#39; · &#39;Add search by tag&#39;</td>
+<td>of 를 겹친 직역체</td>
+</tr>
+<tr>
+<td>&#39;Fix typo.&#39;</td>
+<td>&#39;Fix typo in README&#39;</td>
+<td>마침표 없이, 어디인지</td>
+</tr>
+<tr>
+<td>&#39;Delete unnecessary things&#39;</td>
+<td>&#39;Remove unused CSS classes&#39;</td>
+<td>things 는 정보가 없다</td>
+</tr>
+<tr>
+<td>&#39;feat: Added new API.&#39;</td>
+<td>&#39;feat: add order history API&#39;</td>
+<td>꼬리표 뒤도 명령형, 마침표 없음</td>
+</tr>
+<tr>
+<td>&#39;Bug fix&#39;</td>
+<td>&#39;Fix …&#39;</td>
+<td>명사구보다 동사로 시작</td>
+</tr>
+</tbody></table>

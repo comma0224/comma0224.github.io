@@ -1,0 +1,182 @@
+<h2>브랜치 전략</h2>
+<p>여럿이(또는 혼자서 여러 갈래로) 일할 때 브랜치를 어떻게 쓸지 정한 약속을 <strong>브랜치 전략</strong>이라 한다. 대표적인 세 가지가 있다.</p>
+<table>
+<thead>
+<tr>
+<th>전략</th>
+<th>모양</th>
+<th>맞는 곳</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>트렁크 기반(trunk-based)</td>
+<td>모두 main 에 하루 한 번 이상 작게 합침. 브랜치는 몇 시간~하루짜리</td>
+<td>자동 테스트가 탄탄하고 자주 배포하는 팀, 혼자 운영</td>
+</tr>
+<tr>
+<td>GitHub flow</td>
+<td>main 은 늘 배포 가능. 기능마다 짧은 브랜치 → PR → 리뷰 → main 병합 → 배포</td>
+<td>웹 서비스 대부분</td>
+</tr>
+<tr>
+<td>Git flow</td>
+<td>main·develop·feature·release·hotfix 여러 장기 브랜치</td>
+<td>버전을 정해 출시하고 여러 버전을 동시에 지원하는 제품(설치형 앱)</td>
+</tr>
+</tbody></table>
+<p>웹 서비스는 운영 버전이 하나뿐이라 Git flow 의 release·develop 같은 장기 브랜치가 대개 짐이 된다. 브랜치가 오래 살수록 04 에서 본 충돌이 커지기 때문이다. 공통 원칙은 <strong>main 은 언제나 동작하는 상태</strong>로 두고, 갈라진 기간을 짧게 하는 것이다. 미완성 기능은 긴 브랜치 대신 기능 플래그로 숨긴다(01).</p>
+<h2>풀 리퀘스트와 코드 리뷰</h2>
+<p><strong>풀 리퀘스트</strong>(PR, GitLab 에서는 머지 리퀘스트)는 &quot;내 브랜치를 main 에 합쳐 달라&quot;는 요청이자, 변경을 함께 보고 이야기하는 자리다. PR 흐름은 대개 다음과 같다.</p>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant D as 작성자
+  participant CI as 자동 검사
+  participant R as 리뷰어
+  D-&gt;&gt;D: 브랜치에서 작게 커밋, 스스로 diff 다시 읽기
+  D-&gt;&gt;CI: push · PR 열기 (무엇을·왜·확인 방법)
+  CI--&gt;&gt;D: 빌드·린트·테스트 결과
+  D-&gt;&gt;R: 리뷰 요청
+  R--&gt;&gt;D: 의견 (꼭 고칠 것 / 제안 / 질문)
+  D-&gt;&gt;D: 반영 커밋
+  R--&gt;&gt;D: 승인
+  D-&gt;&gt;D: main 에 병합 → 배포
+</code></pre>
+<p>리뷰의 목적은 버그 찾기만이 아니다. <strong>지식 나누기</strong>(이 코드를 아는 사람이 둘이 됨), <strong>일관성 유지</strong>, <strong>더 단순한 방법 찾기</strong>도 큰 몫이다. 리뷰가 잘 되려면 작성자가 먼저 준비해야 한다.</p>
+<table>
+<thead>
+<tr>
+<th>작성자가 할 일</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>PR 은 작게(대략 수백 줄 이하)</td>
+<td>큰 PR 은 대충 승인된다</td>
+</tr>
+<tr>
+<td>설명에 무엇을·왜·어떻게 확인했는지</td>
+<td>리뷰어가 의도를 추측하지 않게</td>
+</tr>
+<tr>
+<td>올리기 전에 내 diff 를 스스로 한 번 읽기</td>
+<td>디버그 출력·남은 주석 같은 실수는 스스로 거른다</td>
+</tr>
+<tr>
+<td>서식·린트는 도구가 먼저</td>
+<td>사람의 리뷰는 설계·논리에 쓴다</td>
+</tr>
+</tbody></table>
+<table>
+<thead>
+<tr>
+<th>리뷰어가 볼 것</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>정확성</td>
+<td>경계 값, 실패 경로, 동시 요청, null</td>
+</tr>
+<tr>
+<td>설계</td>
+<td>이 코드가 여기 있는 게 맞나, 더 단순하게 안 되나</td>
+</tr>
+<tr>
+<td>보안</td>
+<td>권한 확인 빠짐, 입력 검증, 비밀 노출</td>
+</tr>
+<tr>
+<td>테스트</td>
+<td>새 동작을 확인하는 테스트가 있나</td>
+</tr>
+<tr>
+<td>읽기 쉬움</td>
+<td>이름, 구조, 주석이 &quot;왜&quot;를 말하나</td>
+</tr>
+</tbody></table>
+<p>의견은 <strong>코드에 대해</strong> 말하고 사람을 평가하지 않는다. &quot;이건 틀렸어요&quot; 보다 &quot;빈 목록이 들어오면 여기서 예외가 날 것 같아요&quot; 처럼 구체적으로, 꼭 고칠 것과 취향 제안을 구분해(예: 앞에 <code>nit:</code> 를 붙여 사소한 제안임을 표시) 적는다. 혼자 일할 때도 PR 을 열고 하루 뒤 스스로 리뷰하거나, 자동 리뷰 도구를 돌리면 비슷한 효과를 얻는다.</p>
+<p><strong>브랜치 보호</strong>(branch protection)는 main 에 직접 push 를 막고, 검사 통과와 승인이 있어야만 병합되게 하는 저장소 설정이다. 규칙을 사람의 기억이 아니라 도구가 지키게 한다.</p>
+<h2>되돌리기와 되살리기</h2>
+<p>협업하다 보면 잘못 합친 것을 되돌려야 할 때가 온다. 방법은 <strong>기록이 공유되었는지</strong>에 따라 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>하는 일</th>
+<th>공유된 기록에</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>git revert 해시</code></td>
+<td>그 커밋을 거꾸로 적용하는 <strong>새 커밋</strong>을 만든다</td>
+<td>안전 — 기록을 지우지 않음</td>
+</tr>
+<tr>
+<td><code>git reset --soft 해시</code></td>
+<td>브랜치를 그 커밋으로 옮김. 이후 변경은 스테이징에 남김</td>
+<td>쓰지 않음</td>
+</tr>
+<tr>
+<td><code>git reset --mixed 해시</code>(기본)</td>
+<td>브랜치를 옮기고 변경은 작업 트리에만 남김</td>
+<td>쓰지 않음</td>
+</tr>
+<tr>
+<td><code>git reset --hard 해시</code></td>
+<td>브랜치를 옮기고 작업 트리까지 그 커밋 모습으로 — 커밋 안 된 변경은 사라짐</td>
+<td>쓰지 않음</td>
+</tr>
+</tbody></table>
+<p>이미 main 에 올라가 다른 사람이 받은 커밋은 revert 로 되돌린다. reset 은 아직 공유하지 않은 내 브랜치를 정리할 때만 쓴다.</p>
+<p>reset --hard 를 잘못 써서 커밋이 &quot;사라졌다&quot;고 놀랄 때가 있다. 하지만 <strong>한 번 커밋된 것은 쉽게 사라지지 않는다</strong>. Git 은 HEAD 가 움직인 기록을 <strong>reflog</strong> 에 남겨 둔다(기본 90일. 단 reset 으로 날린 커밋처럼 지금 브랜치에서 닿지 않는 커밋을 가리키는 항목은 30일 뒤 정리된다).</p>
+<pre><code class="language-bash">$ git reset --hard HEAD~3          ## 실수로 커밋 3개를 날림
+$ git reflog
+a1b2c3d HEAD@{0}: reset: moving to HEAD~3
+9f8e7d6 HEAD@{1}: commit: Add memo search      ## 날아간 커밋이 여기 보인다
+$ git branch rescue 9f8e7d6        ## 이름표를 붙여 살림 (또는 git reset --hard 9f8e7d6)
+</code></pre>
+<p>반면 <strong>한 번도 add·commit 하지 않은 변경</strong>은 reflog 에도 없다. 그래서 자주 작게 커밋하는 것이 가장 좋은 보험이다.</p>
+<p>그 밖에 자주 쓰는 도구 둘이 있다. <code>git stash</code> 는 커밋하지 않은 변경을 잠시 치워 두고 작업 트리를 깨끗하게 만든다(<code>git stash pop</code> 으로 되돌림). <code>git bisect</code> 는 &quot;예전엔 됐는데 지금은 안 된다&quot;일 때, 좋은 커밋과 나쁜 커밋 사이를 이분 탐색하며 문제를 만든 커밋을 찾는다. 커밋 1000개 사이라도 10번 정도 확인하면 범인이 나온다 — 커밋마다 빌드가 되어야 하는 이유다(03).</p>
+<h2>한 작업 트리를 여럿이 쓸 때</h2>
+<p>보통은 사람마다 자기 컴퓨터에 자기 저장소 사본(작업 트리)을 둔다. 하지만 서버의 한 폴더에서 여러 사람이 접속해 고치거나, <strong>여러 자동 도구(코드 생성 도구·스크립트·AI 작업자)가 같은 폴더를 동시에 고치는</strong> 경우가 생긴다. 이때 Git 은 누가 어떤 파일을 바꿨는지 구별하지 못한다. 작업 트리의 변경은 그냥 &quot;변경&quot;일 뿐이다.</p>
+<table>
+<thead>
+<tr>
+<th>위험</th>
+<th>어떻게 일어나나</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>남의 변경이 내 커밋에 섞임</td>
+<td><code>git add -A</code>·<code>git commit -a</code> 가 남이 고치던 파일까지 함께 올림</td>
+</tr>
+<tr>
+<td>남의 미완성 변경이 배포됨</td>
+<td>작업 트리에서 그대로 빌드하면 커밋 안 된 남의 변경까지 이미지에 들어감</td>
+</tr>
+<tr>
+<td>남의 변경을 지움</td>
+<td>내 정리용 <code>git restore .</code>·<code>git stash</code>·<code>reset --hard</code> 가 남의 작업까지 치움</td>
+</tr>
+<tr>
+<td>갑자기 바뀐 파일</td>
+<td>내가 읽은 뒤 남이 고쳐, 내 편집이 옛 내용을 기준으로 덮어씀</td>
+</tr>
+<tr>
+<td>번호 겹침</td>
+<td>두 작업자가 동시에 &quot;다음 번호&quot; 마이그레이션 파일을 만듦</td>
+</tr>
+</tbody></table>
+<p>대처는 다음과 같다.</p>
+<pre><code class="language-bash">$ git status --short                     ## 커밋 전: 내가 바꾼 파일만 있는지 확인
+$ git add backend/src/.../MemoService.java frontend/app/memo/page.tsx   ## 경로를 하나씩 지정
+$ git diff --staged --stat               ## 올라간 파일 목록 마지막 확인
+$ git commit -m &quot;...&quot;
+</code></pre>
+<ul>
+<li><strong>내 파일만 경로로 지정해 add</strong> 한다. <code>-A</code>·<code>.</code>·<code>-a</code> 를 쓰지 않는다.</li>
+<li><strong>남의 변경을 되돌리는 명령</strong>(<code>restore .</code>, <code>stash</code>, <code>reset --hard</code>, <code>checkout .</code>)을 공용 트리에서 쓰지 않는다.</li>
+<li><strong>배포 전에 <code>git status</code> 로 커밋 안 된 변경을 확인</strong>하고, 남의 변경이 섞여 있으면 그 주인과 확인한다. 가장 확실한 방법은 커밋된 상태를 깨끗한 곳(CI 러너나 별도 체크아웃)에서 빌드하는 것이다.</li>
+<li>파일을 고치기 직전에 <strong>다시 읽는다</strong>. 번호를 매기는 파일은 <strong>만들기 직전에</strong> 최신 번호를 확인한다.</li>
+<li>근본 해결은 <strong>작업자마다 작업 트리를 나누는 것</strong>이다. <code>git worktree add ../memo-fix -b memo-fix</code> 는 같은 저장소(.git)를 공유하면서 폴더만 따로 하나 더 만든다. 각자 자기 폴더·자기 브랜치에서 일하고, 합치는 것은 Git 의 병합으로 한다.</li>
+</ul>
+<p>여럿이 한 공간을 쓰는 문제는 결국 04 의 충돌과 같은 문제다. 차이는 Git 이 그것을 <strong>충돌로 알려 주지 않는다</strong>는 점이다. 그래서 규칙과 확인 습관으로 막아야 한다.</p>

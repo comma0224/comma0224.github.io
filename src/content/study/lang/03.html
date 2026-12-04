@@ -1,0 +1,125 @@
+<h2>조건문과 분기</h2>
+<p>프로그램은 위에서 아래로 한 줄씩 실행되지만, 그것만으로는 &quot;로그인한 사람에게만 보여 주기&quot; 같은 일을 할 수 없다. 실행 순서를 바꾸는 장치가 <strong>제어 흐름</strong>이다. 가장 기본은 조건에 따라 갈라지는 <strong>분기</strong>다.</p>
+<pre><code class="language-java">if (score &gt;= 90) {
+    grade = &quot;A&quot;;
+} else if (score &gt;= 80) {
+    grade = &quot;B&quot;;
+} else {
+    grade = &quot;C&quot;;
+}
+</code></pre>
+<p><code>if-else if</code> 사슬은 위에서부터 차례로 검사해 <strong>처음 참이 되는 하나만</strong> 실행한다. 그래서 조건의 순서가 중요하다. 위 코드에서 <code>score &gt;= 80</code> 을 먼저 두면 95점도 B 가 된다. 조건이 서로 겹치지 않게 하거나, 겹친다면 좁은 조건을 먼저 둔다.</p>
+<p>값 하나를 여러 경우와 비교할 때는 <code>switch</code> 가 읽기 쉽다. 전통적인 C·자바의 <code>switch</code> 는 일치한 <code>case</code> 부터 아래로 <strong>계속 흘러내리는(fall-through)</strong> 성질이 있어 <code>break</code> 를 빠뜨리면 다음 case 까지 실행된다. 이 실수가 잦아서 최근 언어(코틀린 <code>when</code>, 자바 14+ 의 화살표 <code>switch</code>, Rust <code>match</code>)는 흘러내림을 없애고 값을 돌려주는 식(expression)으로 쓸 수 있게 했다.</p>
+<pre><code class="language-java">String label = switch (day) {
+    case MON, TUE, WED, THU, FRI -&gt; &quot;평일&quot;;
+    case SAT, SUN -&gt; &quot;주말&quot;;
+};
+</code></pre>
+<p>조건식에서 흔한 함정은 <code>&amp;&amp;</code>·<code>||</code> 의 **단축 평가(short-circuit)**다. <code>a &amp;&amp; b</code> 에서 <code>a</code> 가 거짓이면 <code>b</code> 는 아예 평가되지 않는다. 그래서 <code>user != null &amp;&amp; user.isActive()</code> 는 안전하지만 순서를 바꾸면 <code>null</code> 에 메서드를 부르게 된다.</p>
+<h2>반복문</h2>
+<p>같은 일을 여러 번 할 때 코드를 복사하는 대신 <strong>반복문</strong>을 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>형태</th>
+<th>언제 쓰나</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>for (초기; 조건; 증감)</code></td>
+<td>횟수나 인덱스가 필요할 때</td>
+<td><code>for (int i = 0; i &lt; n; i++)</code></td>
+</tr>
+<tr>
+<td><code>for-each</code></td>
+<td>컬렉션의 모든 원소를 차례로</td>
+<td><code>for (String s : names)</code></td>
+</tr>
+<tr>
+<td><code>while</code></td>
+<td>횟수를 모르고 조건이 만족되는 동안</td>
+<td><code>while (!queue.isEmpty())</code></td>
+</tr>
+<tr>
+<td><code>do-while</code></td>
+<td>최소 한 번은 실행해야 할 때</td>
+<td>메뉴 입력받기</td>
+</tr>
+</tbody></table>
+<p><code>break</code> 는 반복을 즉시 끝내고, <code>continue</code> 는 이번 회차의 남은 부분을 건너뛰고 다음 회차로 간다. 중첩 반복문에서 <code>break</code> 는 <strong>가장 안쪽 반복만</strong> 끝낸다. 바깥까지 끝내려면 플래그 변수를 두거나, 자바라면 라벨(<code>outer:</code>)을 쓰거나, 가장 깔끔하게는 그 반복문을 함수로 빼서 <code>return</code> 한다.</p>
+<pre><code class="language-python">def find_pair(matrix, target):
+    for row in matrix:
+        for x in row:
+            if x == target:
+                return True      # 중첩 반복 전체에서 빠져나온다
+    return False
+</code></pre>
+<p>반복문이 끝나지 않는 <strong>무한 루프</strong>는 보통 종료 조건의 변수를 갱신하지 않아 생긴다. <code>while (i &lt; 10)</code> 안에서 <code>i</code> 를 바꾸지 않으면 영원히 돈다. 의도적인 무한 루프(<code>while (true)</code>)는 서버의 요청 대기나 게임 루프처럼 안에서 <code>break</code> 나 <code>return</code> 으로 빠져나올 때 쓴다.</p>
+<h2>함수: 이름 붙인 코드 조각</h2>
+<p><strong>함수</strong>는 코드 조각에 이름을 붙이고 입력(매개변수)을 받아 결과(반환값)를 돌려주는 단위다. 함수를 쓰는 이유는 세 가지다.</p>
+<ul>
+<li><strong>재사용</strong>: 같은 코드를 여러 곳에서 부른다</li>
+<li><strong>추상화</strong>: <code>calculateTax(income)</code> 를 부르는 쪽은 세법을 몰라도 된다</li>
+<li><strong>분리</strong>: 큰 문제를 작은 문제로 나눠 각각 이해하고 테스트한다</li>
+</ul>
+<p>용어를 정확히 하면, 함수 정의에 적은 변수가 **매개변수(parameter)**이고 호출할 때 넘기는 실제 값이 **인자(argument)**다. <code>def add(a, b)</code> 의 <code>a, b</code> 는 매개변수, <code>add(2, 3)</code> 의 <code>2, 3</code> 은 인자다.</p>
+<pre><code class="language-mermaid">graph LR
+  A[&quot;호출: add(2, 3)&quot;] --&gt;|인자 2, 3| B[&quot;정의: add(a, b)\n매개변수 a, b&quot;]
+  B --&gt;|반환값 5| A
+</code></pre>
+<p>함수가 끝나는 경우는 <code>return</code> 을 만나거나 본문의 끝에 닿을 때다. 반환값이 없는 함수는 <code>void</code>(파이썬은 <code>None</code> 반환)로 적는다. <code>return</code> 은 함수 어디서든 즉시 빠져나오므로, 예외 상황을 함수 앞부분에서 먼저 <code>return</code> 으로 걸러 내는 <strong>조기 반환(early return)</strong> 패턴을 쓰면 중첩이 줄어 읽기 쉬워진다.</p>
+<pre><code class="language-java">// 중첩이 깊은 버전
+String greet(User u) {
+    if (u != null) {
+        if (u.isActive()) {
+            return &quot;안녕하세요, &quot; + u.name();
+        } else {
+            return &quot;비활성 회원&quot;;
+        }
+    } else {
+        return &quot;손님&quot;;
+    }
+}
+
+// 조기 반환 버전
+String greet(User u) {
+    if (u == null) return &quot;손님&quot;;
+    if (!u.isActive()) return &quot;비활성 회원&quot;;
+    return &quot;안녕하세요, &quot; + u.name();
+}
+</code></pre>
+<h2>인자 전달 방식</h2>
+<p>함수에 값을 넘길 때 <strong>복사본</strong>이 넘어가는지 <strong>원본에 대한 참조</strong>가 넘어가는지는 언어마다 다르고, 이것을 모르면 &quot;함수 안에서 바꿨는데 왜 밖에서 안 바뀌지?&quot; 또는 그 반대의 혼란을 겪는다.</p>
+<ul>
+<li><strong>값에 의한 전달(call by value)</strong>: 인자의 값을 복사해 넘긴다. 함수 안에서 매개변수를 바꿔도 호출한 쪽 변수는 그대로다. C 의 기본, 자바의 기본 타입이 이렇다</li>
+<li><strong>참조에 의한 전달(call by reference)</strong>: 변수 자체를 넘겨 함수 안에서 바꾸면 밖도 바뀐다. C++ 의 <code>&amp;</code> 매개변수, C# 의 <code>ref</code></li>
+</ul>
+<p>자바·파이썬·자바스크립트처럼 객체를 참조로 다루는 언어는 흔히 오해를 산다. 이들은 <strong>참조 값을 복사해서</strong> 넘긴다. 그래서 함수 안에서 그 객체의 <strong>내용을 바꾸면</strong> 밖에서도 보이지만, 매개변수에 <strong>새 객체를 대입하면</strong> 밖의 변수는 바뀌지 않는다.</p>
+<pre><code class="language-java">void modify(List&lt;Integer&gt; list) {
+    list.add(99);              // 같은 객체의 내용 변경 → 밖에서도 보임
+    list = new ArrayList&lt;&gt;();  // 매개변수가 새 객체를 가리킬 뿐 → 밖은 그대로
+}
+</code></pre>
+<p>함수가 인자로 받은 객체를 바꾸는 것을 **부수 효과(side effect)**라 한다. 부수 효과가 있는 함수는 부르는 순서와 횟수에 따라 결과가 달라져 추적이 어렵다. 가능하면 인자를 바꾸지 말고 새 값을 반환하는 편이 안전하다. 이 생각을 밀고 나간 것이 뒤의 함수형 프로그래밍 단원이다.</p>
+<h2>스코프와 수명</h2>
+<p>변수가 <strong>어디서 보이는가</strong>가 스코프(scope), <strong>언제까지 살아 있는가</strong>가 수명(lifetime)이다. 대부분의 현대 언어는 <strong>블록 스코프</strong>를 쓴다. <code>{ }</code> 안에서 선언한 변수는 그 블록 안에서만 보이고 블록을 벗어나면 사라진다. 반복문의 <code>int i</code> 가 반복문 밖에서 안 보이는 이유다.</p>
+<p>안쪽 블록에서 바깥과 같은 이름을 선언하면 안쪽이 바깥을 <strong>가린다(shadowing)</strong>. 자바는 지역 변수끼리의 가리기를 금지하지만 필드와 지역 변수는 허용해, 생성자에서 <code>this.name = name</code> 을 쓰게 된다.</p>
+<p>자바스크립트의 <code>var</code> 는 블록이 아니라 <strong>함수 스코프</strong>라서 <code>if</code> 블록 안에서 선언해도 함수 전체에서 보인다. 이 때문에 생기는 버그가 많아 <code>let</code>·<code>const</code> 가 추가되었고, 새 코드에서는 <code>var</code> 를 쓰지 않는다.</p>
+<pre><code class="language-javascript">if (true) {
+    var a = 1;
+    let b = 2;
+}
+console.log(a);  // 1   — var 는 함수 스코프
+console.log(b);  // ReferenceError — let 은 블록 스코프
+</code></pre>
+<p><strong>전역 변수</strong>는 프로그램 어디서나 보이고 프로그램이 끝날 때까지 산다. 편리해 보이지만 누가 언제 바꾸는지 추적할 수 없어 버그의 온상이 된다. 변수의 스코프는 <strong>필요한 만큼만 좁게</strong> 잡는 것이 원칙이다.</p>
+<h2>재귀</h2>
+<p>함수가 <strong>자기 자신을 호출</strong>하는 것이 재귀다. 문제를 &quot;같은 모양의 더 작은 문제&quot;로 줄일 수 있을 때 자연스럽다. 트리 순회, 폴더 탐색, 분할 정복 알고리즘이 대표다.</p>
+<pre><code class="language-python">def factorial(n):
+    if n &lt;= 1:                   # 기저 조건(base case) — 더 쪼개지 않는 경우
+        return 1
+    return n * factorial(n - 1)  # 재귀 호출 — 더 작은 문제
+</code></pre>
+<p>재귀에는 반드시 <strong>기저 조건</strong>이 있어야 한다. 없으면 호출이 끝없이 쌓여 스택이 넘친다(<code>StackOverflowError</code>). 또 매 호출이 기저 조건을 향해 <strong>가까워져야</strong> 한다. <code>factorial(n + 1)</code> 을 부르면 영원히 끝나지 않는다.</p>
+<p>모든 재귀는 반복문(+필요하면 명시적 스택)으로 바꿀 수 있고, 반복문이 메모리와 속도 면에서 유리한 경우가 많다. 재귀를 택하는 이유는 성능이 아니라 <strong>코드가 문제의 구조를 그대로 드러내기 때문</strong>이다. 깊이가 수만 단계를 넘을 수 있다면 반복으로 바꾸거나, 꼬리 호출 최적화를 보장하는 언어인지 확인해야 한다.</p>

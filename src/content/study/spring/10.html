@@ -1,0 +1,109 @@
+<h2>캐시를 둘지 먼저 따진다</h2>
+<p>캐시는 &quot;다시 계산하거나 다시 가져오기 비싼 결과를 잠시 들고 있는 것&quot; 이다. 빨라지는 대신 <strong>옛 값을 보여 줄 수 있고</strong>, 메모리를 쓰며, 무효화라는 일이 생긴다. 그래서 먼저 세 가지를 묻는다.</p>
+<table>
+<thead>
+<tr>
+<th>질문</th>
+<th>캐시가 알맞음</th>
+<th>캐시가 필요 없음</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>얼마나 비싼가</td>
+<td>외부 API 호출, 무거운 집계</td>
+<td>기본 키로 한 줄 읽기</td>
+</tr>
+<tr>
+<td>얼마나 자주 읽나</td>
+<td>같은 값을 여러 사람이 자주</td>
+<td>사람마다 다른 값을 가끔</td>
+</tr>
+<tr>
+<td>옛 값이 괜찮나</td>
+<td>몇 분 늦어도 됨(랭킹·통계)</td>
+<td>잔액·권한처럼 늘 정확해야 함</td>
+</tr>
+</tbody></table>
+<p>기본 키 조회처럼 이미 빠른 DB 읽기에 캐시를 하나 더 얹는 것은 대개 손해다. MariaDB 는 자주 읽는 행을 <strong>버퍼 풀</strong>(InnoDB buffer pool) 메모리에 이미 들고 있어서, 같은 데이터를 Redis·JVM 메모리에 한 번 더 올리면 메모리는 두 배로 쓰고 무효화 버그만 늘어난다. 외부 API 결과처럼 비싼 것은 오히려 <strong>DB 에 저장해 두고</strong>(가져온 시각 칸과 함께) 일정 시간이 지나면 다시 받는 방식이 단순하고, 재시작해도 남는다.</p>
+<h2>스프링 캐시 추상화 — @Cacheable</h2>
+<pre><code class="language-java">@Configuration
+@EnableCaching
+class CacheConfig {}
+
+@Service
+class RankingService {
+    @Cacheable(cacheNames = &quot;ranking&quot;, key = &quot;#season&quot;)
+    public List&lt;RankRow&gt; top100(int season) { … 무거운 집계 … }
+
+    @CacheEvict(cacheNames = &quot;ranking&quot;, key = &quot;#season&quot;)
+    public void recalc(int season) { … }
+}
+</code></pre>
+<p><code>@Cacheable</code> 은 키로 캐시를 먼저 보고, 있으면 <strong>메서드를 실행하지 않고</strong> 그 값을 돌려준다. 없으면 실행한 뒤 결과를 넣는다. <code>@CacheEvict</code> 는 지우고, <code>@CachePut</code> 은 늘 실행해 결과로 덮어쓴다. 이것도 프록시라 함정이 같다.</p>
+<ul>
+<li><strong>자기 호출</strong>: 같은 클래스 안에서 <code>this.top100()</code> 을 부르면 캐시를 거치지 않는다(01 목차)</li>
+<li><strong>만료 없음</strong>: 캐시 구현을 따로 정하지 않고 클래스패스에 캐시 라이브러리도 없으면 Spring Boot 는 단순한 <code>ConcurrentHashMap</code> 캐시를 쓰는데, 이것에는 <strong>만료도 크기 상한도 없다</strong>(Redis 가 클래스패스에 있으면 Redis 캐시를 고르지만, 그것도 TTL 을 정하지 않으면 만료가 없다). 키가 계속 늘면 메모리가 샌다. 로컬이면 Caffeine(<code>maximumSize</code>·<code>expireAfterWrite</code>), 원격이면 Redis(TTL)처럼 상한이 있는 구현을 고른다</li>
+<li><strong>같은 객체 공유</strong>: 로컬 캐시는 객체 <strong>그 자체</strong>를 돌려준다. 받은 쪽이 목록에 원소를 더하면 캐시 안 값이 바뀌어 다음 사람에게 그대로 보인다. 캐시에 넣는 값은 불변(레코드·<code>List.copyOf</code>)으로</li>
+<li><strong>키</strong>: 매개변수가 여럿이면 기본 키는 모든 매개변수 묶음이다. 회원별 값인데 회원 id 를 키에 넣지 않으면 <strong>남의 결과가 보이는</strong> 사고가 난다</li>
+<li><strong>null</strong>: 없는 값(null)도 캐시되는지 구현·설정에 따라 다르다. <code>unless = &quot;#result == null&quot;</code> 로 정해 둔다</li>
+</ul>
+<p>인기 키가 만료되는 순간 요청 100개가 동시에 캐시를 놓치면 100개가 모두 무거운 집계를 돌린다(<strong>캐시 쇄도</strong>, stampede). <code>@Cacheable(sync = true)</code> 는 한 JVM 안에서 같은 키 계산을 하나로 모은다. 만료 시각에 무작위 여유를 주거나, 만료 전에 미리 다시 계산해 두는 방법도 있다.</p>
+<h2>무효화 — 언제 지우나</h2>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant A as 요청 A (수정)
+  participant C as 캐시
+  participant D as DB
+  participant B as 요청 B (조회)
+  A-&gt;&gt;C: 지우기
+  B-&gt;&gt;C: 없음
+  B-&gt;&gt;D: 옛 값 읽기 (A 아직 커밋 전)
+  B-&gt;&gt;C: 옛 값 넣기
+  A-&gt;&gt;D: 커밋
+  Note over C: 캐시에 옛 값이 남는다
+</code></pre>
+<p>&quot;트랜잭션 안에서 캐시 지우기 → 커밋&quot; 순서면, 그 틈에 다른 요청이 <strong>커밋 전 옛 값</strong>을 읽어 다시 캐시에 넣을 수 있다. 캐시 지우기는 <strong>커밋 뒤</strong>(06 목차의 AFTER_COMMIT)에 하고, 그래도 생기는 틈은 짧은 TTL 로 덮는다. 모든 변경을 완벽히 따라가려 애쓰기보다 &quot;TTL 안에서는 늦을 수 있다&quot; 를 받아들일 수 있는 데이터만 캐시하는 것이 실전적이다(여러 서버의 캐시 일관성은 dist 과목).</p>
+<h2>Redis — 짧게 사는 값과 공유 카운터</h2>
+<p>Redis 는 메모리 안의 키-값 서버다. 스프링에서는 <code>spring-boot-starter-data-redis</code>(기본 클라이언트 Lettuce)로 붙고, 글자를 다룰 때는 <code>StringRedisTemplate</code> 이 편하다. 서버가 여러 대여도 같은 값을 보므로 <strong>여러 요청이 함께 쓰는 짧은 상태</strong>에 알맞다.</p>
+<table>
+<thead>
+<tr>
+<th>쓰임</th>
+<th>명령 모양</th>
+<th>핵심</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>메일 인증 코드</td>
+<td><code>SET ev:{메일} {코드} EX 600</code></td>
+<td>10분 뒤 저절로 사라짐</td>
+</tr>
+<tr>
+<td>횟수 제한</td>
+<td><code>INCR rl:{ip}</code> + 만료</td>
+<td>INCR 과 만료를 <strong>원자적으로</strong>(Lua)</td>
+</tr>
+<tr>
+<td>중복 막기(조회수)</td>
+<td><code>SET pv:{글}:{회원} 1 NX EX 3600</code></td>
+<td>처음일 때만 성공</td>
+</tr>
+<tr>
+<td>분산 잠금</td>
+<td><code>SET lock:{일} {무작위} NX PX 30000</code></td>
+<td>풀 때 내 값인지 확인 후 삭제(Lua)</td>
+</tr>
+</tbody></table>
+<pre><code class="language-java">Long n = redis.execute(LIMIT_SCRIPT, List.of(&quot;rl:login:&quot; + ip), &quot;60&quot;);
+// LIMIT_SCRIPT: local n = redis.call(&#39;INCR&#39;, KEYS[1]); if n == 1 then redis.call(&#39;EXPIRE&#39;, KEYS[1], ARGV[1]) end; return n
+if (n != null &amp;&amp; n &gt; 10) throw new ApiException(429, &quot;TOO_MANY&quot;);
+</code></pre>
+<p><code>INCR</code> 뒤에 따로 <code>EXPIRE</code> 를 보내면, 그 사이에 앱이 죽거나 연결이 끊기면 <strong>만료 없는 키</strong>가 남아 그 IP 는 영원히 막힌다. Lua 스크립트는 Redis 안에서 한 번에 실행되어 이 틈이 없다.</p>
+<h2>Redis 운영 함정</h2>
+<ul>
+<li><strong>모든 키에 만료를</strong>: 만료 없는 키가 쌓이면 메모리가 찬다. <code>maxmemory-policy</code> 가 <code>noeviction</code> 이면 가득 찼을 때 <strong>쓰기가 실패</strong>해 인증 코드 저장·로그인 같은 중요한 쓰기까지 막힌다. 쌓이는 데이터(외부 API 결과 기록 등)는 Redis 가 아니라 DB 에 둔다</li>
+<li><strong><code>KEYS *</code> 금지</strong>: Redis 는 명령을 한 줄로 처리하므로 키 수백만 개를 훑는 <code>KEYS</code> 는 그동안 <strong>모든 요청을 멈춘다</strong>. 꼭 훑어야 하면 <code>SCAN</code> 으로 나눠 훑고, 그보다 &quot;지울 키를 DB 에서 알 수 있게&quot; 설계한다(예: 회원별 세션은 DB 표로)</li>
+<li><strong>직렬화</strong>: <code>RedisTemplate&lt;Object,Object&gt;</code> 의 기본 직렬화는 자바 직렬화라 값이 사람이 못 읽는 바이트가 되고, 클래스를 고치면 옛 값을 못 읽는다. 글자·JSON 으로 쓴다</li>
+<li><strong>Redis 는 원본 저장소가 아니다</strong>: 설정에 따라 재시작 때 값이 사라질 수 있다. 사라지면 다시 만들 수 있는 값(코드·카운터·캐시)만 둔다. refresh 토큰처럼 사라지면 모두 로그아웃되는 값은 DB 에 둔다</li>
+<li><strong>연결 시간 제한</strong>: Redis 가 멈췄을 때 요청이 오래 매달리지 않게 시간 제한을 두고, 캐시처럼 없어도 되는 용도면 Redis 실패 시 DB 로 넘어가게 한다</li>
+<li><strong>키 이름</strong>: <code>용도:대상:id</code>(<code>pv:42:m7</code>)처럼 앞부분으로 용도를 나누면 메모리 분석·정리가 쉽다. 값 모양을 바꿀 때는 <code>rank:v2:…</code> 처럼 판을 올려 옛 값과 섞이지 않게 한다</li>
+</ul>

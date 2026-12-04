@@ -1,0 +1,171 @@
+<h2>DP 를 알아보는 신호</h2>
+<p>동적 계획법(DP)의 원리는 ds 과목 &#39;동적 계획법&#39;에서 다뤘다. 실전에서 어려운 것은 &quot;이 문제가 DP 인가&quot;를 알아보고 <strong>상태를 정하는</strong> 일이다. 다음 신호가 함께 보이면 DP 를 의심한다.</p>
+<ul>
+<li>묻는 것이 <strong>최댓값·최솟값·경우의 수·가능 여부</strong> 중 하나다</li>
+<li>완전 탐색으로 짜 보면 <strong>같은 부분 문제를 여러 번</strong> 푼다(같은 인자로 재귀가 반복된다)</li>
+<li>앞에서 무엇을 골랐는지 전부가 아니라 <strong>몇 가지 요약</strong>(위치·남은 용량·마지막 선택)만 알면 뒤를 결정할 수 있다</li>
+<li>제한이 N ≤ 5000(2차원 표), N·W ≤ 10^7(배낭) 처럼 &quot;표 크기&quot;로 읽히는 크기다</li>
+</ul>
+<h2>네 가지를 먼저 적는다</h2>
+<p>DP 풀이는 코드보다 네 줄의 글이 먼저다.</p>
+<table>
+<thead>
+<tr>
+<th>정할 것</th>
+<th>예: 계단 n 칸을 1칸 또는 2칸씩 오르는 방법 수</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>상태</td>
+<td><code>dp[i]</code> = i 번째 칸에 오는 방법 수</td>
+</tr>
+<tr>
+<td>점화식</td>
+<td><code>dp[i] = dp[i-1] + dp[i-2]</code></td>
+</tr>
+<tr>
+<td>초기값</td>
+<td><code>dp[0] = 1</code>, <code>dp[1] = 1</code></td>
+</tr>
+<tr>
+<td>계산 순서·답</td>
+<td>i 를 2 부터 n 까지 오름차순, 답은 <code>dp[n]</code></td>
+</tr>
+</tbody></table>
+<p>상태의 뜻을 한 문장으로 말할 수 없으면 점화식도 틀린다. 초기값은 점화식이 참조하는 가장 작은 칸들이고, 계산 순서는 &quot;오른쪽 항이 이미 계산되어 있는 순서&quot;다.</p>
+<h2>위에서 아래로, 아래에서 위로</h2>
+<p>같은 점화식을 두 가지로 짤 수 있다.</p>
+<pre><code class="language-python">from functools import cache
+import sys
+sys.setrecursionlimit(10 ** 6)
+
+@cache
+def ways(i):                   # 위에서 아래(메모이제이션)
+    if i &lt;= 1: return 1
+    return ways(i - 1) + ways(i - 2)
+
+def ways_table(n):             # 아래에서 위(표 채우기)
+    dp = [1] * (n + 1)
+    for i in range(2, n + 1):
+        dp[i] = dp[i - 1] + dp[i - 2]
+    return dp[n]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>메모이제이션</th>
+<th>표 채우기</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>장점</td>
+<td>점화식을 그대로 옮김, 필요한 상태만 계산</td>
+<td>재귀 한도 걱정 없음, 더 빠름, 메모리 줄이기 쉬움</td>
+</tr>
+<tr>
+<td>단점</td>
+<td>재귀 깊이 = 상태 깊이(10^5 이면 위험), 함수 호출 비용</td>
+<td>계산 순서를 직접 정해야 함</td>
+</tr>
+</tbody></table>
+<p>파이썬에서는 함수 호출이 비싸서 상태가 10^6 개를 넘으면 메모이제이션이 느려진다. 처음엔 <code>@cache</code> 로 맞는지 확인하고, 느리면 표로 옮기는 순서가 실전적이다.</p>
+<h2>대표적인 꼴</h2>
+<table>
+<thead>
+<tr>
+<th>꼴</th>
+<th>상태</th>
+<th>점화식 요점</th>
+<th>복잡도</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>최대 연속 부분합</td>
+<td>여기서 끝나는 최대 합</td>
+<td><code>cur = max(x, cur + x)</code></td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>0/1 배낭</td>
+<td>용량 w 의 최대 가치</td>
+<td>용량을 <strong>큰 쪽부터</strong> 줄이며</td>
+<td>O(nW)</td>
+</tr>
+<tr>
+<td>무한 배낭·동전</td>
+<td>금액 w 의 최소 개수·방법 수</td>
+<td>금액을 <strong>작은 쪽부터</strong></td>
+<td>O(nW)</td>
+</tr>
+<tr>
+<td>가장 긴 증가 부분 수열(LIS)</td>
+<td>길이 k 의 끝 값 최소</td>
+<td>bisect 로 자리 바꾸기</td>
+<td>O(n log n)</td>
+</tr>
+<tr>
+<td>최장 공통 부분 수열(LCS)</td>
+<td><code>dp[i][j]</code> 두 접두사</td>
+<td>같으면 대각선 + 1</td>
+<td>O(nm)</td>
+</tr>
+<tr>
+<td>격자 경로</td>
+<td><code>dp[r][c]</code></td>
+<td>위·왼쪽에서</td>
+<td>O(nm)</td>
+</tr>
+</tbody></table>
+<p>0/1 배낭의 1차원 표에서 용량을 <strong>작은 쪽부터</strong> 돌면, 방금 이 물건을 넣은 칸을 같은 물건에서 다시 써서 &quot;한 물건을 여러 번 넣는&quot; 무한 배낭이 되어 버린다. 이것이 DP 에서 가장 흔한 오답이다.</p>
+<pre><code class="language-python">dp = [0] * (W + 1)
+for w, v in items:
+    for c in range(W, w - 1, -1):      # 0/1: 큰 쪽부터
+        dp[c] = max(dp[c], dp[c - w] + v)
+</code></pre>
+<p>동전 문제에서 &quot;방법 수&quot;는 <strong>동전을 바깥 반복</strong>에 두어야 순서만 다른 조합(1+2 와 2+1)을 한 번으로 센다. 금액을 바깥에 두면 순서가 다른 것을 따로 센다(순열의 수).</p>
+<p>LIS 는 O(n^2) 점화식(<code>dp[i] = max(dp[j]) + 1</code>)도 있지만 n = 10^5 면 느리다. &quot;길이별 끝 값의 최솟값&quot; 리스트를 두고 <code>bisect_left</code> 로 자리를 바꾸면 O(n log n) 이다. 이 리스트의 길이가 LIS 의 길이다(리스트 자체가 실제 수열은 아니다).</p>
+<h2>메모리 줄이기와 큰 수</h2>
+<p>점화식이 바로 앞 행(또는 앞 두 칸)만 쓰면 표 전체를 둘 필요가 없다. 계단 문제는 변수 두 개, LCS 는 두 줄이면 된다. N·M 이 10^4 × 10^4 처럼 클 때 메모리 초과를 막는다.</p>
+<p>경우의 수 DP 는 답이 아주 커지므로 문제가 요구하는 수(예: 10^9 + 7)로 <strong>칸마다</strong> 나머지를 취한다. 마지막에만 나머지를 취하면 중간 수가 수천 자리가 되어 느려진다.</p>
+<h2>흔한 실수 점검표</h2>
+<table>
+<thead>
+<tr>
+<th>실수</th>
+<th>증상</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0/1 배낭을 작은 용량부터</td>
+<td>같은 물건을 여러 번 넣음</td>
+</tr>
+<tr>
+<td>최솟값 DP 초기값을 0 으로</td>
+<td>불가능한 칸이 0 으로 보여 답이 작게 나옴 — <code>inf</code> 로</td>
+</tr>
+<tr>
+<td>최댓값 DP 에 음수 값이 있는데 초기값 0</td>
+<td>아무것도 안 고른 것이 최선으로 보임 — <code>-inf</code> 로</td>
+</tr>
+<tr>
+<td>인덱스를 1 부터인지 0 부터인지 섞음</td>
+<td>첫 원소나 마지막 원소가 빠짐</td>
+</tr>
+<tr>
+<td><code>@cache</code> 함수에 리스트 인자</td>
+<td><code>TypeError: unhashable</code> — 튜플이나 인덱스로</td>
+</tr>
+<tr>
+<td>여러 테스트에서 cache 를 안 비움</td>
+<td>앞 케이스의 값이 섞임 — <code>f.cache_clear()</code></td>
+</tr>
+</tbody></table>
+<pre><code class="language-mermaid">flowchart LR
+  A[완전 탐색 재귀로 짜 보기] --&gt; B{같은 인자 반복?}
+  B --&gt;|예| C[상태·점화식·초기값·순서 적기]
+  C --&gt; D[@cache 로 확인]
+  D --&gt; E{느리거나 깊다}
+  E --&gt;|예| F[표 채우기 · 메모리 줄이기]
+  E --&gt;|아니오| G[제출]
+</code></pre>

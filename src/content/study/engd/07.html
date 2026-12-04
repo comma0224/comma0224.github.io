@@ -1,0 +1,218 @@
+<h2>좋은 질문의 뼈대</h2>
+<p>질문 사이트·포럼·팀 채팅에 올리는 질문 글은 <strong>읽는 사람이 내 컴퓨터 없이도 문제를 이해하고 시험해 볼 수 있게</strong> 쓴다. 답하는 사람은 시간을 내 주는 사람이므로, 필요한 정보를 처음부터 모두 주는 글이 가장 빨리 답을 받는다. 순서는 대개 이렇다.</p>
+<table>
+<thead>
+<tr>
+<th>부분</th>
+<th>무엇을 쓰나</th>
+<th>흔한 문장</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>제목</td>
+<td>구체적인 질문 한 줄</td>
+<td>Why does useEffect run twice in development?</td>
+</tr>
+<tr>
+<td>목표</td>
+<td>무엇을 하려는가</td>
+<td>I&#39;m trying to load a user&#39;s orders when the page opens.</td>
+</tr>
+<tr>
+<td>시도</td>
+<td>해 본 것과 코드</td>
+<td>Here is a minimal example: (코드 블록)</td>
+</tr>
+<tr>
+<td>결과</td>
+<td>실제로 일어난 일, 에러 전문</td>
+<td>The request is sent twice and I get this warning: …</td>
+</tr>
+<tr>
+<td>기대</td>
+<td>원래 바라던 결과</td>
+<td>I expected the request to be sent only once.</td>
+</tr>
+<tr>
+<td>이미 찾아본 것</td>
+<td>읽은 문서·시도한 해결책</td>
+<td>I&#39;ve read the docs on Strict Mode and tried an empty dependency array.</td>
+</tr>
+<tr>
+<td>환경</td>
+<td>버전·운영체제</td>
+<td>React 19, Vite 6, Chrome 130</td>
+</tr>
+</tbody></table>
+<p>&#39;이미 찾아본 것&#39; 을 쓰면 같은 답을 되풀이해 받지 않는다. 또 <strong>목표</strong>를 먼저 밝혀야 XY 문제를 피한다. XY 문제란 진짜 하려는 일(X) 대신 내가 떠올린 방법(Y)만 묻는 것이다. 예를 들어 &#39;문자열의 마지막 세 글자를 자르는 법&#39; 만 물으면, 사실 하려던 일이 &#39;파일 확장자 얻기&#39; 였다는 것을 답하는 사람이 알 수 없어 더 나은 방법(경로 함수)을 알려 주지 못한다.</p>
+<h2>원문으로 보기 — 질문 글</h2>
+<blockquote>
+<p><strong>Title:</strong> Python requests: SSL error only inside Docker container</p>
+<p>I&#39;m trying to call an internal API from a Python script. It works on my laptop, but inside a Docker container the same request fails.</p>
+<pre><code class="language-python">import requests
+r = requests.get(&quot;https://api.internal.example/health&quot;, timeout=5)
+print(r.status_code)
+</code></pre>
+<p>Inside the container I get:</p>
+<pre><code class="language-text">requests.exceptions.SSLError: HTTPSConnectionPool(host=&#39;api.internal.example&#39;, port=443):
+Max retries exceeded with url: /health (Caused by SSLError(SSLCertVerificationError(1,
+&#39;[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate&#39;)))
+</code></pre>
+<p><strong>What I&#39;ve tried</strong></p>
+<ul>
+<li><code>curl https://api.internal.example/health</code> works inside the same container.</li>
+<li>Setting <code>verify=False</code> makes it work, but I don&#39;t want to disable verification.</li>
+</ul>
+<p><strong>Environment:</strong> python:3.12-slim image, requests 2.32</p>
+<p>Am I missing a certificate in the image? Any pointers would be appreciated.</p>
+</blockquote>
+<p>이 글은 짧지만 답에 필요한 것이 모두 있다. 목표(내부 API 호출), 비교(노트북에서는 됨 ↔ 컨테이너에서는 안 됨), 최소 코드, 에러 전문, 이미 해 본 것(curl 은 됨, verify=False 는 되지만 쓰기 싫음), 환경, 그리고 짐작(&#39;Am I missing a certificate …?&#39;)을 질문 꼴로 덧붙였다. &#39;verify=False 는 쓰고 싶지 않다&#39; 를 미리 밝혀서 보안을 끄는 답을 막았다.</p>
+<h2>제목과 첫 문장</h2>
+<p>제목은 검색하는 다른 사람도 찾을 수 있게 <strong>기술 이름 + 증상 + 조건</strong>을 담은 질문으로 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>나쁜 제목</th>
+<th>좋은 제목</th>
+<th>나아진 점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Help!!!</td>
+<td>Docker: Python requests fails with SSL error, curl works</td>
+<td>도구 · 증상 · 비교</td>
+</tr>
+<tr>
+<td>Problem with my code</td>
+<td>Why does <code>map</code> return undefined for every item?</td>
+<td>증상 자체를 질문으로</td>
+</tr>
+<tr>
+<td>Urgent React question</td>
+<td>React: state update not reflected in the same function</td>
+<td>재촉 대신 내용</td>
+</tr>
+<tr>
+<td>How to do this?</td>
+<td>How to group an array of objects by date in JavaScript?</td>
+<td>무엇을 · 어떤 언어로</td>
+</tr>
+<tr>
+<td>SQL error</td>
+<td>PostgreSQL: &quot;column does not exist&quot; for a column I just created</td>
+<td>에러 문구 · 조건</td>
+</tr>
+</tbody></table>
+<p>첫 문장은 인사나 자기소개 대신 <strong>목표</strong>로 시작한다. &#39;I&#39;m trying to …&#39;, &#39;I want to …&#39;, &#39;I need to … but …&#39; 가 가장 흔하다. 초보라고 미리 밝히는 문장(&#39;I&#39;m a newbie, sorry&#39;)은 없어도 되고, 넣더라도 짧게 한 번만 쓴다.</p>
+<h2>최소 재현 예제</h2>
+<p><strong>최소 재현 예제</strong>(minimal reproducible example)는 문제를 다시 일으키는 가장 작은 코드다. 회사 코드 전체를 붙이지 말고, 관련 없는 부분을 지워 가며 문제가 사라지지 않는 가장 짧은 꼴로 줄인다. 이 과정에서 스스로 답을 찾는 경우도 많다.</p>
+<table>
+<thead>
+<tr>
+<th>조건</th>
+<th>뜻</th>
+<th>확인</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Minimal</td>
+<td>문제와 관계없는 코드를 뺐다</td>
+<td>줄을 하나 더 지우면 문제가 사라지나?</td>
+</tr>
+<tr>
+<td>Complete</td>
+<td>복사해서 바로 돌릴 수 있다</td>
+<td>import·샘플 데이터가 들어 있나?</td>
+</tr>
+<tr>
+<td>Reproducible</td>
+<td>같은 문제가 매번 난다</td>
+<td>내가 붙인 코드로 실제 에러가 나나?</td>
+</tr>
+</tbody></table>
+<p>코드는 사진이 아니라 <strong>글자로</strong>, 코드 블록에 넣는다. 사진은 복사·검색이 안 된다. 비밀 값(API 키·비밀번호·내부 주소)은 <code>YOUR_API_KEY</code> 처럼 바꿔 넣는다. 줄이는 과정은 &#39;I&#39;ve narrowed it down to …&#39;(… 까지 범위를 좁혔다)로 설명한다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[전체 코드] --&gt; B[관계없는 부분 지우기]
+  B --&gt; C{문제가 아직 나나?}
+  C -- 예 --&gt; B
+  C -- 아니오 --&gt; D[마지막에 지운 것이 단서]
+  C -- 더 못 줄임 --&gt; E[그 코드로 질문]
+</code></pre>
+<h2>답에 응답하기와 팀 채팅 질문</h2>
+<p>답을 받으면 결과를 알린다. &#39;Thanks, that fixed it!&#39;, &#39;That worked, but now I get a different error: …&#39;, &#39;I tried that, but the request still fails.&#39; 처럼 무엇을 해 봤고 어떻게 됐는지 적는다. 질문을 고칠 때는 본문 끝에 &#39;EDIT:&#39; 나 &#39;Update:&#39; 를 붙여 무엇을 더했는지 표시한다. 스스로 답을 찾았으면 답을 직접 달아 다음 사람을 돕는다.</p>
+<p>팀 채팅(Slack 등)에서는 <strong>&#39;질문해도 되나요?&#39; 를 묻지 말고 바로 질문한다</strong>(don&#39;t ask to ask). &#39;Can I ask something?&#39; 만 올리면 상대는 무엇인지 모른 채 기다려야 한다.</p>
+<table>
+<thead>
+<tr>
+<th>피할 말</th>
+<th>쓸 말</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>&#39;Hi&#39; (그리고 기다림)</td>
+<td>&#39;Hi Mina, quick question about the deploy script: …&#39;</td>
+</tr>
+<tr>
+<td>&#39;Can I ask a question?&#39;</td>
+<td>&#39;Does anyone know why staging returns 502 after the last deploy?&#39;</td>
+</tr>
+<tr>
+<td>&#39;Is anyone here?&#39;</td>
+<td>&#39;Has anyone seen this error before? (로그 첨부)&#39;</td>
+</tr>
+<tr>
+<td>&#39;Please help, urgent&#39;</td>
+<td>&#39;This is blocking the release at 3 p.m. Any ideas?&#39;</td>
+</tr>
+</tbody></table>
+<p>질문을 부드럽게 만드는 말도 익혀 둔다. &#39;Am I missing something?&#39;(내가 놓친 게 있나?), &#39;Is there a better way to …?&#39;(더 나은 방법이 있나?), &#39;Any idea why …?&#39;(왜 그런지 아는 사람?), &#39;Any pointers would be appreciated.&#39;(실마리라도 주면 고맙겠다).</p>
+<h2>자주 하는 실수</h2>
+<table>
+<thead>
+<tr>
+<th>직역체·무례하게 들리는 말</th>
+<th>자연스러운 말</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>&#39;Please give me the code.&#39;</td>
+<td>&#39;Could you point me in the right direction?&#39;</td>
+<td>답을 요구하기보다 방향을 묻는다</td>
+</tr>
+<tr>
+<td>&#39;Teach me how to use Docker.&#39;</td>
+<td>&#39;How do I mount a local folder into a container?&#39;</td>
+<td>질문은 좁고 구체적으로</td>
+</tr>
+<tr>
+<td>&#39;It doesn&#39;t work.&#39;</td>
+<td>&#39;It returns 404 instead of the user list.&#39;</td>
+<td>어떻게 안 되는지</td>
+</tr>
+<tr>
+<td>&#39;How to do?&#39;</td>
+<td>&#39;How do I do this?&#39; · &#39;How can I …?&#39;</td>
+<td>문장이 끊긴 직역체</td>
+</tr>
+<tr>
+<td>&#39;I have a question about React.&#39; (제목)</td>
+<td>질문 자체를 제목에</td>
+<td>제목이 정보를 담아야 한다</td>
+</tr>
+<tr>
+<td>&#39;Thank you for your answer in advance.&#39;</td>
+<td>&#39;Thanks in advance.&#39; · &#39;Thanks!&#39;</td>
+<td>짧게</td>
+</tr>
+<tr>
+<td>&#39;Plz help ASAP!!!&#39;</td>
+<td>&#39;Any help would be appreciated.&#39;</td>
+<td>재촉·약어는 무례하게 들린다</td>
+</tr>
+<tr>
+<td>코드 화면 사진만 올림</td>
+<td>코드 블록에 글자로</td>
+<td>복사·검색 가능</td>
+</tr>
+</tbody></table>

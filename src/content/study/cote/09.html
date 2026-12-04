@@ -1,0 +1,127 @@
+<h2>어떤 최단 경로 알고리즘을 고르나</h2>
+<p>알고리즘의 원리와 증명은 ds 과목 &#39;최단 경로·최소 신장 트리&#39;에서 다뤘다. 실전은 <strong>간선 비용의 모양</strong>과 <strong>정점 수</strong>로 고른다.</p>
+<table>
+<thead>
+<tr>
+<th>조건</th>
+<th>알고리즘</th>
+<th>복잡도</th>
+<th>쓸 만한 크기</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>비용이 모두 같음</td>
+<td>BFS</td>
+<td>O(V + E)</td>
+<td>10^6</td>
+</tr>
+<tr>
+<td>비용이 0 또는 1</td>
+<td>0-1 BFS</td>
+<td>O(V + E)</td>
+<td>10^6</td>
+</tr>
+<tr>
+<td>비용이 0 이상, 출발점 하나</td>
+<td>다익스트라</td>
+<td>O(E log V)</td>
+<td>V·E 10^5…10^6</td>
+</tr>
+<tr>
+<td>음수 간선 있음</td>
+<td>벨만-포드</td>
+<td>O(VE)</td>
+<td>V·E 곱이 10^7 안팎</td>
+</tr>
+<tr>
+<td>모든 쌍</td>
+<td>플로이드-워셜</td>
+<td>O(V^3)</td>
+<td>V ≤ 200…400 (파이썬)</td>
+</tr>
+</tbody></table>
+<p>음수 간선에 다익스트라를 쓰면 이미 확정한 거리가 나중에 더 줄어들 수 있어 틀린다. 문제에 &quot;비용이 음수일 수 있다&quot;가 있는지 꼭 본다.</p>
+<h2>다익스트라의 파이썬 틀</h2>
+<pre><code class="language-python">import heapq
+INF = float(&#39;inf&#39;)
+def dijkstra(g, s, n):
+    dist = [INF] * (n + 1)
+    dist[s] = 0
+    h = [(0, s)]
+    while h:
+        d, u = heapq.heappop(h)
+        if d &gt; dist[u]:            # 낡은 항목 — 이미 더 짧게 처리됨
+            continue
+        for v, w in g[u]:
+            nd = d + w
+            if nd &lt; dist[v]:
+                dist[v] = nd
+                heapq.heappush(h, (nd, v))
+    return dist
+</code></pre>
+<p>힙에는 <code>(거리, 정점)</code> 순서로 넣는다. 거리가 첫 칸이어야 가까운 것부터 나온다. heapq 에는 &quot;값 줄이기&quot;가 없어서 더 짧은 거리를 찾으면 <strong>새로 하나 더 넣고</strong>, 꺼낼 때 기록보다 큰 낡은 항목은 버린다. 이 <code>continue</code> 한 줄을 빼면 답은 맞아도 같은 정점의 이웃을 여러 번 훑어 느려진다.</p>
+<table>
+<thead>
+<tr>
+<th>실수</th>
+<th>증상</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>(정점, 거리)</code> 순서로 넣음</td>
+<td>번호가 작은 정점부터 나와 같은 정점을 거듭 처리 — 크게 느려지고, 도착점에서 일찍 멈추면 거리가 틀림</td>
+</tr>
+<tr>
+<td>낡은 항목 건너뛰기 없음</td>
+<td>큰 입력에서 시간 초과</td>
+</tr>
+<tr>
+<td>방향 그래프인데 양방향으로 넣음</td>
+<td>없는 길로 가서 더 짧게 나옴</td>
+</tr>
+<tr>
+<td>같은 두 정점 사이 간선이 여럿</td>
+<td>인접 행렬이면 마지막 것만 남음 — 리스트는 괜찮음</td>
+</tr>
+<tr>
+<td>닿지 못한 정점</td>
+<td><code>inf</code> 를 그대로 출력 — 문제의 &#39;없음&#39; 값으로 바꿈</td>
+</tr>
+<tr>
+<td><code>INF = 10**9</code> 인데 거리 합이 더 큼</td>
+<td>실제 거리를 &#39;없음&#39;으로 착각 — <code>float(&#39;inf&#39;)</code> 나 충분히 큰 값</td>
+</tr>
+</tbody></table>
+<h2>다익스트라를 여러 번 쓰는 문제</h2>
+<p><strong>모든 정점에서 한 목적지까지</strong>: 간선 방향을 모두 뒤집은 그래프에서 목적지를 출발점으로 한 번 돌리면 된다. 정점마다 돌리는 것보다 V 배 빠르다.</p>
+<p><strong>반드시 거쳐야 하는 정점 k</strong>: 경로는 s → k 와 k → t 로 나뉜다. s 에서 한 번, k 에서 한 번 돌려 <code>dist_s[k] + dist_k[t]</code> 다. 경유지가 둘(a, b)이면 순서 두 가지(s→a→b→t, s→b→a→t)를 모두 계산해 작은 쪽을 고른다.</p>
+<p><strong>왕복</strong>: 각 정점 i 에서 파티 장소 x 까지 갔다 오는 거리는 &quot;x 까지&quot;(뒤집은 그래프, x 에서 출발)와 &quot;x 에서&quot;(원래 그래프, x 에서 출발) 두 번으로 모두 구한다.</p>
+<pre><code class="language-python">go = dijkstra(rev, x, n)     # i → x  (뒤집은 그래프)
+back = dijkstra(g, x, n)     # x → i
+print(max(go[i] + back[i] for i in range(1, n + 1)))
+</code></pre>
+<h2>상태를 늘린 다익스트라</h2>
+<p>&quot;최대 k 번 간선 비용을 0 으로 만들 수 있다&quot;·&quot;연료를 채우는 곳이 있다&quot;처럼 위치만으로 상황이 정해지지 않으면, 08 목차의 상태 BFS 처럼 <strong>(정점, 쓴 횟수)</strong> 를 상태로 둔다. 거리 배열이 <code>dist[v][j]</code> 로 늘고, 간선 하나가 &quot;그냥 가기&quot;와 &quot;능력 쓰기&quot; 두 전이가 된다. 상태 수 V × (k + 1) 이 허용량 안인지 먼저 센다.</p>
+<h2>플로이드-워셜</h2>
+<p>정점이 수백 개 이하이고 모든 쌍의 거리가 필요하면 세 겹 반복이 가장 짧다.</p>
+<pre><code class="language-python">for k in range(n):            # 거쳐 가는 정점이 가장 바깥
+    for i in range(n):
+        for j in range(n):
+            if d[i][k] + d[k][j] &lt; d[i][j]:
+                d[i][j] = d[i][k] + d[k][j]
+</code></pre>
+<p><strong>k 가 가장 바깥</strong>이어야 한다. &quot;정점 0…k 만 거쳐 갈 때의 최단&quot;을 차례로 넓혀 가는 원리라 순서를 바꾸면 틀린다. 처음에는 <code>d[i][i] = 0</code>, 간선이 여럿이면 <code>min</code> 으로 넣는다. 파이썬에서 n = 400 이면 6.4 × 10^7 번이라 빠듯하니, 안쪽 반복을 <code>dk = d[k]; di = d[i]</code> 처럼 줄을 미리 꺼내 두면 꽤 빨라진다.</p>
+<p>플로이드는 <strong>도달 가능 여부</strong>(참/거짓)에도 쓴다. &quot;선수 A 가 B 를 이겼다&quot; 관계에서 이긴 관계를 퍼뜨리면 순위가 확정되는 선수를 찾을 수 있다.</p>
+<h2>음수 간선과 경로 복원</h2>
+<p>음수 간선이 있으면 벨만-포드로 모든 간선을 V - 1 번 완화한다. <strong>V 번째 완화에서도 줄어드는 거리가 있으면 음수 사이클</strong>이 있어 &quot;가장 짧은 거리&quot;가 정의되지 않는다. 문제가 이 경우의 출력(-1 등)을 정해 두었는지 본다.</p>
+<p>경로 자체가 필요하면 거리를 줄일 때 <code>prev[v] = u</code> 를 기록하고, 도착점에서 거꾸로 따라간 뒤 뒤집는다(08 목차의 BFS 경로와 같다).</p>
+<pre><code class="language-mermaid">flowchart TD
+  A[최단 경로] --&gt; B{음수 간선}
+  B --&gt;|있음| C[벨만-포드 · 음수 사이클 확인]
+  B --&gt;|없음| D{모든 쌍? V 작음}
+  D --&gt;|예| E[플로이드 k 바깥]
+  D --&gt;|아니오| F{비용 모양}
+  F --&gt;|모두 같음| G[BFS]
+  F --&gt;|0·1| H[0-1 BFS]
+  F --&gt;|여러 값| I[다익스트라 낡은 항목 건너뛰기]
+</code></pre>

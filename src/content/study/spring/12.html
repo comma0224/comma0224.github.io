@@ -1,0 +1,113 @@
+<h2>무엇을 어느 층에서 시험하나</h2>
+<p>테스트는 빠르고 많은 <strong>단위 테스트</strong>와 느리지만 실제에 가까운 <strong>통합 테스트</strong>를 섞는다(테스트 일반론은 swe 과목). 스프링 백엔드에서는 대략 이렇게 나눈다.</p>
+<table>
+<thead>
+<tr>
+<th>층</th>
+<th>무엇을</th>
+<th>도구</th>
+<th>속도</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>단위</td>
+<td>서비스의 규칙·계산(포인트 계산, 날짜 반복 규칙)</td>
+<td>JUnit + 손으로 만든 가짜 / Mockito</td>
+<td>밀리초</td>
+</tr>
+<tr>
+<td>슬라이스</td>
+<td>컨트롤러의 주소·검증·응답 모양, 저장소의 SQL</td>
+<td><code>@WebMvcTest</code>·<code>@DataJpaTest</code>·<code>@JdbcTest</code></td>
+<td>초</td>
+</tr>
+<tr>
+<td>통합</td>
+<td>여러 층이 함께(실제 DB 로 SQL·마이그레이션까지)</td>
+<td><code>@SpringBootTest</code> + Testcontainers</td>
+<td>수 초~수십 초</td>
+</tr>
+</tbody></table>
+<p>규칙이 복잡한 곳은 단위 테스트로 경우를 촘촘히 덮고, &quot;실제 MariaDB 에서 이 SQL 이 맞게 도는가&quot; 처럼 단위로는 알 수 없는 것만 통합 테스트로 확인한다. 모든 것을 <code>@SpringBootTest</code> 로 쓰면 테스트가 느려져 결국 덜 돌리게 된다.</p>
+<h2>단위 테스트 — 스프링 없이</h2>
+<p>생성자 주입(01 목차)을 쓰면 서비스는 그냥 자바 객체다. 의존성 자리에 <strong>가짜</strong>를 넣어 <code>new</code> 로 만든다.</p>
+<pre><code class="language-java">class RewardServiceTest {
+    @Test
+    void 하루_한도를_넘으면_주지_않는다() {
+        var store = new FakeRewardStore();                         // 메모리 Map 으로 만든 가짜
+        var clock = Clock.fixed(Instant.parse(&quot;2026-10-23T03:00:00Z&quot;), ZoneId.of(&quot;Asia/Seoul&quot;));
+        var service = new RewardService(store, clock);
+
+        for (int i = 0; i &lt; 5; i++) service.grant(1L, Reward.COMMENT, &quot;c&quot; + i);
+        service.grant(1L, Reward.COMMENT, &quot;c5&quot;);
+
+        assertThat(store.count(1L, Reward.COMMENT)).isEqualTo(5);
+    }
+}
+</code></pre>
+<p>가짜를 만드는 방법은 둘이다. <strong>손으로 만든 가짜</strong>(fake — 메모리 Map 저장소, 고정 시계, 항상 허용하는 횟수 제한기)는 읽기 쉽고 여러 테스트에서 다시 쓰기 좋다. <strong>Mockito 목</strong>(mock)은 &quot;이 메서드가 이 값으로 불렸나&quot; 를 확인할 때 편하다.</p>
+<pre><code class="language-java">var mailer = mock(Mailer.class);
+when(members.findByEmail(&quot;a@b.c&quot;)).thenReturn(Optional.empty());
+service.requestReset(&quot;a@b.c&quot;);
+verify(mailer, never()).send(any());                 // 없는 메일이면 보내지 않았나
+</code></pre>
+<p>목을 지나치게 쓰면 테스트가 <strong>구현을 그대로 베낀 것</strong>이 된다. &quot;findById 를 한 번 부르고, save 를 한 번 부른다&quot; 를 확인하는 테스트는 코드를 고칠 때마다 깨지지만 버그는 잡지 못한다. 결과(돌려준 값, 저장된 상태, 던진 예외)를 확인하고, <code>verify</code> 는 &quot;메일을 보냈나·안 보냈나&quot; 처럼 <strong>밖으로 나가는 부수 효과</strong>에만 쓴다.</p>
+<p>시간·무작위·외부 API 는 테스트를 들쭉날쭉하게(flaky) 만드는 주범이다. <code>Clock</code> 을 주입받고, 무작위는 시드를 고정하거나 생성기를 주입받고, 외부 API 는 인터페이스 뒤에 숨겨 가짜로 바꾼다. 테스트끼리 static 변수나 같은 DB 행을 함께 쓰면 <strong>실행 순서</strong>에 따라 결과가 달라지므로, 테스트마다 자기 데이터를 만든다.</p>
+<h2>슬라이스 테스트 — 한 층만 띄우기</h2>
+<p><code>@WebMvcTest(PostController.class)</code> 는 컨트롤러·필터·예외 처리기·JSON 변환만 띄우고 서비스·DB 는 띄우지 않는다. 서비스는 목으로 넣는다. 주소 연결, 검증 실패 400, 오류 응답 모양을 빠르게 확인할 수 있다.</p>
+<pre><code class="language-java">@WebMvcTest(PostController.class)
+class PostControllerTest {
+    @Autowired MockMvc mvc;
+    @MockitoBean PostService posts;      // 글 쓴 때 기준 이름 — 아래 참고
+
+    @Test
+    void 제목이_비면_400() throws Exception {
+        mvc.perform(post(&quot;/posts&quot;).contentType(APPLICATION_JSON).content(&quot;{\&quot;title\&quot;:\&quot;\&quot;,\&quot;body\&quot;:\&quot;x\&quot;}&quot;))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath(&quot;$.code&quot;).value(&quot;INVALID_INPUT&quot;));
+    }
+}
+</code></pre>
+<p>스프링 컨텍스트에 목 빈을 넣는 애너테이션은 오래 <code>@MockBean</code> 이었는데, 글 쓴 때(2026) 기준 Spring Framework 6.2 / Boot 3.4 에서 <code>@MockitoBean</code> 이 생기며 <code>@MockBean</code> 은 폐기 예정이 되었고 Boot 4 에서는 없어졌다. 옛 글을 따라 할 때 이름을 확인한다.</p>
+<p><code>@DataJpaTest</code> 는 JPA 저장소·엔티티만 띄우고, 테스트마다 <strong>트랜잭션을 열고 끝나면 롤백</strong>한다. 기본으로는 메모리 내장 DB 로 바꿔 띄우려 하므로, 실제 DB 로 시험하려면 그 바꾸기를 끄고(<code>@AutoConfigureTestDatabase(replace = NONE)</code>) Testcontainers 같은 실제 DB 를 붙인다. JdbcTemplate 저장소는 <code>@JdbcTest</code> 로 같은 식으로 시험한다.</p>
+<h2>통합 테스트 — 실제 DB 와 컨텍스트 재사용</h2>
+<p>H2 같은 내장 DB 는 빠르지만 MariaDB 와 문법·동작이 다르다(<code>ON DUPLICATE KEY UPDATE</code>, JSON 함수, DDL 암묵 커밋, 정렬 규칙). &quot;테스트는 통과했는데 운영에서 SQL 오류&quot; 를 막으려면 <strong>운영과 같은 DB</strong> 로 시험한다. Testcontainers 는 테스트가 돌 때 Docker 로 MariaDB 컨테이너를 띄우고, Boot 3.1+ 의 <code>@ServiceConnection</code> 은 그 주소를 DataSource 설정에 자동으로 이어 준다. Flyway 마이그레이션(08 목차)도 그 컨테이너에 실제로 돌아가 함께 검증된다.</p>
+<p><code>@SpringBootTest</code> 는 앱 전체 컨텍스트를 띄우므로 무겁다. 스프링 테스트는 <strong>같은 설정의 컨텍스트를 캐시해</strong> 여러 테스트 클래스가 다시 쓴다. 그런데 클래스마다 다른 <code>@MockitoBean</code> 조합을 쓰거나 <code>@DirtiesContext</code> 를 붙이면 설정이 달라져 <strong>컨텍스트를 새로 띄우게</strong> 되고, 테스트 전체가 몇 배 느려진다. 통합 테스트용 공통 설정 클래스를 하나 두고 상속해 쓰면 캐시가 잘 맞는다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[&quot;테스트 클래스 A&lt;br/&gt;설정 X&quot;] --&gt; C1[(컨텍스트 X — 한 번 띄움)]
+  B[&quot;테스트 클래스 B&lt;br/&gt;설정 X&quot;] --&gt; C1
+  D[&quot;테스트 클래스 C&lt;br/&gt;설정 X + 다른 목 빈&quot;] --&gt; C2[(컨텍스트 X&#39; — 또 띄움)]
+</code></pre>
+<h2>@Transactional 테스트가 숨기는 것</h2>
+<p>테스트 메서드에 <code>@Transactional</code> 을 붙이면 끝나고 롤백되어 데이터 정리가 편하다. 하지만 그 편함 때문에 운영과 다른 상황이 생긴다.</p>
+<table>
+<thead>
+<tr>
+<th>테스트에선</th>
+<th>운영에선</th>
+<th>까닭</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>LAZY 연관 접근이 됨</td>
+<td><code>LazyInitializationException</code></td>
+<td>테스트 트랜잭션이 끝까지 열려 있음</td>
+</tr>
+<tr>
+<td>JPA 변경의 제약 위반이 안 드러남</td>
+<td>커밋(flush) 때 오류</td>
+<td>롤백만 해서 모아 둔 SQL 이 나가지 않음 — <code>flush()</code> 를 불러 확인</td>
+</tr>
+<tr>
+<td>롤백으로 깨끗해짐</td>
+<td>—</td>
+<td><code>REQUIRES_NEW</code>·다른 스레드(@Async)에서 쓴 것은 롤백 안 돼 남음</td>
+</tr>
+<tr>
+<td>AFTER_COMMIT 리스너가 안 돎</td>
+<td>돎</td>
+<td>커밋이 없음</td>
+</tr>
+</tbody></table>
+<p>그래서 &quot;커밋 뒤 동작&quot; 이나 &quot;트랜잭션 경계&quot; 를 시험할 때는 테스트에 <code>@Transactional</code> 을 붙이지 않고, 테스트가 만든 데이터를 직접 지우거나 테스트마다 새 데이터(무작위 이메일 등)를 쓴다.</p>
+<p><code>@Async</code>·<code>@Scheduled</code> 메서드는 단위 테스트에서 <strong>그냥 직접 불러</strong> 결과를 확인하는 것이 가장 단순하다. 정말 비동기 동작 자체를 확인해야 할 때만 기다리기(<code>Awaitility</code> 등)를 쓰고, <code>Thread.sleep</code> 으로 어림잡아 기다리지 않는다. 커버리지 숫자는 목표가 아니라 빠진 곳을 찾는 지도다 — 돈·권한·삭제처럼 틀리면 아픈 곳부터 촘촘히 시험한다.</p>

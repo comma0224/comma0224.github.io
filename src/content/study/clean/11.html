@@ -1,0 +1,135 @@
+<h2>레거시 코드란</h2>
+<p><strong>레거시 코드</strong>를 &#39;오래된 코드&#39;로 생각하기 쉽지만, 실무에서 쓸모 있는 정의는 &quot;<strong>고치기 무서운 코드</strong>&quot;, 더 좁게는 &quot;<strong>테스트가 없는 코드</strong>&quot;다. 테스트가 없으면 고친 뒤 무엇이 깨졌는지 알 길이 없고, 그래서 아무도 손대지 않으며, 손대지 않으니 더 낯설어진다. 레거시 코드를 다루는 기술의 대부분은 <strong>안전하게 고칠 수 있는 상태를 먼저 만드는 것</strong>이다.</p>
+<p>기본 순서는 다음과 같다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[바꿀 곳 찾기] --&gt; B[이음새 찾기]
+  B --&gt; C[의존 끊기]
+  C --&gt; D[특성 테스트로 지금 동작 고정]
+  D --&gt; E[바꾸기·리팩터링]
+  E --&gt; D
+</code></pre>
+<p>기술 부채 전반(기록·우선순위·다시 짜기의 유혹)은 swe 11 에서 다룬다. 여기서는 실제 코드에 손을 대는 방법에 집중한다.</p>
+<h2>특성 테스트 — 지금 동작을 그대로 적는다</h2>
+<p><strong>특성 테스트(characterization test)</strong> 는 코드가 &quot;어떻게 동작해야 하는가&quot;가 아니라 &quot;<strong>지금 어떻게 동작하는가</strong>&quot;를 기록한다. 함수에 여러 입력을 넣어 보고, 나온 결과를 그대로 기대값으로 적는다.</p>
+<pre><code class="language-java">@Test
+void 지금_배송비_계산() {
+    assertEquals(3000, legacy.fee(49_999, &quot;SEOUL&quot;));
+    assertEquals(0,    legacy.fee(50_000, &quot;SEOUL&quot;));
+    assertEquals(6000, legacy.fee(10_000, &quot;JEJU&quot;));
+    assertEquals(3000, legacy.fee(10_000, &quot;seoul&quot;));   // 소문자도 서울로 본다 — 이상하지만 지금 동작
+}
+</code></pre>
+<p>결과가 이상해 보여도(버그 같아도) <strong>일단 그대로 고정</strong>한다. 그 &#39;버그&#39;에 기대는 화면이나 다른 시스템이 있을 수 있다. 리팩터링을 마친 뒤 그 동작을 고칠지 따로 결정하고, 고친다면 테스트 기대값을 바꾸는 별도 커밋으로 낸다.</p>
+<p>입출력이 큰 코드(보고서·HTML·엑셀)는 한 번 실행한 결과 전체를 파일로 저장해 두고 이후 실행 결과와 비교하는 <strong>골든 마스터</strong>(승인 테스트·스냅숏 테스트) 방식이 빠르다. 날짜·난수·순서처럼 실행마다 바뀌는 부분은 고정하거나 비교에서 뺀다.</p>
+<h2>이음새와 의존 끊기</h2>
+<p>테스트를 붙이려면 함수를 <strong>혼자 실행</strong>할 수 있어야 한다. 레거시 코드는 대개 그 안에서 DB 연결을 직접 만들고, <code>Instant.now()</code> 를 부르고, 정적 메서드로 외부 API 를 부른다. 코드를 크게 고치지 않고도 동작을 바꿔 끼울 수 있는 자리를 <strong>이음새(seam)</strong> 라 부른다.</p>
+<table>
+<thead>
+<tr>
+<th>막는 의존</th>
+<th>이음새 만들기</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>안에서 <code>new PaymentClient()</code></td>
+<td>생성자 매개변수로 받는다(기본값은 원래 것)</td>
+</tr>
+<tr>
+<td><code>Instant.now()</code>·<code>Date.now()</code></td>
+<td><code>Clock</code>·<code>now: () =&gt; number</code> 를 받는다</td>
+</tr>
+<tr>
+<td>정적 메서드 <code>ExternalApi.call()</code></td>
+<td>인터페이스로 감싼 얇은 어댑터를 만든다</td>
+</tr>
+<tr>
+<td>전역 설정·싱글턴</td>
+<td>필요한 값만 매개변수로 넘긴다</td>
+</tr>
+</tbody></table>
+<pre><code class="language-ts">// 고치기 전 — 시각과 저장이 안에 박혀 있다
+export function expireCoupons() {
+  const now = Date.now();
+  for (const c of db.coupons()) if (c.expiresAt &lt; now) db.expire(c.id);
+}
+
+// 이음새 — 기본값은 원래 것이라 부르는 곳은 그대로다
+export function expireCoupons(now = Date.now(), store = db) {
+  for (const c of store.coupons()) if (c.expiresAt &lt; now) store.expire(c.id);
+}
+</code></pre>
+<p>기본값을 원래 의존으로 두면 기존 호출(<code>expireCoupons()</code>)의 동작은 같고, 테스트에서만 가짜를 넣는다. 의존 끊기는 테스트가 없는 상태에서 하는 변경이므로, <strong>가장 작고 기계적인 변경</strong>(매개변수 추가, 감싸기)만 하고 IDE 자동 리팩터링을 쓴다.</p>
+<h2>새 코드는 옆에 — 새싹과 감싸기</h2>
+<p>레거시 메서드에 기능을 더해야 하는데 테스트를 붙이기 어렵다면, 기존 코드에 섞지 않고 <strong>옆에 새로 만든다</strong>.</p>
+<ul>
+<li><strong>새싹 메서드·클래스(sprout)</strong> — 새 기능을 테스트가 있는 새 메서드·클래스로 만들고, 레거시 코드에서는 그것을 한 줄로 부르기만 한다. 새 코드는 처음부터 깨끗하고 테스트된다.</li>
+<li><strong>감싸기(wrap)</strong> — 기존 메서드 이름을 바꿔 두고, 같은 이름의 새 메서드가 &quot;기존 것 호출 + 새 일&quot;을 한다. 부르는 곳은 고치지 않는다.</li>
+</ul>
+<pre><code class="language-java">// 감싸기 — 포인트 지급 뒤 알림을 더한다
+public void grant(long memberId, long amount) {
+    grantWithoutNotice(memberId, amount);   // 원래 코드(이름만 바꿈)
+    notifier.pointGranted(memberId, amount); // 새 일 — 테스트된 새 클래스
+}
+</code></pre>
+<h2>조금씩 바꾸기 — 교살자 무화과와 확장·축소</h2>
+<p>오래된 모듈 전체를 새로 짜고 싶어질 때가 있다. 하지만 <strong>한 번에 다시 짜기</strong>는 옛 코드에 숨은 수많은 세부 동작(문서에 없는 예외 처리, 이상한 입력 허용)을 잃기 쉽고, 다 짤 때까지 아무것도 내보낼 수 없다. 대신 <strong>교살자 무화과(strangler fig)</strong> 방식으로 바꾼다. 새 구현을 옆에 두고 요청을 경로·기능 단위로 하나씩 새 쪽으로 돌린다. 옛 쪽으로 가는 요청이 0 이 되면 옛 코드를 지운다.</p>
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>새 구현을 만들고 입구(nginx 경로, 라우터, 기능 깃발)에서 일부만 새 쪽으로</td>
+</tr>
+<tr>
+<td>2</td>
+<td>필요하면 두 구현을 함께 돌려 결과를 비교만 한다(그림자 실행)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>차이가 없으면 비율을 늘린다</td>
+</tr>
+<tr>
+<td>4</td>
+<td>옛 쪽 요청이 없어지면 옛 코드 삭제</td>
+</tr>
+</tbody></table>
+<p>DB 도 같다. 칸 이름을 바꾸거나 표를 나눌 때는 <strong>확장 → 옮기기 → 축소</strong> 순서로 한다. 새 칸을 더하고(확장), 코드가 두 칸에 함께 쓰고 옛 데이터를 옮긴 뒤, 모든 코드가 새 칸만 읽게 되면 옛 칸을 지운다(축소). 단계마다 Flyway 마이그레이션 하나로 나누면 배포 중 옛 코드·새 코드가 함께 돌아도 깨지지 않는다(spring 08).</p>
+<h2>언어를 옮길 때 숨은 동작</h2>
+<p>레거시 코드를 다른 언어로 옮기거나 라이브러리를 바꿀 때는 <strong>같아 보이는 함수의 다른 동작</strong>이 특성 테스트에 걸린다.</p>
+<table>
+<thead>
+<tr>
+<th>같아 보이는 코드</th>
+<th>JavaScript</th>
+<th>Java</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>&quot;a,b,,&quot;.split(&quot;,&quot;)</code> 의 길이</td>
+<td>4(끝 빈칸 유지)</td>
+<td>2(끝 빈칸 제거, <code>split(&quot;,&quot;, -1)</code> 이면 4)</td>
+</tr>
+<tr>
+<td><code>parseInt(&quot;12abc&quot;)</code> / <code>Integer.parseInt(&quot;12abc&quot;)</code></td>
+<td>12(앞 숫자만)</td>
+<td><code>NumberFormatException</code></td>
+</tr>
+<tr>
+<td><code>[10, 9, 2].sort()</code></td>
+<td><code>[10, 2, 9]</code> — 기본 정렬이 <strong>문자열</strong> 비교</td>
+<td>(숫자 정렬)</td>
+</tr>
+<tr>
+<td><code>&quot;10&quot; &gt; &quot;9&quot;</code></td>
+<td>false(문자열 비교)</td>
+<td><code>&quot;10&quot;.compareTo(&quot;9&quot;)</code> 도 음수</td>
+</tr>
+</tbody></table>
+<p>옛 코드가 이런 동작에 기대고 있었다면 새 코드는 같은 입력에서 다른 결과를 낸다. 특성 테스트에 경계 입력(빈칸, 숫자 뒤 글자, 여러 자리 숫자)을 넣어야 이런 차이가 드러난다.</p>
+<h2>어디부터, 얼마나</h2>
+<p>모든 레거시 코드를 고칠 필요는 없다. <strong>자주 바뀌면서 문제가 많은 곳</strong>(Git 기록에서 커밋이 많이 몰리고 버그 수정이 잦은 파일 — 핫스팟)부터 테스트를 붙인다. 아무도 건드리지 않는 코드는 그대로 둬도 비용이 적다.</p>
+<p>일상에서는 <strong>보이 스카우트 규칙</strong> — &quot;고친 곳은 처음 봤을 때보다 조금 더 깨끗하게 두고 떠난다&quot; — 이 효과가 크다. 기능을 고치러 들어간 김에 그 주변의 이름 하나, 함수 하나를 정리한다. 다만 정리는 기능 수정과 다른 커밋으로 낸다.</p>

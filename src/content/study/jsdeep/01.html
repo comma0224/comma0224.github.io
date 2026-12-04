@@ -1,0 +1,192 @@
+<h2>값의 종류와 typeof</h2>
+<p>JavaScript 의 값은 <strong>원시값</strong> 7가지(<code>undefined</code>·<code>null</code>·불리언·숫자·bigint·문자열·symbol)와 <strong>객체</strong> 하나로 나뉜다. 배열·함수·날짜·정규식은 모두 객체다. 원시값은 바꿀 수 없고(<code>s[0] = &#39;x&#39;</code> 는 아무 일도 하지 않는다) 값 자체로 비교되며, 객체는 참조로 비교된다(web 03 에서 짧게 본 내용이다).</p>
+<p><code>typeof</code> 는 값의 종류를 문자열로 알려 주지만 역사적인 예외가 둘 있다.</p>
+<table>
+<thead>
+<tr>
+<th>값</th>
+<th><code>typeof</code> 결과</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>null</code></td>
+<td><code>&#39;object&#39;</code></td>
+<td>초기 구현의 실수가 굳은 것. null 검사는 <code>x === null</code></td>
+</tr>
+<tr>
+<td>함수·클래스</td>
+<td><code>&#39;function&#39;</code></td>
+<td>객체지만 따로 표시</td>
+</tr>
+<tr>
+<td>배열</td>
+<td><code>&#39;object&#39;</code></td>
+<td>배열 검사는 <code>Array.isArray(x)</code></td>
+</tr>
+<tr>
+<td><code>NaN</code></td>
+<td><code>&#39;number&#39;</code></td>
+<td>&#39;숫자가 아님&#39; 도 숫자 형이다</td>
+</tr>
+<tr>
+<td>선언 안 된 변수</td>
+<td><code>&#39;undefined&#39;</code></td>
+<td>오류가 나지 않는 유일한 읽기(단, TDZ 의 let 은 오류)</td>
+</tr>
+</tbody></table>
+<p>원시값에 <code>.length</code>·<code>.toUpperCase()</code> 처럼 점을 찍으면 엔진이 잠깐 <strong>래퍼 객체</strong>(<code>String</code>·<code>Number</code>·<code>Boolean</code>)를 만들어 메서드를 찾고 버린다. 그래서 <code>&#39;abc&#39;.foo = 1</code> 은 오류 없이 무시되고 다음 줄에서 <code>&#39;abc&#39;.foo</code> 는 <code>undefined</code> 다. <code>new Boolean(false)</code> 처럼 래퍼를 직접 만들면 객체라서 조건문에서 <strong>참</strong>이 된다 — 래퍼 생성자는 <code>new</code> 없이 변환 함수로만 쓴다.</p>
+<h2>세 가지 기본 변환 — ToString·ToNumber·ToBoolean</h2>
+<p>연산자와 내장 함수는 필요한 형으로 값을 바꾼다. 사양(ECMAScript)은 이 변환을 추상 연산 이름으로 정해 두었다.</p>
+<table>
+<thead>
+<tr>
+<th>값</th>
+<th>ToNumber</th>
+<th>ToString</th>
+<th>ToBoolean</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>undefined</code></td>
+<td><code>NaN</code></td>
+<td><code>&#39;undefined&#39;</code></td>
+<td>false</td>
+</tr>
+<tr>
+<td><code>null</code></td>
+<td><code>0</code></td>
+<td><code>&#39;null&#39;</code></td>
+<td>false</td>
+</tr>
+<tr>
+<td><code>true</code> / <code>false</code></td>
+<td><code>1</code> / <code>0</code></td>
+<td><code>&#39;true&#39;</code> / <code>&#39;false&#39;</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>&#39;&#39;</code></td>
+<td><code>0</code></td>
+<td><code>&#39;&#39;</code></td>
+<td>false</td>
+</tr>
+<tr>
+<td><code>&#39; 12 &#39;</code></td>
+<td><code>12</code>(앞뒤 공백 무시)</td>
+<td>그대로</td>
+<td>true</td>
+</tr>
+<tr>
+<td><code>&#39;12px&#39;</code></td>
+<td><code>NaN</code></td>
+<td>그대로</td>
+<td>true</td>
+</tr>
+<tr>
+<td><code>&#39;0x10&#39;</code> · <code>&#39;1e3&#39;</code></td>
+<td><code>16</code> · <code>1000</code></td>
+<td>그대로</td>
+<td>true</td>
+</tr>
+<tr>
+<td><code>[]</code></td>
+<td><code>0</code></td>
+<td><code>&#39;&#39;</code></td>
+<td>true</td>
+</tr>
+<tr>
+<td><code>[5]</code></td>
+<td><code>5</code></td>
+<td><code>&#39;5&#39;</code></td>
+<td>true</td>
+</tr>
+<tr>
+<td><code>[1, 2]</code></td>
+<td><code>NaN</code></td>
+<td><code>&#39;1,2&#39;</code></td>
+<td>true</td>
+</tr>
+<tr>
+<td><code>{}</code></td>
+<td><code>NaN</code></td>
+<td><code>&#39;[object Object]&#39;</code></td>
+<td>true</td>
+</tr>
+</tbody></table>
+<p><strong>거짓 같은 값</strong>(falsy)은 <code>false</code>·<code>0</code>·<code>-0</code>·<code>0n</code>·<code>&#39;&#39;</code>·<code>null</code>·<code>undefined</code>·<code>NaN</code> 뿐이고 나머지는 모두 참이다. 문자열 <code>&#39;0&#39;</code>·<code>&#39;false&#39;</code>, 빈 배열, 빈 객체도 참이다.</p>
+<p>배열의 ToString 은 원소를 쉼표로 잇는 <code>join()</code> 이며, 이때 <code>null</code>·<code>undefined</code> 원소는 빈 문자열이 된다(<code>String([null, 1])</code> 은 <code>&#39;,1&#39;</code>). 중첩 배열은 펼쳐진 것처럼 보인다(<code>String([1, [2, 3]])</code> 은 <code>&#39;1,2,3&#39;</code>).</p>
+<p><code>Number()</code> 와 <code>parseInt()</code> 는 다르게 동작한다. <code>Number(&#39;12px&#39;)</code> 는 문자열 전체가 숫자여야 하므로 <code>NaN</code>, <code>parseInt(&#39;12px&#39;)</code> 는 앞에서부터 읽을 수 있는 데까지 읽어 <code>12</code> 다. <code>parseInt</code> 는 인자를 <strong>먼저 문자열로 바꾸므로</strong> <code>parseInt(0.0000005)</code> 는 <code>&#39;5e-7&#39;</code> 을 읽어 <code>5</code> 가 된다. <code>[&#39;1&#39;,&#39;2&#39;,&#39;3&#39;].map(parseInt)</code> 가 <code>[1, NaN, NaN]</code> 인 것은 map 이 (값, 번호) 를 넘겨 번호가 진법으로 들어가기 때문이다.</p>
+<h2>객체를 원시값으로 — ToPrimitive</h2>
+<p>객체가 연산에 들어가면 먼저 <strong>ToPrimitive</strong> 로 원시값이 된다. 순서는 다음과 같다.</p>
+<pre><code class="language-mermaid">flowchart TD
+  A[객체] --&gt; B{Symbol.toPrimitive 있음?}
+  B -- 예 --&gt; C[&quot;obj[Symbol.toPrimitive](hint) 결과&quot;]
+  B -- 아니오 --&gt; D{hint 가 &#39;string&#39;?}
+  D -- 예 --&gt; E[&quot;toString → 원시값이면 끝, 아니면 valueOf&quot;]
+  D -- &quot;아니오(number·default)&quot; --&gt; F[&quot;valueOf → 원시값이면 끝, 아니면 toString&quot;]
+  E --&gt; G[둘 다 객체면 TypeError]
+  F --&gt; G
+</code></pre>
+<p><strong>hint</strong>(바라는 형)는 연산이 정한다. 템플릿 문자열·<code>String(x)</code> 는 <code>&#39;string&#39;</code>, 단항 <code>+</code>·<code>-</code>·<code>*</code>·비교 <code>&lt;</code> 는 <code>&#39;number&#39;</code>, 이항 <code>+</code>·<code>==</code> 는 <code>&#39;default&#39;</code> 다. 보통 객체의 <code>default</code> 는 <code>number</code> 처럼 동작하고, <code>Date</code> 만 <code>default</code> 를 <code>string</code> 처럼 다룬다.</p>
+<pre><code class="language-js">const price = { valueOf() { return 42; }, toString() { return &#39;사십이&#39;; } };
+console.log(price + 1);      // 43       (default → valueOf)
+console.log(`${price}`);     // 사십이    (string → toString)
+console.log(price + &#39;&#39;);     // 42       (default → valueOf, 그다음 문자열 잇기)
+</code></pre>
+<p>평범한 객체 <code>{}</code> 의 <code>valueOf</code> 는 자기 자신(객체)을 돌려주므로 결국 <code>toString</code> 이 쓰여 <code>&#39;[object Object]&#39;</code> 가 된다. 배열도 같아서 <code>[1,2] + [3]</code> 은 <code>&#39;1,2&#39; + &#39;3&#39;</code> 즉 <code>&#39;1,23&#39;</code> 이다.</p>
+<h2>+ 와 == 의 규칙</h2>
+<p>이항 <code>+</code> 는 두 쪽을 ToPrimitive 한 뒤 <strong>어느 한쪽이라도 문자열이면 문자열 잇기</strong>, 아니면 숫자 덧셈을 한다. 나머지 산술 연산자(<code>-</code>·<code>*</code>·<code>/</code>·<code>%</code>)는 언제나 숫자로 바꾼다.</p>
+<pre><code class="language-js">1 + &#39;2&#39;      // &#39;12&#39;
+&#39;3&#39; - 1      // 2
+true + 1     // 2
+null + 1     // 1        (null → 0)
+undefined + 1 // NaN
+[] + {}      // &#39;[object Object]&#39;
+1 + 2 + &#39;3&#39;  // &#39;33&#39;     (왼쪽부터: 3 + &#39;3&#39;)
+&#39;1&#39; + 2 + 3  // &#39;123&#39;
+</code></pre>
+<p>느슨한 같음 <code>==</code> 는 형이 다르면 다음 순서로 맞춘다.</p>
+<ol>
+<li><code>null == undefined</code> 는 참, 이 둘은 <strong>서로 말고는 아무것과도</strong> 같지 않다(<code>null == 0</code> 은 거짓).</li>
+<li>숫자와 문자열이면 문자열을 숫자로.</li>
+<li>한쪽이 불리언이면 <strong>불리언을 먼저 숫자로</strong>(<code>true</code> → 1). 그래서 <code>&#39;2&#39; == true</code> 는 <code>2 == 1</code> 이라 거짓이다.</li>
+<li>객체와 원시값이면 객체를 ToPrimitive.</li>
+<li>객체끼리는 같은 참조일 때만 참.</li>
+</ol>
+<p><code>[] == false</code> 가 참인 까닭은 <code>false</code> → <code>0</code>, <code>[]</code> → <code>&#39;&#39;</code> → <code>0</code> 이기 때문이다. 그런데 <code>if ([])</code> 는 참으로 들어간다. <code>==</code> 와 조건문의 참거짓은 다른 규칙이라 이런 어긋남이 생긴다. 실무에서는 <code>===</code> 를 쓰고, null 과 undefined 를 함께 거르는 <code>x == null</code> 하나만 예외로 쓰는 경우가 많다.</p>
+<p>크기 비교 <code>&lt;</code>·<code>&gt;=</code> 는 <code>==</code> 와 또 다르다. 둘 다 문자열이면 <strong>글자 코드 순서</strong>로 비교하고(<code>&#39;10&#39; &lt; &#39;9&#39;</code> 는 참, <code>&#39;B&#39; &lt; &#39;a&#39;</code> 도 참), 아니면 숫자로 바꾼다. <code>null &gt;= 0</code> 은 <code>0 &gt;= 0</code> 이라 참이지만 <code>null == 0</code> 은 1번 규칙으로 거짓이다.</p>
+<h2>숫자의 한계와 같음의 세 가지</h2>
+<p>숫자는 64비트 부동소수(IEEE 754)라서 <code>0.1 + 0.2</code> 는 <code>0.30000000000000004</code> 다. 돈 계산은 원 단위 정수나 bigint 로 한다. 정수를 정확히 담는 한계는 <code>Number.MAX_SAFE_INTEGER</code>(2^53 − 1)이고, 넘으면 <code>2**53 === 2**53 + 1</code> 이 참이 된다. DB 의 큰 id(BIGINT)를 JSON 숫자로 받으면 끝자리가 바뀔 수 있어 문자열로 주고받는다.</p>
+<p><code>bigint</code> 는 정수만 담고 <code>/</code> 는 몫만 남긴다(<code>5n / 2n</code> 은 <code>2n</code>). 숫자와 섞으면 <code>1n + 1</code> 처럼 <strong>TypeError</strong> 가 나고, 비교(<code>1n &lt; 2</code>, <code>1n == 1</code>)는 된다.</p>
+<p>같음을 판단하는 방법은 셋이다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th><code>NaN</code> 과 <code>NaN</code></th>
+<th><code>+0</code> 과 <code>-0</code></th>
+<th>쓰는 곳</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>===</code></td>
+<td>다름</td>
+<td>같음</td>
+<td>보통 비교, <code>indexOf</code></td>
+</tr>
+<tr>
+<td><code>Object.is</code></td>
+<td>같음</td>
+<td>다름</td>
+<td>React 의 상태 비교</td>
+</tr>
+<tr>
+<td>SameValueZero</td>
+<td>같음</td>
+<td>같음</td>
+<td><code>includes</code>·<code>Map</code>·<code>Set</code> 의 키</td>
+</tr>
+</tbody></table>
+<p>그래서 <code>[NaN].indexOf(NaN)</code> 은 <code>-1</code> 이지만 <code>[NaN].includes(NaN)</code> 은 <code>true</code> 다. <code>NaN</code> 인지는 <code>Number.isNaN(x)</code> 로 본다. 전역 <code>isNaN(&#39;abc&#39;)</code> 은 먼저 숫자로 바꿔 참이 되므로 헷갈린다.</p>
+<p>배열의 기본 <code>sort()</code> 는 원소를 <strong>문자열로 바꿔</strong> 비교한다. <code>[10, 9, 1, 2].sort()</code> 는 <code>[1, 10, 2, 9]</code> 이므로 숫자 정렬은 <code>sort((a, b) =&gt; a - b)</code> 처럼 비교 함수를 준다.</p>

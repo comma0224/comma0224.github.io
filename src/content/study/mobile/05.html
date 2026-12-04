@@ -1,0 +1,152 @@
+<h2>주소가 아니라 쌓인 화면</h2>
+<p>웹에서 화면 이동은 <strong>주소</strong>(URL)가 바뀌는 일이다. 브라우저가 방문 기록을 갖고, 뒤로 버튼은 기록을 한 칸 되돌린다. 화면이 바뀌면 앞 페이지의 컴포넌트는 보통 사라진다.</p>
+<p>앱에는 주소창이 없다. 대신 화면을 카드처럼 <strong>쌓는다</strong>(stack). 새 화면으로 가면 위에 한 장을 올리고(push), 뒤로 가면 맨 위 한 장을 걷어 낸다(pop). 중요한 차이는 <strong>밑에 깔린 화면이 사라지지 않고 살아 있다</strong>는 점이다. 목록 → 상세로 갔다가 돌아오면, 목록의 스크롤 위치와 상태가 그대로 남아 있다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  subgraph 스택
+    direction TB
+    C[상세 화면 — 맨 위, 보이는 중]
+    B[목록 화면 — 살아 있음]
+    A[홈 — 살아 있음]
+  end
+  P[push] --&gt; C
+  C --&gt; Q[pop: 뒤로]
+</code></pre>
+<p>모바일 앱에서 자주 쓰는 이동 방식은 세 가지다.</p>
+<table>
+<thead>
+<tr>
+<th>내비게이터</th>
+<th>모양</th>
+<th>쓰는 곳</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>스택(stack)</td>
+<td>화면을 쌓고 걷어 냄, 위에 뒤로 버튼</td>
+<td>목록 → 상세 → 편집</td>
+</tr>
+<tr>
+<td>탭(tab)</td>
+<td>아래 탭 막대로 몇 개 화면을 오감</td>
+<td>홈·검색·알림·내 정보 같은 큰 구획</td>
+</tr>
+<tr>
+<td>서랍(drawer)</td>
+<td>옆에서 나오는 메뉴</td>
+<td>구획이 많을 때</td>
+</tr>
+</tbody></table>
+<p>이것들은 겹쳐 쓴다. 흔한 모양은 &quot;탭 안에 탭마다 스택&quot;이다. 홈 탭에서 상세로 들어간 뒤 검색 탭에 갔다 돌아오면, 홈 탭은 아까 들어간 상세 화면 그대로다. 탭마다 자기 스택을 따로 갖기 때문이다.</p>
+<h2>라우터: React Navigation 과 Expo Router</h2>
+<p>React Native 의 화면 이동은 라이브러리가 맡는다. 오래 쓰여 온 것이 <strong>React Navigation</strong> 이고, Expo 의 <strong>Expo Router</strong> 는 그 위에 <strong>파일 기반 라우팅</strong>을 얹었다. Next.js App Router 를 아는 사람에게는 Expo Router 가 익숙하다.</p>
+<pre><code class="language-text">app/
+  _layout.tsx          // 최상위 스택
+  (tabs)/
+    _layout.tsx        // 탭 막대
+    index.tsx          // 홈 탭  → /
+    search.tsx         // 검색 탭 → /search
+  post/[id].tsx        // 글 상세 → /post/42
+  settings.tsx         // 설정 → /settings
+</code></pre>
+<pre><code class="language-tsx">// app/(tabs)/index.tsx
+import { Link, router } from &#39;expo-router&#39;;
+import { Pressable, Text } from &#39;react-native&#39;;
+
+export default function Home() {
+  return (
+    &lt;&gt;
+      &lt;Link href=&quot;/post/42&quot;&gt;42번 글&lt;/Link&gt;
+      &lt;Pressable onPress={() =&gt; router.push({ pathname: &#39;/post/[id]&#39;, params: { id: &#39;7&#39; } })}&gt;
+        &lt;Text&gt;7번 글&lt;/Text&gt;
+      &lt;/Pressable&gt;
+    &lt;/&gt;
+  );
+}
+
+// app/post/[id].tsx
+import { useLocalSearchParams } from &#39;expo-router&#39;;
+export default function Post() {
+  const { id } = useLocalSearchParams&lt;{ id: string }&gt;();
+  // id 로 글을 불러온다
+}
+</code></pre>
+<p>Next.js 와 닮은 점(폴더=경로, <code>[id]</code> 동적 칸, <code>_layout</code>, 괄호 묶음 폴더)이 많지만, 밑바탕은 브라우저 기록이 아니라 스택이다. <code>push</code> 는 화면을 올리고, <code>replace</code> 는 맨 위를 바꿔치기하고, <code>back</code> 은 한 장 걷어 낸다.</p>
+<p>화면에 넘기는 값(params)은 주소에 들어가는 글자이므로 <strong>작게</strong> 준다. 글 id 를 넘기고, 상세 화면이 그 id 로 데이터를 불러오거나 캐시에서 꺼내는 것이 바른 방식이다. 큰 객체를 통째로 넘기면 주소가 길어지고, 앱이 다시 살아날 때 되살리기도 어렵다.</p>
+<h2>살아 있는 화면과 &#39;다시 보일 때&#39;</h2>
+<p>스택 밑의 화면이 살아 있다는 것은 편리하지만 함정도 있다. 목록 화면의 <code>useEffect(() =&gt; load(), [])</code> 는 <strong>처음 그릴 때 한 번만</strong> 돈다. 상세에서 글을 고치고 돌아와도 목록은 다시 그려지지 않으므로 옛 제목이 남는다.</p>
+<table>
+<thead>
+<tr>
+<th>하고 싶은 일</th>
+<th>웹(Next.js)</th>
+<th>앱 스택</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>화면 처음 열 때 불러오기</td>
+<td>페이지 이동마다 새로 그림</td>
+<td><code>useEffect</code> — 처음 한 번</td>
+</tr>
+<tr>
+<td>다시 보일 때마다 새로</td>
+<td>해당 없음(매번 새로)</td>
+<td><code>useFocusEffect</code> — 화면이 앞에 올 때마다</td>
+</tr>
+<tr>
+<td>화면이 가려질 때 정리</td>
+<td>언마운트</td>
+<td><code>useFocusEffect</code> 의 정리 함수</td>
+</tr>
+</tbody></table>
+<pre><code class="language-tsx">import { useCallback } from &#39;react&#39;;
+import { useFocusEffect } from &#39;expo-router&#39;;
+
+useFocusEffect(
+  useCallback(() =&gt; {
+    refresh();                         // 화면이 앞에 올 때마다
+    const t = setInterval(refresh, 30_000);
+    return () =&gt; clearInterval(t);     // 다른 화면이 위에 올라오면 멈춤
+  }, []),
+);
+</code></pre>
+<p>더 나은 방법은 고친 결과를 공용 데이터 캐시에 반영해 목록이 저절로 새 값을 보게 하는 것이다(06 에서 다룬다). 또 탭마다 스택이 살아 있으므로 화면이 많이 쌓이면 메모리를 쓴다. 상세 → 상세 → 상세로 끝없이 쌓이는 흐름(관련 글 따라가기)은 <code>push</code> 대신 <code>replace</code> 를 섞어 깊이를 제한하기도 한다.</p>
+<h2>뒤로 가기와 로그인 흐름</h2>
+<p>안드로이드는 시스템 뒤로 버튼·제스처가 있다. 라우터는 이것을 스택 pop 에 연결해 주므로, 대부분 따로 할 일이 없다. 작성 중인 글을 잃지 않게 &quot;나가시겠습니까&quot;를 묻고 싶을 때만 뒤로 가기를 가로챈다(React Native <code>BackHandler</code>, 또는 라우터가 주는 &#39;나가기 전&#39; 이벤트). 스택 맨 아래에서 뒤로 가면 앱이 백그라운드로 내려간다.</p>
+<p>로그인 흐름은 웹보다 스택을 더 의식해야 한다. 로그인 화면에서 성공한 뒤 <code>push(&#39;/home&#39;)</code> 하면 스택이 <code>[로그인, 홈]</code> 이 되어, 뒤로 가기를 누르면 로그인 화면이 다시 나온다. 로그인·첫 안내처럼 돌아가면 안 되는 화면 다음에는 <code>replace</code> 로 바꿔치기하거나, 로그인 여부에 따라 아예 다른 화면 묶음을 보여 주는 <strong>보호된 경로</strong> 방식을 쓴다.</p>
+<pre><code class="language-tsx">// app/_layout.tsx — 로그인 여부로 보이는 화면 묶음을 고른다(개념 예)
+const { user } = useAuth();
+return (
+  &lt;Stack&gt;
+    &lt;Stack.Protected guard={!!user}&gt;
+      &lt;Stack.Screen name=&quot;(tabs)&quot; /&gt;
+    &lt;/Stack.Protected&gt;
+    &lt;Stack.Protected guard={!user}&gt;
+      &lt;Stack.Screen name=&quot;login&quot; /&gt;
+    &lt;/Stack.Protected&gt;
+  &lt;/Stack&gt;
+);
+</code></pre>
+<p>로그아웃하면 기존 스택이 통째로 사라지므로, 뒤로 가기로 로그인된 화면을 다시 볼 수 없다. API 이름은 라이브러리 버전마다 다를 수 있어 공식 문서를 확인한다.</p>
+<h2>딥 링크: 바깥에서 앱 화면으로</h2>
+<p>웹은 주소만 있으면 어느 페이지든 바로 열린다. 앱도 바깥(메일·메신저·푸시 알림)에서 특정 화면을 열 수 있어야 하며, 이를 <strong>딥 링크</strong>(deep link)라 한다.</p>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>모양</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>앱 전용 스킴</td>
+<td><code>myapp://post/42</code></td>
+<td>만들기 쉬움, 앱이 없으면 아무 일도 없음, 다른 앱이 같은 스킴을 가로챌 수 있음</td>
+</tr>
+<tr>
+<td>유니버설 링크(iOS)·앱 링크(안드로이드)</td>
+<td><code>https://example.com/post/42</code></td>
+<td>앱이 있으면 앱, 없으면 웹 페이지로. 도메인 소유 확인이 필요</td>
+</tr>
+</tbody></table>
+<p><code>https</code> 주소를 앱이 열게 하려면, 그 도메인이 이 앱과 연결되어 있다는 것을 증명해야 한다. 사이트의 <code>/.well-known/</code> 아래에 iOS 는 <code>apple-app-site-association</code>, 안드로이드는 <code>assetlinks.json</code> 파일을 두고, 앱 설정에 그 도메인을 적는다. 웹 사이트와 앱을 함께 운영하면 같은 주소가 앱에서도 같은 화면을 열도록 <strong>경로를 맞춰 두는 것</strong>이 좋다. 그러면 공유한 링크가 앱이 있는 사람에게는 앱으로, 없는 사람에게는 웹으로 열린다.</p>
+<p>딥 링크로 들어온 화면은 스택 밑에 아무것도 없을 수 있다. 상세 화면 하나만 열린 상태에서 뒤로 가면 앱이 닫혀 버리므로, 라우터 설정으로 그 밑에 홈을 깔아 두는 처리를 한다. 또 딥 링크의 값(id 등)은 바깥에서 들어온 입력이므로 그대로 믿지 않고 검증한다.</p>

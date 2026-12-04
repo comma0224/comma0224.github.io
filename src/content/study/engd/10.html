@@ -1,0 +1,276 @@
+<h2>이름은 가장 짧은 문서</h2>
+<p>변수·함수·클래스 이름은 코드를 읽는 사람이 가장 먼저, 가장 자주 읽는 영어다. 좋은 이름은 주석 없이도 <strong>무엇인지</strong>(값) 또는 <strong>무엇을 하는지</strong>(동작)를 알려 준다. 몇 가지 원칙이 널리 쓰인다.</p>
+<table>
+<thead>
+<tr>
+<th>원칙</th>
+<th>나쁜 예</th>
+<th>좋은 예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>어떻게가 아니라 무엇을</td>
+<td><code>loopAndAdd()</code></td>
+<td><code>calculateTotal()</code></td>
+</tr>
+<tr>
+<td>막연한 말 대신 구체적인 말</td>
+<td><code>data</code>, <code>info</code>, <code>temp</code></td>
+<td><code>invoices</code>, <code>userProfile</code>, <code>draftPost</code></td>
+</tr>
+<tr>
+<td>줄임말을 피함(널리 아는 것만)</td>
+<td><code>usrCnt</code>, <code>calcPrc()</code></td>
+<td><code>userCount</code>, <code>calculatePrice()</code></td>
+</tr>
+<tr>
+<td>같은 개념에는 같은 낱말</td>
+<td><code>fetchUser</code> · <code>getOrder</code> · <code>loadCart</code> 를 같은 뜻으로 섞음</td>
+<td>한 프로젝트 안에서 하나로 맞춤</td>
+</tr>
+<tr>
+<td>쓰이는 범위만큼의 길이</td>
+<td>전역 상수 <code>t</code></td>
+<td>반복문 안 <code>i</code> 는 괜찮고, 전역은 <code>REQUEST_TIMEOUT_MS</code></td>
+</tr>
+<tr>
+<td>단위를 이름에</td>
+<td><code>timeout = 30</code></td>
+<td><code>timeoutSeconds = 30</code>, <code>sizeBytes</code></td>
+</tr>
+</tbody></table>
+<p>널리 알려진 줄임말(id, url, html, api, db, max, min, config)은 써도 된다. 반대로 팀 밖 사람이 모를 줄임말(<code>rcpt</code>, <code>prcs</code>)은 피한다. 이름이 길어져 불편할 정도라면 그 함수가 너무 많은 일을 하는 것은 아닌지 본다(single responsibility — vocad 11).</p>
+<h2>품사로 이름 짓기</h2>
+<p>이름의 <strong>품사</strong>만 맞춰도 코드가 문장처럼 읽힌다.</p>
+<table>
+<thead>
+<tr>
+<th>대상</th>
+<th>품사·꼴</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>함수·메서드</td>
+<td>동사(구)</td>
+<td><code>sendInvoice()</code>, <code>parseDate()</code>, <code>retryFailedJobs()</code></td>
+</tr>
+<tr>
+<td>참·거짓 값</td>
+<td>is · has · can · should + 형용사·명사</td>
+<td><code>isActive</code>, <code>hasPermission</code>, <code>canEdit</code>, <code>shouldRetry</code></td>
+</tr>
+<tr>
+<td>변수·속성</td>
+<td>명사(구)</td>
+<td><code>invoice</code>, <code>totalPrice</code>, <code>lastLoginAt</code></td>
+</tr>
+<tr>
+<td>목록</td>
+<td>복수 명사</td>
+<td><code>users</code>, <code>orderIds</code></td>
+</tr>
+<tr>
+<td>맵·사전</td>
+<td>A by B · AToB</td>
+<td><code>usersById</code>, <code>priceByProductId</code>, <code>countryToCurrency</code></td>
+</tr>
+<tr>
+<td>클래스</td>
+<td>명사(역할)</td>
+<td><code>Invoice</code>, <code>OrderRepository</code>, <code>PaymentClient</code></td>
+</tr>
+<tr>
+<td>이벤트 처리</td>
+<td>on + 사건 / handle + 사건</td>
+<td><code>onClick</code>(받는 속성), <code>handleSubmit</code>(처리 함수)</td>
+</tr>
+<tr>
+<td>개수</td>
+<td>명사 + Count</td>
+<td><code>retryCount</code>, <code>unreadCount</code></td>
+</tr>
+<tr>
+<td>시각</td>
+<td>동사(과거분사·3인칭 현재) + At</td>
+<td><code>createdAt</code>, <code>deletedAt</code>, <code>expiresAt</code></td>
+</tr>
+</tbody></table>
+<p>참·거짓 이름은 <strong>긍정형</strong>으로 짓는다. <code>isNotDisabled</code> 는 &#39;not&#39; 과 &#39;dis&#39; 가 겹쳐 머릿속에서 두 번 뒤집어야 한다. <code>isEnabled</code> 로 쓰고 필요하면 <code>!isEnabled</code> 로 부정한다. 함수 이름 <code>user()</code> 처럼 명사만 있으면 &#39;사용자를 만드나, 가져오나, 확인하나&#39; 를 알 수 없다.</p>
+<h2>동사 고르기</h2>
+<p>비슷해 보이는 동사도 개발에서는 쓰임이 갈린다. 팀마다 조금 다르지만 흔한 관례는 이렇다.</p>
+<table>
+<thead>
+<tr>
+<th>동사</th>
+<th>흔한 뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>get</td>
+<td>이미 있는 값을 바로 꺼냄(가벼움)</td>
+<td><code>getName()</code></td>
+</tr>
+<tr>
+<td>fetch</td>
+<td>네트워크·외부에서 가져옴(느릴 수 있음)</td>
+<td><code>fetchOrders()</code></td>
+</tr>
+<tr>
+<td>load</td>
+<td>파일·저장소에서 읽어 메모리에 올림</td>
+<td><code>loadConfig()</code></td>
+</tr>
+<tr>
+<td>find</td>
+<td>찾음 — 없으면 null 일 수 있음</td>
+<td><code>findUserByEmail()</code></td>
+</tr>
+<tr>
+<td>calculate · compute</td>
+<td>계산해서 돌려줌</td>
+<td><code>calculateTax()</code></td>
+</tr>
+<tr>
+<td>create · build</td>
+<td>새로 만듦(build 는 여러 조각을 조립)</td>
+<td><code>createOrder()</code>, <code>buildQuery()</code></td>
+</tr>
+<tr>
+<td>update · set</td>
+<td>바꿈(set 은 값 하나를 그대로 넣음)</td>
+<td><code>updateProfile()</code>, <code>setTheme()</code></td>
+</tr>
+<tr>
+<td>remove · delete · clear</td>
+<td>빼냄 · 영구 삭제 · 모두 비움</td>
+<td><code>removeItem()</code>, <code>deleteAccount()</code>, <code>clearCache()</code></td>
+</tr>
+<tr>
+<td>validate · check</td>
+<td>규칙에 맞는지 검사</td>
+<td><code>validateEmail()</code></td>
+</tr>
+<tr>
+<td>parse · format</td>
+<td>글자 → 값 · 값 → 글자</td>
+<td><code>parseDate(&quot;2026-10-22&quot;)</code>, <code>formatPrice(1999)</code></td>
+</tr>
+<tr>
+<td>to · from</td>
+<td>꼴 바꾸기</td>
+<td><code>toJSON()</code>, <code>fromString()</code></td>
+</tr>
+<tr>
+<td>ensure</td>
+<td>없으면 만들어서라도 있게 함</td>
+<td><code>ensureDirectory()</code></td>
+</tr>
+</tbody></table>
+<p><code>find</code> 로 시작하는 함수가 없을 때 예외를 던지면 읽는 사람이 놀란다. 그런 함수는 <code>getUserOrThrow()</code> 처럼 이름에 동작을 드러내는 편이 낫다. 이름과 동작이 어긋나는 것이 가장 나쁜 이름이다.</p>
+<h2>표기 방식</h2>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>모양</th>
+<th>흔히 쓰는 곳</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>camelCase</td>
+<td><code>orderTotal</code></td>
+<td>자바스크립트·자바 변수와 함수</td>
+</tr>
+<tr>
+<td>PascalCase</td>
+<td><code>OrderService</code></td>
+<td>클래스·타입·React 컴포넌트</td>
+</tr>
+<tr>
+<td>snake_case</td>
+<td><code>order_total</code></td>
+<td>파이썬 변수와 함수, 데이터베이스 열</td>
+</tr>
+<tr>
+<td>SCREAMING_SNAKE_CASE</td>
+<td><code>MAX_RETRIES</code></td>
+<td>상수·환경 변수</td>
+</tr>
+<tr>
+<td>kebab-case</td>
+<td><code>order-total</code></td>
+<td>URL 경로, CSS 클래스, 파일·폴더 이름</td>
+</tr>
+</tbody></table>
+<p>한 프로젝트 안에서는 언어의 관례를 따르고 섞지 않는다. 줄임말을 camelCase 로 쓸 때는 <code>userId</code>, <code>parseHtml</code> 처럼 첫 글자만 대문자로 두는 경우가 많다(<code>userID</code>, <code>parseHTML</code> 을 쓰는 팀도 있으니 하나로 맞춘다).</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[무엇에 붙이나] --&gt; B{동작?}
+  B -- 예 --&gt; C[동사로 시작&lt;br/&gt;sendInvoice]
+  B -- 아니오 --&gt; D{참·거짓?}
+  D -- 예 --&gt; E[is·has·can + 긍정형&lt;br/&gt;isEnabled]
+  D -- 아니오 --&gt; F{여러 개?}
+  F -- 예 --&gt; G[복수 명사&lt;br/&gt;orderIds]
+  F -- 아니오 --&gt; H[명사&lt;br/&gt;totalPrice]
+</code></pre>
+<h2>자주 하는 실수</h2>
+<table>
+<thead>
+<tr>
+<th>어색한 이름</th>
+<th>자연스러운 이름</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>datas</code>, <code>informations</code>, <code>feedbacks</code></td>
+<td><code>data</code>, <code>info</code>·<code>details</code>, <code>feedbackItems</code></td>
+<td>셀 수 없는 명사는 s 를 붙이지 않는다</td>
+</tr>
+<tr>
+<td><code>getUserInfomation()</code></td>
+<td><code>getUserInfo()</code></td>
+<td>철자(information) — 이름의 오타는 검색을 막는다</td>
+</tr>
+<tr>
+<td><code>registUser()</code></td>
+<td><code>registerUser()</code></td>
+<td>regist 라는 동사는 없다</td>
+</tr>
+<tr>
+<td><code>gaipDate</code>, <code>jumunList</code></td>
+<td><code>signUpDate</code>, <code>orders</code></td>
+<td>로마자로 쓴 한국어는 팀 밖에서 못 읽는다</td>
+</tr>
+<tr>
+<td><code>isNotDisabled</code></td>
+<td><code>isEnabled</code></td>
+<td>이중 부정</td>
+</tr>
+<tr>
+<td><code>checkEmail()</code> (참·거짓을 돌려줌)</td>
+<td><code>isValidEmail()</code></td>
+<td>돌려주는 값이 드러나게</td>
+</tr>
+<tr>
+<td><code>doProcess()</code>, <code>handleData()</code></td>
+<td><code>importCsv()</code>, <code>normalizeAddresses()</code></td>
+<td>무엇을 하는지 보이게</td>
+</tr>
+<tr>
+<td><code>UserManager</code>, <code>DataHelper</code></td>
+<td><code>UserRepository</code>, <code>DateFormatter</code></td>
+<td>Manager·Helper 는 역할이 흐리다</td>
+</tr>
+<tr>
+<td><code>login</code> 을 화면·동사·명사로 섞음</td>
+<td>동사 <code>logIn()</code> · 명사 <code>login</code> · 가입은 <code>signUp</code></td>
+<td>띄어쓰기로 품사가 갈린다(vocad 의 set up/setup 과 같음)</td>
+</tr>
+<tr>
+<td><code>setting</code> (설정 화면)</td>
+<td><code>settings</code></td>
+<td>설정 모음은 보통 복수형</td>
+</tr>
+</tbody></table>

@@ -1,0 +1,137 @@
+<h2>그리디는 먼저 의심한다</h2>
+<p>그리디(탐욕)는 매 순간 가장 좋아 보이는 것을 고르고 되돌아보지 않는 방법이다. 코드가 짧고 빨라(대개 정렬 O(n log n) + 한 번 훑기) 실전에서 매력적이지만, <strong>맞는 경우보다 틀린 경우가 더 많다</strong>. 그래서 그리디는 &quot;떠올리기 → 반례 찾기 → 안 보이면 근거 대기&quot; 순서로 다룬다. 원리는 ds 과목 &#39;분할 정복·탐욕&#39;에서 다뤘다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[그리디 규칙 떠올리기] --&gt; B[작은 반례 찾기]
+  B --&gt;|찾음| C[DP·완전 탐색으로]
+  B --&gt;|못 찾음| D[바꿔치기 논증]
+  D --&gt; E[완전 탐색과 무작위 비교]
+  E --&gt; F[제출]
+</code></pre>
+<h2>반례로 깨지는 그리디</h2>
+<table>
+<thead>
+<tr>
+<th>문제</th>
+<th>그럴듯한 그리디</th>
+<th>반례</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>동전 1·3·4 로 6 을 최소 개수</td>
+<td>큰 동전부터</td>
+<td>4+1+1(3개) vs 3+3(2개)</td>
+</tr>
+<tr>
+<td>0/1 배낭</td>
+<td>가치가 큰 것부터</td>
+<td>용량 10: (10kg, 60) vs (5kg, 50)+(5kg, 50)</td>
+</tr>
+<tr>
+<td>0/1 배낭</td>
+<td>무게당 가치가 큰 것부터</td>
+<td>용량 10: (6kg, 36) 먼저 넣으면 (5, 25)·(5, 25) 를 못 넣음</td>
+</tr>
+<tr>
+<td>회의 많이 잡기</td>
+<td>시작이 빠른 것부터</td>
+<td>[0, 10] 하나가 [1, 2]·[3, 4] 를 막음</td>
+</tr>
+<tr>
+<td>회의 많이 잡기</td>
+<td>짧은 것부터</td>
+<td>[4, 6] 이 [1, 5]·[5, 9] 둘을 막음</td>
+</tr>
+</tbody></table>
+<p>반례는 <strong>작게</strong> 찾는다. 원소 2…3개로 손으로 만들어 보고, 안 되면 완전 탐색(04 목차)을 짜서 무작위 작은 입력을 수백 개 넣고 그리디와 답을 비교한다. 이 비교 검사가 실전에서 가장 믿을 만한 확인법이다.</p>
+<pre><code class="language-python">import random
+from itertools import combinations
+def brute(iv):                          # 겹치지 않게 고를 수 있는 최대 개수 — 완전 탐색
+    best = 0
+    for k in range(len(iv) + 1):
+        for c in combinations(sorted(iv), k):
+            if all(c[i][1] &lt;= c[i + 1][0] for i in range(k - 1)):
+                best = max(best, k)
+    return best
+def greedy(iv):
+    cnt, end = 0, -1
+    for s, e in sorted(iv, key=lambda x: x[1]):   # 끝나는 시각 순
+        if s &gt;= end:
+            cnt += 1; end = e
+    return cnt
+for _ in range(300):
+    iv = []
+    for _ in range(random.randint(1, 6)):
+        s = random.randint(0, 9)
+        iv.append((s, s + random.randint(1, 5)))
+    assert brute(iv) == greedy(iv)
+</code></pre>
+<h2>바꿔치기 논증</h2>
+<p>반례가 안 보이면 근거를 댄다. 가장 흔한 틀은 <strong>바꿔치기 논증</strong>(exchange argument)이다. &quot;최적해가 그리디와 다른 선택을 했다면, 그 선택을 그리디의 선택으로 바꿔도 손해가 없다&quot;를 보이면, 최적해를 한 칸씩 그리디 쪽으로 바꿔 갈 수 있으므로 그리디도 최적이다.</p>
+<p><strong>회의 많이 잡기</strong>: 끝나는 시각이 가장 빠른 회의 g 를 먼저 고른다. 어떤 최적해의 첫 회의 o 를 g 로 바꾸어도, g 는 o 보다 늦게 끝나지 않으니 o 뒤의 회의들과 겹치지 않는다. 개수는 그대로다. 그래서 &quot;끝 빠른 순&quot;은 맞고 &quot;시작 빠른 순&quot;은 틀린다.</p>
+<p><strong>대기 시간 합 최소</strong>: 일 n 개를 한 줄로 처리할 때 모두의 끝나는 시각 합을 최소로 하려면 <strong>짧은 일부터</strong> 한다. 이웃한 두 일 a, b(a 가 더 길다)가 a, b 순서면, 바꾸면 b 가 a 만큼 일찍 끝나고 a 가 b 만큼 늦게 끝나 합이 a - b 만큼 준다. 그래서 짧은 것이 앞에 와야 한다.</p>
+<pre><code class="language-python">t = sorted([3, 1, 2])           # 1, 2, 3
+total, cur = 0, 0
+for x in t:
+    cur += x; total += cur      # 1 + 3 + 6 = 10
+</code></pre>
+<h2>맞는 그리디 모음</h2>
+<table>
+<thead>
+<tr>
+<th>문제</th>
+<th>규칙</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>겹치지 않는 회의 최대 개수</td>
+<td>끝나는 시각 순</td>
+<td>바꿔치기</td>
+</tr>
+<tr>
+<td>대기 시간 합 최소</td>
+<td>짧은 일 먼저</td>
+<td>이웃 바꾸기</td>
+</tr>
+<tr>
+<td>동전 최소 개수(단위가 서로 배수: 1·5·10·50·…)</td>
+<td>큰 동전부터</td>
+<td>배수 관계에서만</td>
+</tr>
+<tr>
+<td>쪼갤 수 있는 배낭</td>
+<td>무게당 가치 큰 것부터</td>
+<td>쪼개서 채움</td>
+</tr>
+<tr>
+<td>숫자 k 개 지워 가장 큰 수</td>
+<td>앞자리가 뒤보다 작으면 지움(스택)</td>
+<td>앞자리가 클수록 큼</td>
+</tr>
+<tr>
+<td>줄 세운 두 무리 짝 짓기 최대</td>
+<td>둘 다 정렬해 차례로</td>
+<td>바꿔치기</td>
+</tr>
+<tr>
+<td>가장 작은 두 개 합치기 반복</td>
+<td>힙으로 가장 작은 둘</td>
+<td>허프만과 같은 꼴(07 목차)</td>
+</tr>
+</tbody></table>
+<p>동전 문제의 &quot;배수 관계&quot; 조건이 중요하다. 우리나라 동전 단위(10·50·100·500)는 큰 동전부터가 맞지만, 단위가 1·3·4 처럼 서로 배수가 아니면 DP(10 목차)로 풀어야 한다. 문제가 단위를 마음대로 주는지부터 본다.</p>
+<h2>숫자 지우기와 정렬 기준</h2>
+<p>&quot;숫자 n 자리에서 k 개를 지워 가장 큰 수&quot;는 스택으로 앞자리부터 본다. 새 숫자가 스택 맨 위보다 크면, 맨 위를 지우는 것이 손해가 없다(더 앞자리에 더 큰 숫자가 온다).</p>
+<pre><code class="language-python">def biggest(num, k):
+    st = []
+    for d in num:
+        while k and st and st[-1] &lt; d:
+            st.pop(); k -= 1
+        st.append(d)
+    return &#39;&#39;.join(st[:len(st) - k])     # 다 못 지웠으면 뒤에서 지움
+print(biggest(&#39;1924&#39;, 2))                 # 94
+</code></pre>
+<p>마지막 줄의 <code>[:len(st) - k]</code> 를 빠뜨리면 &#39;4321&#39; 처럼 줄곧 작아지는 입력에서 하나도 못 지운다.</p>
+<p>그리디의 핵심은 대개 <strong>정렬 기준 하나</strong>다. 기준이 맞는지는 위의 이웃 바꾸기로 따진다: 이웃한 두 원소 x, y 의 순서를 바꿨을 때 결과가 어떻게 변하는지 식으로 쓰고, 좋아지는 쪽이 기준이 된다. &quot;이어 붙여 큰 수(05 목차의 <code>a + b</code> 와 <code>b + a</code> 비교)&quot;도 같은 생각이다.</p>
+<h2>그리디와 힙</h2>
+<p>&quot;지금 가능한 것 중 최선을 고르되, 가능한 것이 시간에 따라 늘어난다&quot;면 정렬 + 힙이다. 마감이 있는 일 고르기(07 목차), &quot;체력 K 로 시작해 몬스터를 잡으면 보상만큼 체력이 오를 때 체력 X 에 닿는 최소 마리 수&quot;(지금 잡을 수 있는 것 중 보상이 큰 것부터) 같은 문제가 이 꼴이다. 가능해지는 순서로 정렬해 힙에 넣고, 힙에서 최선을 꺼낸다.</p>

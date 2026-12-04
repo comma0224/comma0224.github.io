@@ -1,0 +1,159 @@
+<h2>API 키 다루기</h2>
+<p>외부 공개 API(게임 정보·지도·결제·메일 발송)는 대부분 <strong>API 키</strong>로 누가 부르는지 확인하고, 키마다 호출 한도를 센다. 키는 비밀번호와 같다.</p>
+<table>
+<thead>
+<tr>
+<th>원칙</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>키는 서버에서만 쓴다 — 브라우저는 우리 서버를 부르고, 우리 서버가 외부 API 를 부른다</td>
+<td>브라우저 JS·네트워크 탭은 누구나 본다. <code>NEXT_PUBLIC_</code> 변수도 마찬가지(07)</td>
+</tr>
+<tr>
+<td>키는 코드·저장소가 아니라 환경 변수·비밀 저장소에</td>
+<td>git 기록은 지워도 남는다. 한 번 올라간 키는 바로 재발급</td>
+</tr>
+<tr>
+<td>로그에 키·키가 들어간 주소를 찍지 않는다</td>
+<td>로그는 여러 곳으로 퍼진다</td>
+</tr>
+<tr>
+<td>키 권한·허용 IP·허용 도메인을 최소로</td>
+<td>새도 피해가 작게</td>
+</tr>
+</tbody></table>
+<p>사용자가 자기 키를 맡기는 기능(내 계정 정보를 내 키로 조회)은 키를 <strong>되돌릴 수 있는 암호화</strong>(AES-GCM 등, 열쇠는 환경 변수)로 저장한다. 비밀번호처럼 해시하면 다시 쓸 수 없기 때문이다. 화면에는 끝 네 자리만 보여 주고, 저장 전에 그 키로 가벼운 호출을 한 번 해 유효한지 확인한다. 사용자 키로 부르면 서버 키 하나에 몰리던 한도가 사람마다 나뉘는 효과도 있다.</p>
+<h2>시간 제한과 재시도</h2>
+<p>외부 서버는 언젠가 반드시 느려지거나 멈춘다. <strong>시간 제한이 없는 호출</strong>은 그날 우리 서버의 스레드·연결을 모두 붙잡아 우리 서비스까지 멈추게 한다. 연결 시간 제한(연결 맺기)과 읽기 시간 제한(응답 기다리기)을 모두 정한다.</p>
+<pre><code class="language-java">var factory = new SimpleClientHttpRequestFactory();
+factory.setConnectTimeout(Duration.ofSeconds(3));
+factory.setReadTimeout(Duration.ofSeconds(10));
+RestClient api = RestClient.builder()
+    .baseUrl(&quot;https://open.api.example.com&quot;)
+    .defaultHeader(&quot;x-api-key&quot;, props.apiKey())
+    .requestFactory(factory)
+    .build();
+</code></pre>
+<p>실패했다고 무조건 다시 보내면 안 된다. <strong>다시 해서 나아질 실패만</strong> 다시 한다.</p>
+<table>
+<thead>
+<tr>
+<th>실패</th>
+<th>다시?</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>연결 실패·시간 초과·502·503·504</td>
+<td>예</td>
+<td>잠깐의 장애일 수 있다</td>
+</tr>
+<tr>
+<td>429(한도 초과)</td>
+<td>예 — <code>Retry-After</code> 만큼 기다린 뒤</td>
+<td>기다리면 풀린다</td>
+</tr>
+<tr>
+<td>400·401·403·404</td>
+<td>아니오</td>
+<td>요청이나 키가 틀렸다 — 몇 번을 보내도 같다</td>
+</tr>
+<tr>
+<td>POST 같은 멱등 아닌 요청</td>
+<td>조심</td>
+<td>첫 요청이 실제로 처리됐을 수 있다 — 멱등 키가 있을 때만(08)</td>
+</tr>
+</tbody></table>
+<p>재시도 간격은 <strong>지수 백오프</strong>로 늘린다: 1초 → 2초 → 4초 → 8초. 여기에 무작위 흔들림(<strong>지터</strong>)을 더하는 이유는, 장애가 풀리는 순간 수많은 클라이언트가 똑같은 간격으로 한꺼번에 다시 몰려 서버를 또 쓰러뜨리는 것(동시 재시도 폭주)을 막기 위해서다. 횟수에는 반드시 상한을 둔다.</p>
+<pre><code class="language-java">&lt;T&gt; T withRetry(Supplier&lt;T&gt; call) {
+    for (int attempt = 0; ; attempt++) {
+        try { return call.get(); }
+        catch (TransientException e) {                    // 연결 실패·5xx·429 만 이 예외로 바꿔 둔다
+            if (attempt == 3) throw e;                    // 최대 4번
+            long base = e.retryAfterMillis() &gt; 0 ? e.retryAfterMillis() : 1000L &lt;&lt; attempt;
+            sleep(base + ThreadLocalRandom.current().nextLong(base / 2));   // 지터
+        }
+    }
+}
+</code></pre>
+<p>외부 서비스가 오래 죽어 있는데 요청마다 시간 제한까지 기다렸다 실패하면 우리 응답도 모두 느려진다. 연속 실패가 쌓이면 한동안 아예 부르지 않고 바로 실패(또는 저장해 둔 옛 값)를 돌려주는 <strong>서킷 브레이커</strong>를 두면, 외부 장애가 우리 서비스로 번지는 것을 막는다.</p>
+<h2>호출 한도 지키기</h2>
+<p>외부 API 의 한도는 보통 &quot;초당 N 번&quot;, &quot;하루 M 번&quot; 처럼 정해진다. 한도를 넘기면 429 를 받고, 심하면 키가 정지된다.</p>
+<ul>
+<li><strong>같은 요청은 한 번만</strong>: 같은 캐릭터 정보를 사용자 10명이 동시에 열면 외부 호출도 10번 나간다. 진행 중인 호출을 키로 기억해 두고 나머지는 그 결과를 함께 기다리게 한다(요청 합치기).</li>
+<li><strong>동시 호출 수 제한</strong>: 여러 정보를 병렬로 받을 때(가상 스레드 등) 세마포어로 동시에 나가는 수를 묶는다.</li>
+<li><strong>우리 쪽 사용자에게도 한도</strong>: 누군가 우리 API 를 반복 호출해 외부 한도를 다 써 버리지 않게, IP·회원별 한도를 둔다(Redis 카운터).</li>
+<li><strong>응답 헤더 보기</strong>: 남은 횟수(<code>X-RateLimit-Remaining</code> 류)를 주는 API 는 그것을 보고 미리 속도를 줄인다.</li>
+</ul>
+<h2>응답 캐시</h2>
+<p>외부 결과는 저장해 두고 다시 쓴다. 무엇을 얼마나 오래 둘지는 데이터 성격으로 정한다.</p>
+<table>
+<thead>
+<tr>
+<th>데이터</th>
+<th>저장 방식</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>바뀌지 않는 과거 기록</td>
+<td>영구 저장, 빠진 날짜만 받기</td>
+<td>지난 날짜의 경험치 기록</td>
+</tr>
+<tr>
+<td>가끔 바뀌는 정보</td>
+<td>받은 시각과 함께 저장, 일정 시간(예: 1일) 지나면 다시</td>
+<td>캐릭터 장비</td>
+</tr>
+<tr>
+<td>&quot;없음&quot; 결과</td>
+<td>짧게(예: 1분) 기억</td>
+<td>없는 이름 반복 조회</td>
+</tr>
+<tr>
+<td>자주 바뀌는 값</td>
+<td>아주 짧게 또는 저장 안 함</td>
+<td>실시간 시세</td>
+</tr>
+</tbody></table>
+<pre><code class="language-mermaid">graph LR
+  Q[&quot;요청&quot;] --&gt; C{&quot;저장된 값이&lt;br/&gt;충분히 새것?&quot;}
+  C --&gt;|예| R[&quot;저장값 응답&quot;]
+  C --&gt;|아니오| E[&quot;외부 API 호출&quot;]
+  E --&gt;|성공| S[&quot;저장 후 응답&quot;]
+  E --&gt;|실패| O[&quot;옛 값이라도 응답&lt;br/&gt;(언제 값인지 함께)&quot;]
+</code></pre>
+<p>캐시를 어디에 둘지는 크기와 수명으로 정한다. 쌓이는 데이터는 DB 에(재시작해도 남음), 짧게 살다 사라지는 값은 Redis 에 만료와 함께 둔다. 외부 장애 때 옛 값이라도 보여 주면 사용자는 &quot;몇 분 전 정보&quot; 를 보는 편이 오류 화면보다 낫다. 받은 시각을 함께 저장해 화면에 &quot;N분 전 기준&quot; 을 표시한다. 오래 조회되지 않은 캐시는 예약 작업으로 지운다.</p>
+<h2>웹훅 받기</h2>
+<p>반대로 외부 서비스가 <strong>우리를 부르는</strong> 것이 웹훅이다(결제 완료, 메일 반송 알림 등). 폴링(주기적으로 묻기)보다 빠르고 호출이 적지만, 우리 주소는 누구나 부를 수 있으므로 지킬 것이 있다.</p>
+<table>
+<thead>
+<tr>
+<th>지킬 것</th>
+<th>방법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>진짜 그 서비스가 보낸 것인지</td>
+<td>본문 원문 + 공유 비밀로 HMAC 서명을 계산해 헤더 서명과 비교(상수 시간 비교)</td>
+</tr>
+<tr>
+<td>오래된 요청 재전송 막기</td>
+<td>서명에 포함된 시각이 몇 분 이상 지났으면 거절</td>
+</tr>
+<tr>
+<td>같은 알림이 여러 번 와도</td>
+<td>이벤트 id 를 UNIQUE 로 저장해 한 번만 처리 — 보내는 쪽은 실패하면 다시 보낸다</td>
+</tr>
+<tr>
+<td>빨리 응답</td>
+<td>받으면 저장만 하고 바로 2xx, 무거운 처리는 뒤에서 — 늦으면 보내는 쪽이 실패로 보고 재전송</td>
+</tr>
+<tr>
+<td>순서</td>
+<td>도착 순서가 바뀔 수 있다 — 상태를 덮어쓸 때 이벤트 시각·버전 비교</td>
+</tr>
+</tbody></table>
+<p>서명은 JSON 을 파싱해 다시 만든 문자열이 아니라 <strong>받은 본문 바이트 그대로</strong>로 계산해야 한다. 공백·키 순서가 하나만 달라도 서명이 어긋난다. 외부 응답의 모양이 예고 없이 바뀌는 일도 흔하므로, 모르는 칸은 무시하고(<code>FAIL_ON_UNKNOWN_PROPERTIES</code> 끄기) 필요한 칸이 없으면 분명한 오류로 기록해 두면 원인을 빨리 찾는다.</p>

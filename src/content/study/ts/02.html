@@ -1,0 +1,106 @@
+<h2>유니온은 &#39;둘 중 하나&#39; 이다</h2>
+<p><code>string | number</code> 는 문자열일 수도, 숫자일 수도 있는 값이다. 집합으로 보면 합집합이라 넣을 때는 너그럽지만, <strong>꺼내 쓸 때는 모든 경우에 공통인 것만</strong> 쓸 수 있다. <code>x.toUpperCase()</code> 는 x 가 숫자일 때 없는 메서드이므로 오류다.</p>
+<pre><code class="language-ts">function label(x: string | number) {
+  x.toUpperCase();              // 오류 — number 에는 없다
+  if (typeof x === &#39;string&#39;) {
+    return x.toUpperCase();     // 여기서 x 는 string
+  }
+  return x.toFixed(1);          // 여기서 x 는 number (string 은 위에서 끝났다)
+}
+</code></pre>
+<p><code>if</code> 로 경우를 나누면 그 안에서 타입이 좁아지는 것을 <strong>좁히기</strong>(narrowing)라 한다. 컴파일러는 <code>if</code>·<code>return</code>·<code>switch</code>·<code>throw</code> 를 따라가며 각 지점에서 변수가 될 수 있는 타입을 계산한다(제어 흐름 분석). 그래서 위 마지막 줄에서는 별도 확인 없이 <code>x</code> 가 <code>number</code> 다.</p>
+<h2>좁히는 도구들</h2>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>예</th>
+<th>좁혀지는 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>typeof</code></td>
+<td><code>typeof x === &#39;string&#39;</code></td>
+<td>원시 타입(string·number·boolean·bigint·symbol·undefined·function·object)</td>
+</tr>
+<tr>
+<td>참·거짓</td>
+<td><code>if (x)</code></td>
+<td><code>null</code>·<code>undefined</code>·<code>0</code>·<code>&#39;&#39;</code>·<code>false</code> 가 빠짐(else 에는 남는다)</td>
+</tr>
+<tr>
+<td>같음 비교</td>
+<td><code>x === 1</code>, <code>x !== undefined</code></td>
+<td>리터럴·<code>null</code>·<code>undefined</code></td>
+</tr>
+<tr>
+<td><code>in</code></td>
+<td><code>&#39;meow&#39; in a</code></td>
+<td>그 속성이 있는 쪽의 객체 타입</td>
+</tr>
+<tr>
+<td><code>instanceof</code></td>
+<td><code>e instanceof Date</code></td>
+<td>클래스 인스턴스</td>
+</tr>
+<tr>
+<td><code>Array.isArray</code></td>
+<td><code>Array.isArray(x)</code></td>
+<td>배열 쪽</td>
+</tr>
+</tbody></table>
+<p>함정이 둘 있다. 첫째, <code>typeof null === &#39;object&#39;</code> 다. <code>string[] | null</code> 을 <code>typeof x === &#39;object&#39;</code> 로 좁히면 <code>null</code> 이 남아 <code>x.length</code> 가 &quot;possibly null&quot; 오류가 난다. 둘째, 참·거짓 좁히기는 <code>0</code> 과 빈 문자열도 거짓으로 본다. <code>number | undefined</code> 를 <code>if (x)</code> 로 나누면 else 쪽에 <code>0</code> 이 섞여 있으므로, &quot;값이 없을 때&quot; 를 보려면 <code>x === undefined</code> 나 <code>x == null</code> 로 쓰는 편이 정확하다. 값이 없을 때 기본값은 <code>??</code>(null·undefined 만) 와 <code>||</code>(모든 거짓값) 가 다르다는 점도 같은 이유다.</p>
+<h2>판별 유니온과 완전성 검사</h2>
+<p>실전에서 가장 많이 쓰는 모양은 <strong>판별 유니온</strong>(discriminated union)이다. 모든 경우에 같은 이름의 리터럴 속성(<code>kind</code>·<code>type</code>·<code>ok</code> 등)을 두고, 그 값으로 경우를 가른다.</p>
+<pre><code class="language-ts">type Res =
+  | { ok: true; data: Member }
+  | { ok: false; error: string };
+
+function show(r: Res) {
+  if (r.ok) return r.data.nickname;  // ok: true 쪽
+  return r.error;                    // ok: false 쪽
+}
+</code></pre>
+<p><code>r.error</code> 를 좁히기 전에 읽으면 &quot;Property &#39;error&#39; does not exist on type &#39;Res&#39;&quot; 오류가 난다. 한쪽에만 있는 속성이기 때문이다. <code>const { ok } = r; if (ok) …</code> 처럼 판별 속성을 구조 분해해도 <code>r</code> 이 좁혀진다.</p>
+<p>경우가 늘어날 때 빠뜨린 곳을 찾게 해 주는 것이 <strong>완전성 검사</strong>다. <code>switch</code> 의 <code>default</code> 에서 남은 값을 <code>never</code> 변수에 넣으면, 처리하지 않은 경우가 생겼을 때 그 경우가 never 에 들어가지 않는다는 오류가 난다.</p>
+<pre><code class="language-ts">type Shape = { kind: &#39;circle&#39;; r: number } | { kind: &#39;square&#39;; s: number } | { kind: &#39;tri&#39;; b: number; h: number };
+
+function area(x: Shape): number {
+  switch (x.kind) {
+    case &#39;circle&#39;: return Math.PI * x.r ** 2;
+    case &#39;square&#39;: return x.s ** 2;
+    default: {
+      const rest: never = x;   // 오류: { kind: &#39;tri&#39; … } 를 never 에 넣을 수 없다
+      return rest;
+    }
+  }
+}
+</code></pre>
+<p>반환 타입을 <code>number</code> 로 적어 두기만 해도 빠진 경우가 있으면 &quot;Function lacks ending return statement&quot; 오류가 나서 비슷한 효과가 있다. 다만 <code>never</code> 방식은 오류 문구에 빠진 경우가 직접 나와 고칠 곳이 분명하다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[&quot;x: circle | square | tri&quot;] --&gt;|case circle| B[circle]
+  A --&gt;|case square| C[square]
+  A --&gt;|default| D[&quot;남은 것: tri → never 에 못 넣어 오류&quot;]
+</code></pre>
+<h2>직접 만드는 좁히기: 타입 술어와 단언 함수</h2>
+<p><code>typeof</code> 만으로 안 되는 확인은 함수로 만든다. 반환 타입에 <code>x is T</code> 를 적은 함수를 <strong>타입 술어</strong>(type predicate)라 하고, 이 함수가 <code>true</code> 를 돌려준 쪽에서 <code>x</code> 가 <code>T</code> 로 좁혀진다.</p>
+<pre><code class="language-ts">function isMember(v: unknown): v is Member {
+  return typeof v === &#39;object&#39; &amp;&amp; v !== null &amp;&amp; &#39;id&#39; in v &amp;&amp; &#39;nickname&#39; in v;
+}
+function assertNumber(v: unknown): asserts v is number {
+  if (typeof v !== &#39;number&#39;) throw new Error(&#39;숫자가 아니다&#39;);
+}
+</code></pre>
+<p><code>asserts v is number</code> 는 <strong>단언 함수</strong>다. 오류 없이 돌아왔다면 그 뒤 줄부터 <code>v</code> 가 <code>number</code> 다. 둘 다 몸체가 실제로 맞는지는 컴파일러가 검사하지 않는다. <code>return true</code> 만 써도 통과하므로, 술어의 몸체는 꼼꼼히 써야 한다(이 문제는 10 목차의 런타임 검증으로 이어진다).</p>
+<p>배열에서 <code>undefined</code> 를 거를 때는 <code>arr.filter((v) =&gt; v !== undefined)</code> 만으로 <code>number[]</code> 가 된다. TypeScript 5.5 부터 이런 간단한 콜백에서 술어를 스스로 추론하기 때문이다(글 쓴 때 기준). 더 복잡한 조건이면 <code>(v): v is number =&gt; …</code> 처럼 술어를 직접 적는다.</p>
+<h2>좁히기가 풀리는 곳</h2>
+<p>좁힌 결과는 그 자리의 흐름에서만 유효하다. 콜백 안에서는 나중에 실행될 수 있어 컴파일러가 더 조심한다.</p>
+<pre><code class="language-ts">function f(o: { a: string | null }) {
+  if (o.a) {
+    setTimeout(() =&gt; o.a.length);   // 오류: &#39;o.a&#39; is possibly &#39;null&#39;
+    const a = o.a;                  // 지역 const 로 옮기면
+    setTimeout(() =&gt; a.length);     // 통과
+  }
+}
+</code></pre>
+<p>속성(<code>o.a</code>)은 콜백이 실행될 때까지 누군가 바꿀 수 있으므로 좁힌 결과가 이어지지 않는다. 지역 <code>const</code> 에 옮기면 바뀔 수 없으니 콜백에서도 좁혀진 채 남는다. 매개변수나 <code>let</code> 도 좁힌 뒤에 다시 대입하지 않으면 콜백 안에서 좁힌 결과가 유지된다(5.4 부터, 글 쓴 때 기준). 좁히기가 안 될 때 <code>!</code>(non-null 단언)나 <code>as</code> 로 덮기보다, 지역 변수에 옮기거나 확인을 콜백 안으로 옮기는 편이 안전하다.</p>

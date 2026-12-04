@@ -1,0 +1,175 @@
+<h2>도메인과 DNS 레코드</h2>
+<p><strong>도메인</strong>(<code>example.com</code>)은 사람이 기억하기 쉬운 서버 이름이다. 도메인은 <strong>등록 대행 업체</strong>(registrar)에서 해마다 돈을 내고 빌리며, 그 도메인의 주소 정보를 어디서 관리할지(<strong>네임서버</strong>)를 정한다. 네임서버는 등록 업체가 주는 것을 써도 되고, CDN 회사의 네임서버로 바꿔 DNS 관리와 CDN 을 한곳에서 할 수도 있다. DNS 가 이름을 찾는 원리(재귀 질의·캐시)는 네트워크 과목에서 다뤘고, 여기서는 운영자가 직접 만지는 <strong>레코드</strong>를 본다.</p>
+<table>
+<thead>
+<tr>
+<th>레코드</th>
+<th>뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>A</code></td>
+<td>이름 → IPv4 주소</td>
+<td><code>example.com → 203.0.113.10</code></td>
+</tr>
+<tr>
+<td><code>AAAA</code></td>
+<td>이름 → IPv6 주소</td>
+<td><code>example.com → 2001:db8::10</code></td>
+</tr>
+<tr>
+<td><code>CNAME</code></td>
+<td>이름 → 다른 이름(별칭)</td>
+<td><code>www.example.com → example.com</code></td>
+</tr>
+<tr>
+<td><code>MX</code></td>
+<td>이 도메인 메일을 받는 서버</td>
+<td><code>example.com → mail.provider.com</code></td>
+</tr>
+<tr>
+<td><code>TXT</code></td>
+<td>아무 글자 — 소유 확인·메일 인증(SPF 등)</td>
+<td><code>v=spf1 include:... ~all</code></td>
+</tr>
+<tr>
+<td><code>NS</code></td>
+<td>이 도메인을 관리하는 네임서버</td>
+<td>등록 업체에서 바꾼다</td>
+</tr>
+</tbody></table>
+<p>자주 헷갈리는 점이 있다.</p>
+<ul>
+<li><strong>루트 도메인</strong>(<code>example.com</code>, apex)에는 원칙적으로 CNAME 을 둘 수 없다. 루트에는 SOA·NS 레코드가 반드시 있어야 하고(MX·TXT 도 흔히 함께 둔다) CNAME 은 다른 레코드와 함께 있을 수 없기 때문이다. 그래서 많은 DNS 서비스가 루트에서 CNAME 처럼 동작하는 자체 기능(CNAME 평탄화, ALIAS)을 준다.</li>
+<li><strong>TTL</strong>(Time To Live)은 이 답을 다른 DNS 서버가 몇 초 동안 캐시해도 되는지다. TTL 이 3600 이면 IP 를 바꿔도 길게는 한 시간 동안 옛 IP 로 가는 사용자가 있다. 서버 이전처럼 IP 를 바꿀 계획이 있으면 <strong>며칠 전에 TTL 을 짧게(300초 등) 낮춰 두고</strong>, 바꾼 뒤 안정되면 다시 올린다.</li>
+<li>레코드를 바꾼 뒤 내 PC 에서만 옛 값이 보이면 내 PC·공유기의 캐시 탓일 수 있다. <code>dig example.com</code> 이나 <code>nslookup</code> 으로 직접 확인하고, 여러 지역의 결과를 보여 주는 도구로 퍼진 정도를 본다.</li>
+</ul>
+<h2>CDN — 가까운 곳에서 대신 응답하기</h2>
+<p><strong>CDN</strong>(Content Delivery Network)은 전 세계 곳곳에 서버(엣지)를 두고, 사용자와 가까운 엣지가 대신 응답하게 하는 서비스다. 사용자 → CDN 엣지 → 내 서버(<strong>원본</strong>, origin) 순서로 요청이 흐른다.</p>
+<table>
+<thead>
+<tr>
+<th>CDN 이 주는 것</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>캐시</td>
+<td>정적 파일을 엣지에 두어 원본까지 오지 않게 함 — 빠르고 원본 부하가 줄어듦</td>
+</tr>
+<tr>
+<td>원본 IP 숨기기</td>
+<td>사용자는 CDN IP 만 봄</td>
+</tr>
+<tr>
+<td>공격 흡수</td>
+<td>대량 요청(DDoS)을 CDN 망이 먼저 받음</td>
+</tr>
+<tr>
+<td>TLS</td>
+<td>사용자 ↔ CDN 구간 인증서를 CDN 이 관리</td>
+</tr>
+</tbody></table>
+<p>CDN 캐시는 응답의 <code>Cache-Control</code> 헤더를 따른다(웹 개발 실무 과목에서 다룸). 운영에서 중요한 것은 두 가지다.</p>
+<ol>
+<li><strong>개인 응답이 캐시되는 사고.</strong> 로그인한 사용자 정보가 담긴 API 응답이 CDN 에 캐시되면 다른 사람에게 그대로 나간다. 개인 응답에는 <code>Cache-Control: private</code> 또는 <code>no-store</code> 를 붙이고, <code>/api</code> 경로는 CDN 캐시 규칙에서 아예 빼는 것이 안전하다.</li>
+<li><strong>캐시 지우기(purge).</strong> 파일을 바꿨는데 엣지에 옛 파일이 남아 있으면 사용자는 옛것을 본다. 파일 이름에 내용 해시를 넣어(<code>app.3f9a1c.js</code>) 바뀌면 이름이 바뀌게 하는 것이 가장 확실하고, 이름이 고정된 파일은 배포 뒤 CDN 의 purge 기능으로 지운다.</li>
+</ol>
+<p>CDN 의 <strong>SSL 모드</strong>도 확인한다. 사용자 ↔ CDN 은 HTTPS 인데 CDN ↔ 원본을 평문 HTTP 로 두는 설정(흔히 &#39;유연&#39; 모드)은 중간 구간이 암호화되지 않고, 원본이 HTTP 를 HTTPS 로 리다이렉트하면 무한 리다이렉트가 생기기도 한다. 원본에도 인증서를 두고 CDN 이 그 인증서를 검증하는 모드(엄격 모드)를 쓴다. CDN 이 원본용으로 발급해 주는 인증서(원본 인증서)는 CDN 만 믿는 인증서라 브라우저로 원본에 직접 접속하면 경고가 난다 — 원본에 직접 오는 일이 없어야 하므로 문제가 되지 않는다.</p>
+<h2>집이나 사무실 서버를 공개하는 세 가지 방법</h2>
+<p>클라우드가 아니라 집의 PC 로 서비스를 운영할 때는 문제가 더 있다. 가정용 인터넷은 공인 IP 가 가끔 바뀌고(유동 IP), 공유기 뒤에 있으며, 통신사가 일부 포트를 막기도 한다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>동작</th>
+<th>장점</th>
+<th>단점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>포트 포워딩</td>
+<td>공유기 443 → 서버 443 으로 넘기기</td>
+<td>단순, 추가 서비스 불필요</td>
+<td>집 IP 노출, 포트가 인터넷에 열림, IP 가 바뀜</td>
+</tr>
+<tr>
+<td>DDNS</td>
+<td>바뀐 IP 를 DNS 에 자동으로 갱신</td>
+<td>유동 IP 에서도 도메인 유지</td>
+<td>포트는 여전히 열어야 함, 갱신 사이 끊김</td>
+</tr>
+<tr>
+<td>터널</td>
+<td>서버가 CDN 쪽으로 <strong>밖으로 나가는</strong> 연결을 맺고 그 길로 요청을 받음</td>
+<td>들어오는 포트를 하나도 열지 않음, IP 숨김</td>
+<td>터널 회사에 의존, 그 회사 규정 따름</td>
+</tr>
+</tbody></table>
+<p><strong>DDNS</strong>(Dynamic DNS)는 서버(또는 공유기)가 주기적으로 지금 공인 IP 를 확인해 DNS 레코드를 고치는 방식이다. DNS 서비스의 API 를 부르는 작은 스크립트를 cron 으로 몇 분마다 돌리거나, 공유기의 DDNS 기능을 쓴다. 바뀐 IP 가 반영되기 전 몇 분과 TTL 동안은 접속이 끊길 수 있다.</p>
+<p><strong>터널</strong>은 방향을 뒤집는다. 서버 안의 터널 프로그램이 CDN 회사의 엣지로 연결을 먼저 맺어 두면(밖으로 나가는 연결은 공유기·방화벽이 기본으로 허용한다), 사용자의 요청은 엣지에서 그 연결을 타고 서버로 들어온다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  U[사용자] --&gt;|HTTPS| E[CDN 엣지]
+  T[서버 안 터널 프로그램] --&gt;|밖으로 먼저 연결| E
+  E --&gt;|그 연결로 요청 전달| T
+  T --&gt; P[nginx] --&gt; A[앱 컨테이너]
+</code></pre>
+<p>그래서 공유기에서 포트를 하나도 열지 않아도 되고, 집 IP 가 DNS 에 드러나지 않으며, IP 가 바뀌어도 터널이 다시 연결될 뿐이다. 대신 터널 프로그램의 인증 정보(자격 증명 파일)는 이 도메인으로 들어오는 길 그 자체이므로 비밀로 다루고, 터널 회사의 이용 약관(대용량 동영상 전송 제한 등)을 따라야 한다.</p>
+<h2>외부 공개 전 확인할 것</h2>
+<p>인터넷에 서비스를 연다는 것은 전 세계 자동 스캐너가 몇 분 안에 찾아온다는 뜻이다. 공개 전에 다음을 확인한다.</p>
+<table>
+<thead>
+<tr>
+<th>점검</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>열린 포트 목록(<code>ss -tlnp</code>, 외부 포트 스캔)</td>
+<td>DB·관리 도구 포트가 열려 있지 않은지</td>
+</tr>
+<tr>
+<td>원본 직접 접근 차단</td>
+<td>CDN 을 쓰면서 원본 IP 로도 접속되면 CDN 의 보호를 우회당한다 — 원본은 CDN IP 대역이나 터널로만 받는다</td>
+</tr>
+<tr>
+<td>관리 화면</td>
+<td>기본 비밀번호, 공개 주소에 있는 관리 도구</td>
+</tr>
+<tr>
+<td>디버그 기능</td>
+<td>운영에서 꺼야 할 오류 상세 출력, 개발용 엔드포인트</td>
+</tr>
+<tr>
+<td>기본 페이지</td>
+<td>IP 로 접속하거나 모르는 Host 로 오면 아무 사이트도 안 보이게(nginx 기본 server 에서 444)</td>
+</tr>
+</tbody></table>
+<p>원본 IP 가 한 번이라도 DNS 에 공개되었다면, 지난 기록을 모아 두는 서비스에서 찾아낼 수 있다. CDN 뒤로 숨기기로 했다면 원본 IP 를 바꾸는 것까지 고려한다.</p>
+<h2>도메인 운영에서 생기는 사고</h2>
+<table>
+<thead>
+<tr>
+<th>사고</th>
+<th>예방</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>도메인 기간 만료 → 사이트·메일 모두 끊김, 남이 가져갈 수도</td>
+<td>자동 연장 + 결제 카드 만료 확인 + 연락 메일 확인</td>
+</tr>
+<tr>
+<td>등록 업체 계정 탈취 → 네임서버를 바꿔 도메인 통째로 빼앗김</td>
+<td>2단계 인증, 도메인 이전 잠금</td>
+</tr>
+<tr>
+<td>쓰지 않는 서브도메인 CNAME 이 남음 → 남이 그 대상을 차지해 내 서브도메인으로 가짜 페이지(서브도메인 탈취)</td>
+<td>서비스를 지우면 DNS 레코드도 지운다</td>
+</tr>
+<tr>
+<td>레코드 실수로 사이트 끊김</td>
+<td>바꾸기 전 기존 값 기록, TTL 짧게, 한 번에 하나씩</td>
+</tr>
+</tbody></table>
+<p>DNS 레코드도 설정이므로 바꾼 내용을 기록해 둔다. DNS 서비스가 API 를 주면 레코드를 코드로 관리할 수도 있다(12 목차).</p>

@@ -1,0 +1,204 @@
+<h2>자원과 주소</h2>
+<p>REST 식 API 는 서버가 가진 것을 <strong>자원</strong>(회원·글·댓글)으로 보고, 주소는 자원을 가리키며, 할 일은 <strong>HTTP 메서드</strong>로 나타낸다. 주소에 동사를 넣지 않는 것이 첫 규칙이다.</p>
+<table>
+<thead>
+<tr>
+<th>하고 싶은 일</th>
+<th>나쁜 예</th>
+<th>좋은 예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>글 목록</td>
+<td><code>GET /getPosts</code></td>
+<td><code>GET /posts</code></td>
+</tr>
+<tr>
+<td>글 하나</td>
+<td><code>GET /post?id=7</code></td>
+<td><code>GET /posts/7</code></td>
+</tr>
+<tr>
+<td>글 쓰기</td>
+<td><code>POST /createPost</code></td>
+<td><code>POST /posts</code></td>
+</tr>
+<tr>
+<td>글 고치기</td>
+<td><code>POST /posts/7/update</code></td>
+<td><code>PATCH /posts/7</code></td>
+</tr>
+<tr>
+<td>글 지우기</td>
+<td><code>GET /deletePost?id=7</code></td>
+<td><code>DELETE /posts/7</code></td>
+</tr>
+<tr>
+<td>7번 글의 댓글</td>
+<td><code>GET /comments?postId=7</code> (이것도 괜찮음)</td>
+<td><code>GET /posts/7/comments</code></td>
+</tr>
+</tbody></table>
+<p>자원 이름은 복수형 명사로, 단어는 소문자와 하이픈(<code>/api-keys</code>)으로 통일한다. 중첩은 한두 단계까지만 둔다(<code>/posts/7/comments/3/likes</code> 처럼 깊어지면 <code>/comments/3/likes</code> 로 줄인다). &quot;추천하기&quot; 처럼 자원으로 표현하기 어색한 동작은 <code>POST /posts/7/like</code> 같은 하위 자원으로 두는 것이 보통이다. 원칙에 매이기보다 <strong>한 API 안에서 일관된 것</strong>이 더 중요하다.</p>
+<h2>메서드의 약속</h2>
+<table>
+<thead>
+<tr>
+<th>메서드</th>
+<th>뜻</th>
+<th>안전(서버 상태 안 바꿈)</th>
+<th>멱등(여러 번 해도 결과 같음)</th>
+<th>본문</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GET</td>
+<td>읽기</td>
+<td>예</td>
+<td>예</td>
+<td>없음</td>
+</tr>
+<tr>
+<td>POST</td>
+<td>만들기·그 밖의 동작</td>
+<td>아니오</td>
+<td>아니오</td>
+<td>있음</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td>통째로 바꾸기</td>
+<td>아니오</td>
+<td>예</td>
+<td>있음</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td>일부 바꾸기</td>
+<td>아니오</td>
+<td>보장 안 됨</td>
+<td>있음</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td>지우기</td>
+<td>아니오</td>
+<td>예</td>
+<td>보통 없음</td>
+</tr>
+</tbody></table>
+<p>이 약속은 실제로 쓰인다. 브라우저·CDN·프록시는 GET 을 캐시하고 미리 불러오며, 네트워크가 끊겼을 때 멱등 요청은 자동으로 다시 보내기도 한다. 그래서 <strong>GET 으로 무언가를 지우거나 바꾸면</strong> 링크 미리 보기나 검색 로봇이 주소를 열기만 해도 데이터가 사라질 수 있다.</p>
+<p>POST 는 멱등이 아니라서 &quot;결제&quot; 버튼을 두 번 누르거나, 응답이 오기 전에 연결이 끊겨 다시 보내면 두 번 처리될 수 있다. 중요한 만들기 요청에는 화면이 만든 고유 값(<strong>멱등 키</strong>, 예: UUID)을 함께 보내고, 서버는 같은 키가 이미 처리되었으면 새로 만들지 않고 그 결과를 돌려준다. DB 에 그 칸을 UNIQUE 로 두면 동시에 두 번 와도 하나만 들어간다.</p>
+<h2>상태 코드와 오류 응답</h2>
+<p>상태 코드는 &quot;무슨 일이 있었나&quot; 를 클라이언트·프록시·모니터링 도구가 기계적으로 알게 해 준다. 모든 응답을 200 으로 주고 본문에 <code>success: false</code> 를 넣으면 이런 도구들이 오류를 못 알아본다.</p>
+<table>
+<thead>
+<tr>
+<th>코드</th>
+<th>언제</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>200 OK</td>
+<td>읽기·고치기 성공(본문 있음)</td>
+</tr>
+<tr>
+<td>201 Created</td>
+<td>만들기 성공(<code>Location</code> 헤더에 새 주소)</td>
+</tr>
+<tr>
+<td>204 No Content</td>
+<td>성공했지만 본문 없음(지우기)</td>
+</tr>
+<tr>
+<td>400 Bad Request</td>
+<td>입력 형식이 틀림(빠진 칸, 너무 긴 글)</td>
+</tr>
+<tr>
+<td>401 Unauthorized</td>
+<td>로그인하지 않음·토큰 만료 — &quot;누구인지 모름&quot;</td>
+</tr>
+<tr>
+<td>403 Forbidden</td>
+<td>로그인했지만 권한 없음 — &quot;누군지 아는데 안 됨&quot;</td>
+</tr>
+<tr>
+<td>404 Not Found</td>
+<td>없음(또는 있다는 사실도 숨길 때)</td>
+</tr>
+<tr>
+<td>409 Conflict</td>
+<td>상태 충돌 — 이미 있는 닉네임, 다른 곳에서 먼저 고친 글</td>
+</tr>
+<tr>
+<td>422 Unprocessable Content</td>
+<td>형식은 맞지만 규칙 위반(일부 API 가 400 대신 씀)</td>
+</tr>
+<tr>
+<td>429 Too Many Requests</td>
+<td>호출 한도 초과(<code>Retry-After</code> 로 언제 다시)</td>
+</tr>
+<tr>
+<td>500 / 502 / 503</td>
+<td>서버 쪽 잘못 — 클라이언트가 고칠 수 없음</td>
+</tr>
+</tbody></table>
+<p>오류 본문은 한 가지 모양으로 통일한다. 화면에 보일 문장을 서버가 만들기보다, <strong>기계가 읽는 오류 코드</strong>를 주고 문구는 화면이 코드로 정하면 다국어·문구 수정이 쉬워진다.</p>
+<pre><code class="language-json">{ &quot;code&quot;: &quot;NICKNAME_TAKEN&quot; }
+</code></pre>
+<p>500 응답에 예외 메시지나 스택 트레이스를 그대로 담으면 내부 구조(테이블 이름·라이브러리 버전)가 새어 나간다. 자세한 내용은 서버 로그에만 남긴다.</p>
+<h2>목록·페이지·검색</h2>
+<p>목록 API 는 반드시 <strong>한 번에 줄 개수에 상한</strong>을 둔다. 상한이 없으면 글이 수십만 개가 된 날 응답 하나가 서버 메모리를 다 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>요청</th>
+<th>장점</th>
+<th>단점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>오프셋</td>
+<td><code>?page=3&amp;size=20</code></td>
+<td>번호 페이지로 바로 이동</td>
+<td>뒤 페이지일수록 느림(앞을 다 건너뜀), 도중에 글이 늘면 중복·누락</td>
+</tr>
+<tr>
+<td>커서</td>
+<td><code>?before=12345&amp;size=20</code></td>
+<td>깊어도 빠름(색인으로 바로 찾음), 중복 없음</td>
+<td>임의 페이지 이동 불가</td>
+</tr>
+</tbody></table>
+<p>&quot;더 보기&quot;·무한 스크롤은 커서가 알맞고, 게시판처럼 번호 페이지가 필요한 곳은 오프셋을 쓰되 전체 개수 세기를 아끼는 방법(미리 세어 둔 칸)을 함께 쓴다. 다음 페이지가 있는지만 알면 될 때는 <code>size + 1</code> 개를 읽어 하나가 더 있으면 &quot;다음 있음&quot; 으로 판단하면 전체 개수를 세지 않아도 된다.</p>
+<p>필터·정렬은 쿼리 문자열로 받는다(<code>?status=OPEN&amp;sort=-createdAt</code>). 정렬 칸은 <strong>허용 목록</strong>으로만 받는다. 받은 문자열을 그대로 SQL <code>ORDER BY</code> 에 붙이면 SQL 주입 통로가 된다.</p>
+<h2>응답 모양과 Spring 에서의 구현</h2>
+<pre><code class="language-java">@RestController
+@RequestMapping(&quot;/posts&quot;)
+class PostController {
+    private final PostService posts;
+    PostController(PostService posts) { this.posts = posts; }
+
+    @PostMapping
+    ResponseEntity&lt;PostView&gt; create(@Valid @RequestBody PostCreate req, LoginMember me) {
+        PostView v = posts.create(me.id(), req);
+        return ResponseEntity.created(URI.create(&quot;/posts/&quot; + v.id())).body(v);   // 201 + Location
+    }
+
+    @GetMapping
+    List&lt;PostSummary&gt; list(@RequestParam(required = false) Long before,
+                           @RequestParam(defaultValue = &quot;20&quot;) @Max(50) int size) {
+        return posts.list(before, size);
+    }
+}
+record PostCreate(@NotBlank @Size(max = 100) String title, @NotBlank String body) {}
+</code></pre>
+<ul>
+<li>요청·응답은 <strong>DTO</strong>(전달용 객체, 위의 record)로 받는다. JPA 엔티티를 그대로 내보내면 비밀번호 해시 같은 칸이 섞여 나가고, 지연 로딩 칸 때문에 직렬화가 터지거나 쿼리가 쏟아진다(11).</li>
+<li>입력 검사는 <code>@Valid</code> 와 <code>@NotBlank</code>·<code>@Size</code> 로 들어오는 문 앞에서 한다. <code>@Max</code> 처럼 낱개 매개변수에 붙인 제약은 Spring 6.1(Boot 3.2) 부터 따로 켜지 않아도 검사된다(그 전에는 클래스에 <code>@Validated</code> 가 필요했다). 화면의 검사는 편의일 뿐이고, 서버 검사가 진짜다.</li>
+<li>시각은 <code>2026-10-22T09:30:00+09:00</code> 같은 <strong>ISO 8601</strong> 문자열(시간대 포함)로 준다.</li>
+<li>JS 의 숫자는 2^53 을 넘으면 정확하지 않다. 그보다 큰 id(트위터식 분산 id 등)는 문자열로 내보낸다.</li>
+<li>화면 하나를 그리려고 요청을 수십 번 보내야 한다면 API 가 화면과 맞지 않는 것이다. 그 화면에 필요한 것을 한 번에 주는 응답을 따로 둔다.</li>
+</ul>
+<p>API 를 바꿀 때는 이미 배포된 화면·앱이 깨지지 않게 한다. 칸을 <strong>추가</strong>하는 것은 대개 안전하지만, 칸 이름을 바꾸거나 빼는 것은 깨지는 변경이다. 웹 화면만 쓰는 API 는 함께 배포하면 되지만, 외부에 공개한 API 는 <code>/v2</code> 처럼 버전을 나눠 한동안 옛 것을 유지한다. 명세는 OpenAPI(Swagger) 로 남겨 두면 문서와 클라이언트 타입을 함께 만들 수 있다.</p>

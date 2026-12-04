@@ -1,0 +1,156 @@
+<h2>Vitest 와 Jest</h2>
+<p>JavaScript·TypeScript 테스트 실행기로는 Jest 와 Vitest 가 가장 많이 쓰인다. 둘은 API 가 거의 같아서(<code>describe</code>·<code>it</code>·<code>expect</code>·가짜 함수) 한쪽을 알면 다른 쪽도 읽힌다. 예시 서비스 프론트는 Vitest 를 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Jest</th>
+<th>Vitest</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>바탕</td>
+<td>자체 변환(Babel·ts-jest)</td>
+<td>Vite 의 변환·설정 재사용</td>
+</tr>
+<tr>
+<td>TypeScript·ESM</td>
+<td>설정이 더 필요</td>
+<td>기본으로 된다</td>
+</tr>
+<tr>
+<td>가짜 함수</td>
+<td><code>jest.fn()</code>·<code>jest.mock()</code></td>
+<td><code>vi.fn()</code>·<code>vi.mock()</code></td>
+</tr>
+<tr>
+<td>전역 <code>describe</code>·<code>it</code></td>
+<td>기본 켜짐</td>
+<td>기본 꺼짐 — <code>import { it } from &#39;vitest&#39;</code> (<code>globals: true</code> 로 켤 수 있음)</td>
+</tr>
+<tr>
+<td>감시 모드</td>
+<td><code>--watch</code></td>
+<td>기본(<code>vitest</code>), 한 번만은 <code>vitest run</code></td>
+</tr>
+</tbody></table>
+<p>예시 서비스의 설정은 짧다.</p>
+<pre><code class="language-ts">// frontend/vitest.config.mts
+export default defineConfig({
+  resolve: { alias: { &#39;@&#39;: fileURLToPath(new URL(&#39;./&#39;, import.meta.url)) } },
+  test: { include: [&#39;app/**/*.test.ts&#39;, &#39;lib/**/*.test.ts&#39;], environment: &#39;node&#39; },
+});
+</code></pre>
+<p><code>include</code> 에 맞는 파일만 테스트로 찾는다. 이 설정이면 <code>components/</code> 아래 테스트나 <code>.test.tsx</code> 파일은 <strong>아예 실행되지 않는다</strong> — 실패도 아니고 그냥 없는 것처럼 지나간다. <code>environment: &#39;node&#39;</code> 라 <code>document</code>·<code>window</code> 도 없다. <code>@</code> 별칭은 tsconfig 의 paths 와 같게 맞춰 두어야 <code>import … from &#39;@/lib/x&#39;</code> 가 테스트에서도 풀린다.</p>
+<h2>expect 의 비교 함수</h2>
+<table>
+<thead>
+<tr>
+<th>비교</th>
+<th>뜻</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>toBe(x)</code></td>
+<td><code>Object.is</code> — 원시값 같음, 객체는 <strong>같은 참조</strong></td>
+<td><code>{a:1}</code> 끼리는 실패, <code>NaN</code> 끼리는 통과</td>
+</tr>
+<tr>
+<td><code>toEqual(x)</code></td>
+<td>내용을 재귀로 비교</td>
+<td>값이 <code>undefined</code> 인 속성은 없는 것으로 봄, 클래스 종류 무시</td>
+</tr>
+<tr>
+<td><code>toStrictEqual(x)</code></td>
+<td>더 엄격한 내용 비교</td>
+<td><code>undefined</code> 속성·클래스 종류·빈 칸까지 본다</td>
+</tr>
+<tr>
+<td><code>toMatchObject(x)</code></td>
+<td>x 의 속성만 일부 비교</td>
+<td>나머지 속성은 있어도 됨</td>
+</tr>
+<tr>
+<td><code>toContain(x)</code></td>
+<td>배열에 x 가 있다(<code>===</code>)</td>
+<td>객체 원소는 <code>toContainEqual</code></td>
+</tr>
+<tr>
+<td><code>toHaveLength(n)</code></td>
+<td>길이</td>
+<td></td>
+</tr>
+<tr>
+<td><code>toBeCloseTo(x, d)</code></td>
+<td>소수 d 자리까지</td>
+<td>기본 2 자리</td>
+</tr>
+<tr>
+<td><code>toThrow(m?)</code></td>
+<td><strong>함수</strong>를 불러 던지는지</td>
+<td><code>expect(() =&gt; f())</code> 로 감싼다</td>
+</tr>
+<tr>
+<td><code>toBeNull()</code>·<code>toBeUndefined()</code>·<code>toBeDefined()</code></td>
+<td></td>
+<td><code>toBeTruthy</code> 는 0·&#39;&#39; 도 실패로 봄</td>
+</tr>
+</tbody></table>
+<p><code>toThrow</code> 는 함수를 받아 <strong>틀이 직접 불러야</strong> 예외를 잡는다. <code>expect(parse(&#39;x&#39;)).toThrow()</code> 처럼 미리 부르면 예외가 expect 에 닿기 전에 터진다.</p>
+<pre><code class="language-ts">expect(() =&gt; parse(&#39;x&#39;)).toThrow(&#39;잘못된 수식&#39;);   // 메시지 일부(문자열) 또는 정규식
+expect(cart.items).toEqual([{ id: 1, qty: 2 }]);
+expect(res).toMatchObject({ ok: true });
+</code></pre>
+<h2>비동기 테스트</h2>
+<p>비동기 코드는 테스트가 <strong>끝나기 전에</strong> 결과를 기다려야 한다. 테스트 함수를 <code>async</code> 로 쓰고 <code>await</code> 하면 된다.</p>
+<pre><code class="language-ts">it(&#39;글 목록&#39;, async () =&gt; {
+  const posts = await loadPosts(fakeApi);
+  expect(posts).toHaveLength(2);
+});
+
+it(&#39;거부&#39;, async () =&gt; {
+  await expect(loadPosts(brokenApi)).rejects.toThrow(&#39;NETWORK&#39;);
+});
+</code></pre>
+<p>흔한 실수는 기다리지 않는 것이다.</p>
+<pre><code class="language-ts">it(&#39;나쁜 예&#39;, () =&gt; {
+  loadPosts(fakeApi).then((posts) =&gt; {
+    expect(posts).toHaveLength(99);   // 테스트가 이미 끝난 뒤에 돈다
+  });
+});
+</code></pre>
+<p>테스트 함수는 Promise 를 돌려주지 않았으니 바로 끝나 <strong>통과</strong>로 기록되고, 그 뒤에 도는 확인은 이 테스트 결과에 반영되지 않는다(실패하면 Vitest 가 &#39;처리되지 않은 오류&#39; 로 따로 알리기도 하지만, 어느 테스트의 실패인지는 흐려진다). <code>.resolves</code>·<code>.rejects</code> 도 <code>await</code>(또는 <code>return</code>) 하지 않으면 같은 일이 생긴다. 확인이 정말 돌았는지 보장하려면 <code>expect.assertions(n)</code> 으로 확인 개수를 적어 둔다.</p>
+<h2>시간과 가짜 타이머</h2>
+<p><code>setTimeout</code>·<code>setInterval</code>·<code>Date</code> 에 기대는 코드는 실제로 기다리면 느리고 불안정하다. 가짜 타이머로 시간을 직접 움직인다.</p>
+<pre><code class="language-ts">beforeEach(() =&gt; vi.useFakeTimers());
+afterEach(() =&gt; vi.useRealTimers());
+
+it(&#39;3초 뒤 저장&#39;, () =&gt; {
+  const save = vi.fn();
+  autosave(save, 3000);
+  vi.advanceTimersByTime(2999);
+  expect(save).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(save).toHaveBeenCalledTimes(1);
+});
+
+it(&#39;월말&#39;, () =&gt; {
+  vi.setSystemTime(new Date(&#39;2026-10-31T23:59:00+09:00&#39;));
+  expect(isMonthEnd()).toBe(true);
+});
+</code></pre>
+<p>가짜 타이머를 켠 뒤에는 시간을 움직이기 전까지 예약한 콜백이 <strong>돌지 않는다</strong>. <code>vi.runAllTimers()</code> 는 남은 타이머를 모두 돌리는데, 스스로 다시 예약하는 <code>setInterval</code> 은 끝없이 돌 수 있어 상한에 걸린다. 다 쓰고 실제 타이머로 돌려놓지 않으면 다음 테스트가 멈춘 시계를 물려받는다.</p>
+<h2>표 테스트·스냅샷·테스트 고르기</h2>
+<p>같은 확인을 입력만 바꿔 돌리는 것은 <code>it.each</code> 다.</p>
+<pre><code class="language-ts">it.each([
+  [0, 1],
+  [99, 1],
+  [100, 2],
+])(&#39;경험치 %i → 레벨 %i&#39;, (exp, level) =&gt; {
+  expect(levelOf(exp)).toBe(level);
+});
+</code></pre>
+<p><strong>스냅샷</strong>(<code>toMatchSnapshot</code>)은 결과를 파일에 저장해 두고 다음부터 같은지 비교한다. 큰 출력을 한 줄로 고정할 수 있지만, 바뀔 때마다 <code>-u</code> 로 덮어쓰는 습관이 들면 &quot;무엇이 맞는지&quot; 를 아무도 보지 않게 된다. 작고 사람이 읽을 수 있는 결과에만 쓰고, 바뀐 스냅샷은 검토 대상으로 본다.</p>
+<p><code>it.only</code>·<code>describe.only</code> 는 그 테스트만 돌리고, <code>it.skip</code> 은 건너뛴다. 개발 중에 편하지만 <code>.only</code> 를 지우지 않고 올리면 나머지 테스트가 모두 조용히 빠진다. 글 쓴 때(2026) Vitest 는 CI 환경(<code>CI</code> 환경 변수)에서 <code>.only</code> 가 있으면 실행을 실패시키는 것이 기본이다.</p>
+<p><code>beforeEach</code>·<code>afterEach</code> 는 JUnit 의 것과 같은 구실이다. 차이가 하나 있다. JUnit 은 테스트마다 새 인스턴스를 만들지만, JS 테스트 파일의 바깥 변수는 <strong>파일 안 모든 테스트가 나눠 쓴다</strong>. 바깥에서 <code>const cart = new Cart()</code> 로 만들면 앞 테스트가 담은 것이 뒤 테스트에 남는다. 상태가 있는 객체는 <code>beforeEach</code> 안에서 새로 만든다.</p>

@@ -1,0 +1,163 @@
+<h2>파이썬 문자열 기본기</h2>
+<p>문자열 문제는 알고리즘보다 <strong>도구를 정확히 쓰는 것</strong>이 절반이다. 문법은 py 과목 &#39;문자열&#39;에서 다뤘고, 여기서는 채점에서 차이를 만드는 것만 본다.</p>
+<table>
+<thead>
+<tr>
+<th>도구</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>s.split()</code></td>
+<td>공백 여러 개·줄바꿈을 모두 하나로 보고 빈 조각을 만들지 않는다</td>
+</tr>
+<tr>
+<td><code>s.split(&#39; &#39;)</code></td>
+<td>공백 하나마다 나눠 <strong>빈 문자열 조각</strong>이 생긴다 (<code>&#39;a  b&#39;.split(&#39; &#39;)</code> → <code>[&#39;a&#39;, &#39;&#39;, &#39;b&#39;]</code>)</td>
+</tr>
+<tr>
+<td><code>s.strip()</code></td>
+<td>앞뒤 공백·줄바꿈 제거. 가운데는 그대로</td>
+</tr>
+<tr>
+<td><code>ord(c)</code>·<code>chr(n)</code></td>
+<td>글자 ↔ 번호. <code>ord(c) - ord(&#39;a&#39;)</code> 로 0…25</td>
+</tr>
+<tr>
+<td><code>s.isdigit()</code>·<code>isalpha()</code></td>
+<td>한 글자씩 분류. 한글도 <code>isalpha()</code> 가 참</td>
+</tr>
+<tr>
+<td><code>s.lower()</code>·<code>upper()</code></td>
+<td>대소문자 무시 비교 전에 맞춘다</td>
+</tr>
+<tr>
+<td><code>s[::-1]</code></td>
+<td>뒤집기 (새 문자열)</td>
+</tr>
+</tbody></table>
+<p>문자열은 <strong>바꿀 수 없다</strong>(불변). <code>s[0] = &#39;x&#39;</code> 는 오류이고, 글자를 여러 번 고쳐야 하면 <code>list(s)</code> 로 바꿔 고친 뒤 <code>&#39;&#39;.join</code> 한다. 반복문 안에서 <code>s += c</code> 를 계속하면 경우에 따라 O(n^2) 이 되니 리스트에 모아 마지막에 합친다(01 목차).</p>
+<h2>자주 나오는 꼴</h2>
+<table>
+<thead>
+<tr>
+<th>꼴</th>
+<th>짧은 풀이</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>회문인가</td>
+<td><code>s == s[::-1]</code></td>
+</tr>
+<tr>
+<td>애너그램인가(글자 구성이 같나)</td>
+<td><code>Counter(a) == Counter(b)</code> 또는 <code>sorted(a) == sorted(b)</code></td>
+</tr>
+<tr>
+<td>알파벳 빈도</td>
+<td><code>cnt = [0] * 26; cnt[ord(c) - 97] += 1</code></td>
+</tr>
+<tr>
+<td>같은 글자 묶어 세기(압축)</td>
+<td><code>itertools.groupby</code></td>
+</tr>
+<tr>
+<td>진법 바꾸기</td>
+<td><code>int(&#39;1011&#39;, 2)</code> → 11, <code>bin(11)[2:]</code> → &#39;1011&#39;, <code>format(255, &#39;x&#39;)</code> → &#39;ff&#39;</td>
+</tr>
+<tr>
+<td>글자 밀기(암호)</td>
+<td><code>chr((ord(c) - 97 + k) % 26 + 97)</code></td>
+</tr>
+</tbody></table>
+<pre><code class="language-python">from itertools import groupby
+s = &#39;aaabccdddd&#39;
+print(&#39;&#39;.join(f&#39;{ch}{len(list(g))}&#39; for ch, g in groupby(s)))   # a3b1c2d4
+</code></pre>
+<p><code>groupby</code> 는 <strong>이웃한 같은 값끼리만</strong> 묶는다. &#39;aabaa&#39; 는 a2 b1 a2 로 세 묶음이다. 전체 개수가 필요하면 <code>Counter</code> 다.</p>
+<p>진법 변환에서 <code>int(s, base)</code> 는 2…36 진법 문자열을 바로 읽는다. 반대로 10진수를 k 진법으로 바꾸는 함수는 내장되어 있지 않아(2·8·16 진법 제외) 나머지를 모아 뒤집는다.</p>
+<pre><code class="language-python">def to_base(n, k):
+    if n == 0: return &#39;0&#39;
+    out = []
+    while n:
+        out.append(&#39;0123456789ABCDEF&#39;[n % k]); n //= k
+    return &#39;&#39;.join(reversed(out))
+</code></pre>
+<h2>문자열에서 값 뽑기</h2>
+<p>입력 형식이 복잡하면 <strong>정규식</strong>이 짧다. <code>re.findall(r&#39;-?\d+&#39;, s)</code> 는 글 속의 정수를 모두 뽑는다.</p>
+<pre><code class="language-python">import re
+log = &#39;lv 210 → 215, exp +3.5%, -2 meso&#39;
+print(re.findall(r&#39;-?\d+&#39;, log))                  # [&#39;210&#39;, &#39;215&#39;, &#39;3&#39;, &#39;5&#39;, &#39;-2&#39;]
+print(re.findall(r&#39;-?\d+(?:\.\d+)?&#39;, log))        # [&#39;210&#39;, &#39;215&#39;, &#39;3.5&#39;, &#39;-2&#39;]
+</code></pre>
+<p>소수점을 따로 처리하지 않으면 3.5 가 3 과 5 로 나뉜다. 정규식은 편하지만 패턴이 틀리면 조용히 다른 결과를 내니 예제로 확인한다. &quot;시:분:초&quot;처럼 형식이 정해져 있으면 <code>split(&#39;:&#39;)</code> 이 더 읽기 쉽다.</p>
+<h2>부분 문자열 찾기</h2>
+<p><code>pattern in text</code>·<code>text.find(pattern)</code>·<code>text.count(pattern)</code> 은 C 로 돌아 빠르다. 다만 <code>count</code> 는 <strong>겹치지 않게</strong> 센다(<code>&#39;aaaa&#39;.count(&#39;aa&#39;)</code> 는 2). 겹치는 것까지 세려면 직접 위치를 옮겨 가며 찾는다.</p>
+<pre><code class="language-python">def count_overlap(t, p):
+    cnt, i = 0, t.find(p)
+    while i != -1:
+        cnt += 1
+        i = t.find(p, i + 1)        # 한 칸만 옮겨 다시 찾기
+    return cnt
+print(count_overlap(&#39;aaaa&#39;, &#39;aa&#39;))   # 3
+</code></pre>
+<p>패턴을 여러 번, 아주 긴 글에서 찾아야 하거나 &quot;접두사이면서 접미사인 가장 긴 부분&quot; 같은 구조를 물으면 <strong>KMP</strong> 의 실패 함수(접두사 함수)를 쓴다. <code>pi[i]</code> 는 <code>s[:i+1]</code> 의 접두사이면서 접미사인 가장 긴 길이(자기 자신 제외)이고, 만드는 데 O(n) 이다.</p>
+<pre><code class="language-python">def prefix_function(s):
+    pi = [0] * len(s)
+    for i in range(1, len(s)):
+        j = pi[i - 1]
+        while j and s[i] != s[j]:
+            j = pi[j - 1]
+        if s[i] == s[j]:
+            j += 1
+        pi[i] = j
+    return pi
+print(prefix_function(&#39;abacaba&#39;))     # [0, 0, 1, 0, 1, 2, 3]
+</code></pre>
+<p><code>패턴 + &#39;#&#39; + 글</code> 의 접두사 함수에서 값이 패턴 길이와 같은 자리가 패턴이 나타난 곳이다. 문자열 s 가 짧은 조각의 반복으로 이루어졌는지도 <code>n - pi[-1]</code> 이 n 을 나누는지로 안다(반복 단위 길이).</p>
+<h2>회문 고급</h2>
+<p>&quot;가장 긴 회문 부분 문자열&quot;은 모든 부분 문자열을 뒤집어 보면 O(n^3) 이다. 가운데(글자 하나 또는 두 글자 사이)에서 양쪽으로 펼치면 O(n^2) 로 n ≤ 5000 정도까지 된다.</p>
+<pre><code class="language-python">def longest_pal(s):
+    best = &#39;&#39;
+    for c in range(len(s)):
+        for l, r in ((c, c), (c, c + 1)):     # 홀수·짝수 길이
+            while l &gt;= 0 and r &lt; len(s) and s[l] == s[r]:
+                l -= 1; r += 1
+            if r - l - 1 &gt; len(best):
+                best = s[l + 1:r]
+    return best
+</code></pre>
+<p>짝수 길이 가운데 <code>(c, c + 1)</code> 를 빠뜨리면 &#39;abba&#39; 같은 회문을 못 찾는다. 더 긴 입력은 마나커 알고리즘(O(n))이 있지만 실전에서는 드물다.</p>
+<h2>흔한 실수</h2>
+<table>
+<thead>
+<tr>
+<th>실수</th>
+<th>증상</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>split(&#39; &#39;)</code> 로 공백이 여러 개인 입력을 나눔</td>
+<td>빈 문자열 조각 때문에 <code>int(&#39;&#39;)</code> 오류</td>
+</tr>
+<tr>
+<td>readline 의 줄바꿈을 안 뗌</td>
+<td>길이·비교·회문 판정이 모두 틀림</td>
+</tr>
+<tr>
+<td>대소문자를 맞추지 않고 비교</td>
+<td>&#39;Apple&#39; 과 &#39;apple&#39; 을 다르게 봄</td>
+</tr>
+<tr>
+<td><code>count</code> 로 겹치는 출현을 셈</td>
+<td>&#39;aaaa&#39; 에서 &#39;aa&#39; 를 2 로 셈</td>
+</tr>
+<tr>
+<td>숫자 문자열을 그대로 정렬·비교</td>
+<td>&#39;10&#39; &lt; &#39;9&#39;</td>
+</tr>
+<tr>
+<td>문자열 <code>+=</code> 를 10^5 번</td>
+<td>시간 초과 위험 — 리스트에 모아 join</td>
+</tr>
+</tbody></table>

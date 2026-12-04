@@ -1,0 +1,108 @@
+<h2>시간 영역과 주파수 영역</h2>
+<p>파형은 &quot;시간마다 값이 얼마인가&quot;를 보여 준다. 이것을 <strong>시간 영역</strong>이라 한다. 하지만 파형만 봐서는 그 소리에 어떤 높이의 성분이 얼마나 섞여 있는지 알기 어렵다. 같은 소리를 &quot;어떤 주파수가 얼마나 강한가&quot;로 다시 적은 것이 <strong>주파수 영역</strong>, 즉 <strong>스펙트럼</strong>(spectrum)이다.</p>
+<p>둘을 이어 주는 생각이 <strong>푸리에 변환</strong>이다. 어떤 소리든 여러 높이의 사인파를 알맞은 크기와 위상으로 더한 것으로 볼 수 있고, 푸리에 변환은 &quot;각 높이의 사인파가 얼마나 들어 있는가&quot;를 계산한다. 예를 들어 F0 가 200Hz 인 &#39;아&#39; 소리의 스펙트럼에는 200·400·600Hz… 에 봉우리가 서고, 그 봉우리들의 높이를 이은 윤곽에 포먼트가 드러난다.</p>
+<table>
+<thead>
+<tr>
+<th>영역</th>
+<th>가로축</th>
+<th>세로축</th>
+<th>잘 보이는 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>시간 영역(파형)</td>
+<td>시간</td>
+<td>진폭</td>
+<td>크기 변화, 무음, 클리핑</td>
+</tr>
+<tr>
+<td>주파수 영역(스펙트럼)</td>
+<td>주파수</td>
+<td>성분의 세기</td>
+<td>F0·배음·포먼트, 잡음 대역</td>
+</tr>
+<tr>
+<td>시간-주파수(스펙트로그램)</td>
+<td>시간</td>
+<td>주파수(색 = 세기)</td>
+<td>시간에 따라 바뀌는 높이·모음·자음</td>
+</tr>
+</tbody></table>
+<h2>DFT 와 FFT: 빈(bin) 하나하나의 뜻</h2>
+<p>컴퓨터는 샘플 N 개를 받아 <strong>이산 푸리에 변환(DFT)</strong> 을 한다. 결과는 N 개의 복소수이고, 각각을 <strong>빈</strong>(bin)이라 부른다. 각 빈은 특정 주파수 하나를 맡는다.</p>
+<ul>
+<li><strong>빈 간격(주파수 해상도)</strong> = 샘플링 레이트 ÷ N. 16kHz 에서 N=512 이면 빈 간격은 31.25Hz 다.</li>
+<li>실수 신호의 DFT 는 좌우 대칭이라 쓸모 있는 빈은 0Hz 부터 나이퀴스트까지 <strong>N/2 + 1 개</strong>다. N=512 면 257개.</li>
+<li>각 빈의 복소수에서 <strong>크기</strong>(magnitude, 절댓값)는 그 주파수의 세기, <strong>각도</strong>는 위상이다. 스펙트럼 그림은 보통 크기만 그린다.</li>
+</ul>
+<p><strong>FFT</strong>(빠른 푸리에 변환)는 DFT 와 같은 결과를 훨씬 빨리 계산하는 방법이다. DFT 를 그대로 계산하면 N² 번 곱해야 하지만 FFT 는 대략 N log N 이다. N 이 2의 거듭제곱(256·512·1024…)일 때 가장 빨라서 음성 처리 설정은 대부분 이런 숫자를 쓴다.</p>
+<pre><code class="language-python">import numpy as np
+
+sr = 16000
+t = np.arange(512) / sr
+x = np.sin(2 * np.pi * 1000 * t) + 0.5 * np.sin(2 * np.pi * 3000 * t)
+
+X = np.fft.rfft(x)                 # 실수 입력용: 257개 빈
+freqs = np.fft.rfftfreq(512, 1 / sr)
+mag = np.abs(X)
+print(len(X), freqs[1])            # 257 31.25
+print(freqs[np.argsort(mag)[-2:]]) # 가장 센 두 빈: 약 3000, 1000
+</code></pre>
+<p>주파수 해상도를 높이고 싶으면 N 을 키우면 된다. 하지만 N 을 키우면 한 번에 보는 <strong>시간 길이</strong>도 늘어난다. N=512 는 16kHz 에서 32ms 이고, N=2048 은 128ms 다. 128ms 동안 높이가 바뀌는 말소리는 한 덩어리로 섞여 버린다. 이 <strong>시간 해상도와 주파수 해상도의 맞바꿈</strong>이 스펙트럼 분석의 핵심 제약이다.</p>
+<h2>창 함수와 스펙트럼 누설</h2>
+<p>FFT 는 잘라 낸 N 개 샘플이 끝없이 반복된다고 가정한다. 자른 양 끝 값이 맞지 않으면 그 끊김이 존재하지 않는 여러 주파수로 퍼져 나타나는데, 이것을 <strong>스펙트럼 누설</strong>(leakage)이라 한다. 순수한 1000Hz 사인파인데도 주변 빈들이 지저분하게 차오르는 것이다.</p>
+<p>이를 줄이려고 잘라 낸 구간에 <strong>창 함수</strong>(window)를 곱한다. Hann(해닝) 창은 가운데는 1 에 가깝고 양 끝으로 갈수록 0 으로 부드럽게 줄어 끊김을 없앤다. 대가로 봉우리가 조금 넓어진다. 음성 처리에서는 Hann 창이 사실상 기본값이다.</p>
+<h2>STFT 와 스펙트로그램</h2>
+<p>말소리는 순간마다 바뀌므로 파일 전체를 한 번에 FFT 하면 의미가 없다. 그래서 짧은 구간(<strong>프레임</strong>)으로 잘라 조금씩 밀어 가며 FFT 를 반복한다. 이것이 <strong>단시간 푸리에 변환(STFT)</strong> 이다.</p>
+<table>
+<thead>
+<tr>
+<th>설정</th>
+<th>뜻</th>
+<th>음성에서 흔한 값(16kHz)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>n_fft</code></td>
+<td>FFT 하나에 넣는 샘플 수</td>
+<td>512 (32ms)</td>
+</tr>
+<tr>
+<td><code>win_length</code></td>
+<td>창 길이(보통 n_fft 이하)</td>
+<td>400 (25ms)</td>
+</tr>
+<tr>
+<td><code>hop_length</code></td>
+<td>다음 프레임까지 미는 샘플 수</td>
+<td>160 (10ms)</td>
+</tr>
+<tr>
+<td><code>window</code></td>
+<td>곱하는 창 함수</td>
+<td>Hann</td>
+</tr>
+</tbody></table>
+<p>홉이 창보다 짧으므로 프레임이 서로 겹친다. 프레임 수는 대략 <code>1 + 샘플 수 ÷ hop</code>(가운데 맞춤 패딩을 할 때)이다. 16kHz 1초, hop 160 이면 1 + 16000/160 = 101 프레임이고, 1초에 약 100 프레임이 나오는 셈이다. 이 &quot;1초에 몇 프레임&quot;이 뒤에 나올 TTS·보코더의 시간 단위가 된다.</p>
+<p>STFT 결과를 시간(가로)·주파수(세로)·세기(색)로 그린 것이 <strong>스펙트로그램</strong>이다. 세기는 그대로 쓰면 큰 값 몇 개에 가려 작은 성분이 안 보이므로 보통 <strong>dB(로그)</strong> 로 바꿔 그린다.</p>
+<p><svg width="360" height="150" viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor"><rect x="30" y="10" width="320" height="110" stroke-opacity="0.5"/><path d="M30 110 C 80 108, 120 104, 170 106 S 260 100, 300 104" stroke-width="3"/><path d="M30 98 C 80 94, 120 86, 170 90 S 260 80, 300 86" stroke-width="2.5" stroke-opacity="0.8"/><path d="M30 86 C 80 80, 120 68, 170 74 S 260 60, 300 68" stroke-width="2" stroke-opacity="0.6"/><path d="M30 74 C 80 66, 120 50, 170 58 S 260 40, 300 50" stroke-width="1.5" stroke-opacity="0.4"/><g stroke-opacity="0.35"><line x1="305" y1="20" x2="305" y2="118"/><line x1="310" y1="25" x2="310" y2="118"/><line x1="315" y1="15" x2="315" y2="118"/><line x1="320" y1="22" x2="320" y2="118"/></g><text x="2" y="20" fill="currentColor" stroke="none" font-size="10">주파수</text><text x="300" y="140" fill="currentColor" stroke="none" font-size="10">시간 →</text><text x="40" y="140" fill="currentColor" stroke="none" font-size="10">유성음: 배음 줄무늬(F0 를 따라 함께 휨)</text><text x="290" y="12" fill="currentColor" stroke="none" font-size="9">무성음</text></svg></p>
+<p>스펙트로그램에서 읽을 수 있는 모양은 다음과 같다.</p>
+<ul>
+<li><strong>배음 줄무늬</strong>: 유성음 구간에는 F0 의 정수배에 가로 줄이 나란히 생기고, 억양이 오르면 줄무늬가 함께 위로 휜다.</li>
+<li><strong>넓게 퍼진 고역</strong>: &#39;ㅅ&#39; 같은 무성음은 줄무늬 없이 위쪽에 넓은 얼룩으로 보인다.</li>
+<li><strong>세로 줄</strong>: &#39;ㅂ&#39;·&#39;ㅌ&#39; 같은 파열음이나 클릭 잡음은 순간적으로 모든 주파수에 걸친 세로 줄이 된다.</li>
+<li><strong>가로로 계속되는 한 줄</strong>: 냉장고·전원 험(50/60Hz 와 그 배수) 같은 일정한 잡음이다.</li>
+</ul>
+<h2>위상과 되돌리기</h2>
+<p>STFT 의 각 빈은 복소수라 <strong>크기와 위상</strong>을 모두 갖는다. 크기와 위상이 다 있으면 <strong>역 STFT(ISTFT)</strong> 로 원래 파형을 거의 그대로 되돌릴 수 있다. 하지만 대부분의 음성 모델은 다루기 쉬운 <strong>크기(또는 멜 스펙트로그램)만</strong> 쓰고 위상은 버린다. 위상은 값이 -π~π 사이를 빙빙 돌아 규칙을 배우기 어렵기 때문이다.</p>
+<p>위상을 버린 스펙트로그램에서 소리를 다시 만들려면 위상을 <strong>추정</strong>해야 한다. 고전적인 방법인 <strong>Griffin-Lim</strong> 은 무작위 위상에서 시작해 STFT·ISTFT 를 반복하며 맞춰 가는데, 결과에 금속성의 &#39;찰찰&#39;거리는 소리가 남는다. 이 문제를 신경망으로 풀어 자연스러운 파형을 만드는 것이 7장의 <strong>보코더</strong>다.</p>
+<pre><code class="language-python">import librosa, numpy as np
+
+y, sr = librosa.load(&quot;voice.wav&quot;, sr=16000)
+S = librosa.stft(y, n_fft=512, hop_length=160, win_length=400, window=&quot;hann&quot;)
+print(S.shape)                      # (257, 프레임 수) — 복소수
+mag_db = librosa.amplitude_to_db(np.abs(S), ref=np.max)
+y_back = librosa.istft(S, hop_length=160, win_length=400)        # 위상까지 있어 거의 그대로
+y_gl = librosa.griffinlim(np.abs(S), hop_length=160, win_length=400)  # 크기만 → 위상 추정
+</code></pre>

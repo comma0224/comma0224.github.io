@@ -1,0 +1,96 @@
+<h2>게임 소리의 두 종류</h2>
+<p>게임 소리는 크게 둘이다. <strong>효과음</strong>(SFX, sound effect)은 공이 튕기는 소리, 벽돌이 깨지는 소리처럼 짧고 자주, 겹쳐서 난다. <strong>배경 음악</strong>(BGM)은 길고 한 번에 하나, 반복해서 흐른다. 둘은 요구가 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>비교</th>
+<th>효과음</th>
+<th>배경 음악</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>길이</td>
+<td>0.1~2초</td>
+<td>1~3분</td>
+</tr>
+<tr>
+<td>겹침</td>
+<td>같은 소리가 동시에 여러 개</td>
+<td>보통 하나</td>
+</tr>
+<tr>
+<td>중요한 것</td>
+<td>지연이 짧아야 한다(누른 순간 바로)</td>
+<td>끊김 없는 반복, 부드러운 전환</td>
+</tr>
+<tr>
+<td>알맞은 도구</td>
+<td>Web Audio API 의 버퍼 재생</td>
+<td><code>&lt;audio&gt;</code> 요소 또는 Web Audio</td>
+</tr>
+</tbody></table>
+<p>브라우저에서 소리를 내는 방법은 <code>&lt;audio&gt;</code> 요소(또는 <code>new Audio()</code>)와 <strong>Web Audio API</strong> 두 가지다(기본 API 소개는 web 05). <code>&lt;audio&gt;</code> 는 간단하지만 한 요소는 한 번에 한 소리만 낸다. 공이 벽돌 세 개를 빠르게 깨면 첫 소리가 끝나기 전에 다음 재생이 처음으로 되감기거나 무시된다. 재생 시작 지연도 일정하지 않다. 그래서 효과음은 Web Audio 로, 미리 풀어 둔(디코딩한) 소리를 필요할 때마다 새로 재생한다.</p>
+<h2>자동 재생 정책과 오디오 문맥</h2>
+<p>브라우저는 사용자가 페이지와 <strong>상호작용하기 전에는 소리를 내지 못하게</strong> 막는다(자동 재생 정책). 페이지를 열자마자 음악이 터져 나오는 것을 막기 위해서다. Web Audio 의 <code>AudioContext</code> 를 페이지 시작 때 만들면 <code>suspended</code>(멈춤) 상태로 시작하고, 클릭·키 입력 같은 <strong>사용자 동작 처리기 안에서</strong> <code>resume()</code> 을 불러야 소리가 난다.</p>
+<pre><code class="language-ts">const ac = new AudioContext();
+
+// 타이틀 화면의 &quot;시작&quot; 버튼 클릭 처리기 안에서
+startButton.addEventListener(&#39;click&#39;, async () =&gt; {
+  if (ac.state === &#39;suspended&#39;) await ac.resume();
+  change(playScene);
+});
+</code></pre>
+<p>게임은 대개 &quot;클릭해서 시작&quot; 화면이 있으므로 그 클릭에서 오디오를 깨우면 자연스럽다. 이 순서를 지키지 않으면 &quot;내 컴퓨터에선 소리가 나는데 처음 온 사람은 안 난다&quot; 같은 문제가 생긴다(개발자는 이미 페이지를 여러 번 클릭해 허용된 상태인 경우가 많다).</p>
+<h2>효과음: 미리 풀고, 매번 새 소스로</h2>
+<p>효과음 파일은 게임 시작 전에 받아서 <strong>디코딩</strong>(압축된 mp3·ogg 를 소리 샘플로 풀기)해 <code>AudioBuffer</code> 로 들고 있는다. 재생할 때마다 디코딩하면 첫 소리가 늦는다.</p>
+<pre><code class="language-ts">async function loadSound(url: string) {
+  const data = await (await fetch(url)).arrayBuffer();
+  return ac.decodeAudioData(data);
+}
+const sfx = { hit: await loadSound(&#39;/hit.ogg&#39;), brick: await loadSound(&#39;/brick.ogg&#39;) };
+
+function play(buf: AudioBuffer, volume = 1, rate = 1) {
+  const src = ac.createBufferSource();   // 재생할 때마다 새로
+  src.buffer = buf;
+  src.playbackRate.value = rate;
+  const g = ac.createGain();
+  g.gain.value = volume;
+  src.connect(g).connect(sfxBus);
+  src.start();
+}
+</code></pre>
+<p><code>AudioBufferSourceNode</code> 는 <strong>한 번만 <code>start</code> 할 수 있는</strong> 일회용이다. 같은 노드를 다시 <code>start</code> 하면 오류가 난다. 대신 만들기가 아주 싸므로 재생할 때마다 새로 만들고, 소리가 끝나면 브라우저가 알아서 정리한다. 무거운 것은 <code>AudioBuffer</code>(소리 데이터) 쪽이고, 이것은 한 번 만들어 계속 쓴다.</p>
+<p>같은 효과음을 똑같이 반복하면 기계적으로 들린다. 재생할 때마다 <code>playbackRate</code> 를 0.95~1.05 사이에서 조금씩 바꾸면 높낮이가 미세하게 달라져 훨씬 자연스럽다. 벽돌을 연속으로 깰 때 한 단계씩 높여 &quot;도-레-미&quot; 처럼 올라가게 하면 연속 콤보의 손맛이 된다.</p>
+<p>같은 소리가 한 프레임에 수십 번 겹치면(총알 20발이 동시에 맞음) 소리가 뭉개지고 갑자기 커져 귀가 아프다. 같은 소리는 <strong>짧은 간격(예: 30ms) 안에 한 번만</strong> 내거나, 동시에 나는 개수에 상한을 둔다.</p>
+<h2>볼륨은 버스로 묶는다</h2>
+<p>설정 화면에는 보통 &quot;전체 / 음악 / 효과음&quot; 볼륨이 따로 있다. 소리마다 볼륨을 곱하지 말고 <strong>게인 노드</strong>(GainNode)를 여러 단계로 이어 <strong>버스</strong>(bus, 여러 소리가 모여 지나는 길)를 만든다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  S1[효과음 소스들] --&gt; SB[효과음 게인]
+  S2[배경 음악 소스] --&gt; MB[음악 게인]
+  SB --&gt; M[전체 게인]
+  MB --&gt; M
+  M --&gt; D[스피커 ac.destination]
+</code></pre>
+<pre><code class="language-ts">const master = ac.createGain();  master.connect(ac.destination);
+const sfxBus = ac.createGain();  sfxBus.connect(master);
+const musicBus = ac.createGain(); musicBus.connect(master);
+</code></pre>
+<p>이러면 음악 볼륨 슬라이더는 <code>musicBus.gain</code> 하나만 바꾸면 되고, 지금 재생 중인 소리에도 바로 반영된다. 음소거는 <code>master.gain</code> 을 0 으로.</p>
+<p>볼륨 슬라이더 값을 그대로 게인에 넣으면 귀에는 고르지 않게 들린다. 사람 귀는 소리 크기를 비율(데시벨)로 느끼기 때문에, 슬라이더 앞부분에서 급하게 커지고 뒷부분은 거의 변화가 없다. 슬라이더 값을 제곱하거나(<code>gain = v * v</code>) 데시벨로 바꿔 넣으면 고르게 느껴진다.</p>
+<p>게인을 갑자기 바꾸면 &quot;딱&quot; 하는 잡음이 날 수 있다. 소리 파형이 순간 끊겨 생기는 것이다. <code>gain.setTargetAtTime(목표, ac.currentTime, 0.02)</code> 처럼 아주 짧은 시간에 걸쳐 바꾸면 잡음이 없다.</p>
+<p>볼륨·음소거 설정은 <code>localStorage</code> 에 저장해 다음 방문 때 그대로 쓴다(07 씬과 상태 관리의 try/catch 주의 그대로).</p>
+<h2>배경 음악과 전환</h2>
+<p>배경 음악은 반복이 기본이다. <code>&lt;audio loop&gt;</code> 나 Web Audio 의 <code>src.loop = true</code> 로 반복하는데, mp3 는 인코딩 방식 때문에 앞뒤에 아주 짧은 무음이 붙어 반복할 때 &quot;툭&quot; 끊김이 생길 수 있다. 끊김 없는 반복이 중요하면 ogg·wav 처럼 무음이 붙지 않는 형식을 쓰거나, Web Audio 의 <code>loopStart</code>·<code>loopEnd</code> 로 반복 구간을 정확히 지정한다. 브라우저마다 지원 형식이 다를 수 있으므로 대상 브라우저에서 재생되는 형식을 확인한다.</p>
+<p>씬이 바뀔 때 음악을 뚝 끊고 새 음악을 틀면 거칠게 들린다. 이전 음악 게인을 0 으로 1초에 걸쳐 내리고, 새 음악 게인을 0 에서 올리는 <strong>크로스페이드</strong>(crossfade)를 쓴다.</p>
+<pre><code class="language-ts">function crossfade(from: GainNode | null, to: GainNode, sec = 1) {
+  const t = ac.currentTime;
+  from?.gain.setValueAtTime(from.gain.value, t);
+  from?.gain.linearRampToValueAtTime(0, t + sec);
+  to.gain.setValueAtTime(0, t);
+  to.gain.linearRampToValueAtTime(1, t + sec);
+}
+</code></pre>
+<p>Web Audio 의 시간은 <code>ac.currentTime</code>(오디오 시계, 초)으로 예약한다. 게임 루프의 <code>setTimeout</code> 이나 rAF 시각과는 다른 시계라는 점을 기억한다. 오디오 시계는 소리 처리와 정확히 맞물려 있어 박자에 맞춘 재생에 알맞다.</p>
+<h2>멈춤·숨김·배려</h2>
+<p>게임을 일시 정지하면 소리도 멈춰야 한다. <code>ac.suspend()</code> 는 오디오 문맥 전체를 멈추고 <code>ac.resume()</code> 으로 이어서 낸다. 탭이 숨겨지면(<code>visibilitychange</code>, 01 게임 루프) rAF 는 멈추지만 소리는 계속 날 수 있다. 다른 탭을 보는데 게임 음악이 계속 흐르면 불편하므로 함께 멈춘다.</p>
+<p>소리 파일 크기도 신경 쓴다. 3분짜리 무손실 wav 는 30MB 가 넘는다. 배경 음악은 압축 형식(ogg·m4a 등)으로 수 MB 이내로, 효과음은 짧게 잘라 둔다. 첫 화면에 필요 없는 음악은 게임이 시작된 뒤 뒤에서 받아도 된다. 또 소리는 정보를 전하는 수단이기도 하므로(뒤에서 적이 온다는 발소리), 소리를 끄거나 들을 수 없는 사람을 위해 중요한 신호는 <strong>화면에도</strong> 보이게 한다(화면 가장자리 깜빡임, 글자 표시).</p>

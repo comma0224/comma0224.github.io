@@ -1,0 +1,212 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 Q-Net 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>SQL 의 분류와 DDL</h2>
+<p><strong>SQL</strong> 은 관계형 데이터베이스를 다루는 표준 언어다. 필기에서는 명령어가 어느 분류에 속하는지, 문법 틀과 실행 결과를 읽는 문제가 나온다. 깊은 내용은 db 과목, 더 많은 SQL 연습은 sqld 과목을 참고한다.</p>
+<table>
+<thead>
+<tr>
+<th>분류</th>
+<th>명령어</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>DDL(정의)</td>
+<td>CREATE · ALTER · DROP · TRUNCATE</td>
+</tr>
+<tr>
+<td>DML(조작)</td>
+<td>SELECT · INSERT · UPDATE · DELETE</td>
+</tr>
+<tr>
+<td>DCL(제어)</td>
+<td>GRANT · REVOKE · COMMIT · ROLLBACK · SAVEPOINT</td>
+</tr>
+</tbody></table>
+<p>(COMMIT·ROLLBACK·SAVEPOINT 를 TCL 로 따로 나누기도 한다.)</p>
+<pre><code class="language-sql">CREATE TABLE member (
+  id        BIGINT       PRIMARY KEY,
+  email     VARCHAR(100) NOT NULL UNIQUE,
+  nickname  VARCHAR(30)  NOT NULL,
+  grade     CHAR(1)      DEFAULT &#39;N&#39; CHECK (grade IN (&#39;N&#39;, &#39;V&#39;)),
+  team_id   BIGINT,
+  FOREIGN KEY (team_id) REFERENCES team(id) ON DELETE SET NULL
+);
+
+ALTER TABLE member ADD joined_at DATE;
+DROP TABLE member CASCADE;
+</code></pre>
+<ul>
+<li>제약 조건: <code>PRIMARY KEY</code>, <code>NOT NULL</code>, <code>UNIQUE</code>, <code>DEFAULT</code>, <code>CHECK</code>, <code>FOREIGN KEY ... REFERENCES</code></li>
+<li>참조된 행을 지울 때의 동작: <code>CASCADE</code>(같이 삭제), <code>SET NULL</code>(외래키를 NULL 로), <code>RESTRICT</code>·<code>NO ACTION</code>(참조하는 행이 있으면 거부)</li>
+<li><code>DROP TABLE ... CASCADE</code> 는 그 테이블을 참조하는 다른 객체(뷰·제약)까지 함께 지우고, <code>RESTRICT</code> 는 참조하는 객체가 있으면 지우지 않는다</li>
+<li><code>ALTER TABLE</code> 로 칼럼을 추가(ADD)·변경(MODIFY·ALTER)·삭제(DROP)한다</li>
+<li><code>DELETE</code> 는 행을 지우는 DML 이라 조건을 줄 수 있고 롤백할 수 있다. <code>TRUNCATE</code> 는 테이블의 모든 행을 한 번에 비우는 DDL, <code>DROP</code> 은 테이블 구조까지 없앤다</li>
+</ul>
+<p><strong>뷰</strong>(View)는 하나 이상의 기본 테이블에서 유도한 <strong>가상 테이블</strong>이다. 특징: 저장 공간을 따로 차지하지 않는다(정의만 저장), 사용자에게 필요한 데이터만 보여 줘 <strong>보안</strong>과 <strong>논리적 독립성</strong>에 도움이 된다, 뷰 위에 또 뷰를 만들 수 있다, 기본 테이블이 지워지면 뷰도 지워진다, <strong>ALTER 로 뷰 정의를 바꿀 수 없어</strong> 지우고(DROP) 다시 만든다(시험이 따르는 표준 SQL 기준 — 실제 DBMS 중에는 <code>CREATE OR REPLACE VIEW</code>·<code>ALTER VIEW</code> 를 지원하는 것도 있다), 뷰를 통한 삽입·수정·삭제에는 제약이 있다, 뷰에는 인덱스를 만들 수 없다.</p>
+<h2>SELECT 와 DML</h2>
+<p>SELECT 의 문법 틀과 <strong>실행 순서</strong>를 함께 기억한다.</p>
+<pre><code class="language-sql">SELECT   team_id, COUNT(*) AS cnt          -- 5
+FROM     member                            -- 1
+WHERE    grade = &#39;V&#39;                       -- 2
+GROUP BY team_id                           -- 3
+HAVING   COUNT(*) &gt;= 2                     -- 4
+ORDER BY cnt DESC;                         -- 6
+</code></pre>
+<p>실행 순서는 <strong>FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY</strong> 다. 그래서 <code>WHERE</code> 에는 집계 함수를 쓸 수 없고(아직 묶기 전), 그룹에 대한 조건은 <code>HAVING</code> 에 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>문법</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>DISTINCT</code></td>
+<td>중복 행 제거</td>
+</tr>
+<tr>
+<td><code>BETWEEN a AND b</code></td>
+<td>a 이상 b 이하(양 끝 포함)</td>
+</tr>
+<tr>
+<td><code>IN (…)</code></td>
+<td>목록 중 하나</td>
+</tr>
+<tr>
+<td><code>LIKE &#39;김%&#39;</code></td>
+<td><code>%</code> 는 0개 이상 아무 문자, <code>_</code> 는 정확히 한 글자</td>
+</tr>
+<tr>
+<td><code>IS NULL</code></td>
+<td>NULL 비교(<code>= NULL</code> 은 어떤 행에서도 참이 되지 않음)</td>
+</tr>
+<tr>
+<td><code>ORDER BY 칼럼 DESC</code></td>
+<td>내림차순(기본은 ASC 오름차순)</td>
+</tr>
+<tr>
+<td>집계 함수</td>
+<td>COUNT · SUM · AVG · MAX · MIN — <code>COUNT(*)</code> 는 모든 행, <code>COUNT(칼럼)</code> 은 NULL 이 아닌 행만</td>
+</tr>
+</tbody></table>
+<p>DML 의 나머지 세 명령:</p>
+<pre><code class="language-sql">INSERT INTO member (id, email, nickname) VALUES (1, &#39;a@x.kr&#39;, &#39;콤마&#39;);
+UPDATE member SET grade = &#39;V&#39; WHERE id = 1;
+DELETE FROM member WHERE id = 1;
+</code></pre>
+<p><code>UPDATE</code>·<code>DELETE</code> 에 <code>WHERE</code> 를 빠뜨리면 모든 행이 바뀌거나 지워진다.</p>
+<p><strong>조인</strong>은 두 테이블을 공통 칼럼으로 잇는다. <code>INNER JOIN</code> 은 양쪽에 짝이 있는 행만, <code>LEFT OUTER JOIN</code> 은 왼쪽 테이블의 모든 행(짝이 없으면 오른쪽 칼럼은 NULL), <code>RIGHT</code>·<code>FULL OUTER JOIN</code> 도 같은 원리다. 같은 이름의 칼럼으로 자동으로 잇는 것이 <code>NATURAL JOIN</code>, 모든 조합을 만드는 것이 <code>CROSS JOIN</code>(교차곱)이다. 조건이 <code>=</code> 인 조인을 <strong>동등 조인</strong>(Equi Join), 그 밖의 비교(<code>&lt;</code>, <code>BETWEEN</code>)를 쓰면 <strong>비동등 조인</strong>이라 한다.</p>
+<p><strong>서브쿼리</strong>는 쿼리 안의 쿼리다. <code>WHERE id IN (SELECT …)</code> 처럼 여러 행이 나오면 <code>IN</code>·<code>ANY</code>·<code>ALL</code>·<code>EXISTS</code> 와 함께 쓴다.</p>
+<p><strong>집합 연산자</strong>는 두 SELECT 결과를 합친다: <code>UNION</code>(합집합, 중복 제거), <code>UNION ALL</code>(중복 포함), <code>INTERSECT</code>(교집합), <code>EXCEPT</code>·<code>MINUS</code>(차집합).</p>
+<h2>DCL 과 권한</h2>
+<pre><code class="language-sql">GRANT SELECT, INSERT ON member TO staff_user WITH GRANT OPTION;
+REVOKE INSERT ON member FROM staff_user CASCADE;
+</code></pre>
+<ul>
+<li><code>GRANT 권한 ON 객체 TO 사용자</code> 로 주고, <code>REVOKE 권한 ON 객체 FROM 사용자</code> 로 빼앗는다</li>
+<li><code>WITH GRANT OPTION</code>: 받은 권한을 다른 사용자에게 다시 줄 수 있게 함</li>
+<li><code>REVOKE ... CASCADE</code>: 그 사용자가 다른 사람에게 다시 준 권한까지 함께 회수</li>
+<li>권한 종류: SELECT·INSERT·UPDATE·DELETE·ALTER·INDEX·ALL 등. 사용자 등급 권한(DBA·RESOURCE·CONNECT)도 있다</li>
+</ul>
+<p>DB 에 저장해 두고 이름으로 부르는 SQL 묶음으로는 <strong>저장 프로시저</strong>(여러 SQL 을 묶어 호출, 결과 반환은 선택), <strong>사용자 정의 함수</strong>(값 하나를 반드시 반환, SQL 식 안에서 사용), <strong>트리거</strong>(INSERT·UPDATE·DELETE 같은 이벤트가 일어나면 <strong>자동으로</strong> 실행)가 있다. 트리거 안에서는 보통 COMMIT·ROLLBACK 같은 트랜잭션 제어문을 쓸 수 없다.</p>
+<h2>트랜잭션과 ACID</h2>
+<p><strong>트랜잭션</strong>은 데이터베이스의 상태를 바꾸는 하나의 논리적 작업 단위다. &quot;A 계좌에서 1만 원 빼기 + B 계좌에 1만 원 넣기&quot;는 둘 다 되거나 둘 다 안 되어야 하므로 한 트랜잭션이다.</p>
+<table>
+<thead>
+<tr>
+<th>특성</th>
+<th>뜻</th>
+<th>관련 기능</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>원자성(Atomicity)</td>
+<td>모두 반영되거나 하나도 반영되지 않음(All or Nothing)</td>
+<td>COMMIT·ROLLBACK, 회복</td>
+</tr>
+<tr>
+<td>일관성(Consistency)</td>
+<td>실행 전후 DB 가 무결성 제약을 지키는 일관된 상태</td>
+<td>무결성 제약</td>
+</tr>
+<tr>
+<td>독립성·격리성(Isolation)</td>
+<td>실행 중인 트랜잭션의 중간 결과를 다른 트랜잭션이 볼 수 없음</td>
+<td>병행 제어(로킹)</td>
+</tr>
+<tr>
+<td>지속성(Durability)</td>
+<td>완료(COMMIT)된 결과는 장애가 나도 영구히 남음</td>
+<td>로그·회복</td>
+</tr>
+</tbody></table>
+<p>트랜잭션의 <strong>상태</strong>는 다섯 가지다.</p>
+<pre><code class="language-mermaid">stateDiagram-v2
+  [*] --&gt; 활동
+  활동 --&gt; 부분완료: 마지막 연산 실행
+  활동 --&gt; 실패: 오류
+  부분완료 --&gt; 완료: COMMIT
+  부분완료 --&gt; 실패: 오류
+  실패 --&gt; 철회: ROLLBACK
+  완료 --&gt; [*]
+  철회 --&gt; [*]
+</code></pre>
+<p><strong>부분 완료</strong>는 마지막 연산까지 실행했지만 아직 COMMIT 하기 전, <strong>철회</strong>(Aborted)는 실패해 ROLLBACK 한 상태다. <code>SAVEPOINT 이름</code> 을 두면 <code>ROLLBACK TO 이름</code> 으로 그 지점까지만 되돌릴 수 있다.</p>
+<h2>병행 제어와 회복</h2>
+<p>여러 트랜잭션이 동시에 실행될 때 생기는 문제는 <strong>갱신 분실</strong>(Lost Update — 한쪽 수정이 다른 쪽 수정에 덮임), <strong>오손 읽기</strong>(Dirty Read — 커밋 안 된 값을 읽음), <strong>모순성</strong>(일관성 없는 값을 읽음), <strong>연쇄 복귀</strong>(Cascading Rollback — 한 트랜잭션의 철회가 그 값을 읽은 다른 트랜잭션까지 철회시킴)다. 이를 막는 것이 <strong>병행 제어</strong>(동시성 제어)다.</p>
+<table>
+<thead>
+<tr>
+<th>기법</th>
+<th>핵심</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>로킹(Locking)</td>
+<td>데이터에 잠금을 걸어 한 번에 하나만 접근. 공유 잠금(읽기)·배타 잠금(쓰기)</td>
+</tr>
+<tr>
+<td>2단계 로킹(2PL)</td>
+<td><strong>확장 단계</strong>(잠금만 획득) → <strong>축소 단계</strong>(해제만). 직렬 가능성 보장, 교착 상태는 생길 수 있음</td>
+</tr>
+<tr>
+<td>타임스탬프 순서</td>
+<td>시작 시각 순서대로 처리 순서를 정함. 교착 상태 없음</td>
+</tr>
+<tr>
+<td>낙관적 검증</td>
+<td>일단 실행하고 끝날 때 충돌 여부를 검증</td>
+</tr>
+<tr>
+<td>다중 버전(MVCC)</td>
+<td>데이터의 여러 버전을 두어 읽기가 쓰기를 기다리지 않음</td>
+</tr>
+</tbody></table>
+<p><strong>로킹 단위</strong>가 크면(테이블·데이터베이스 전체) 잠금 수가 적어 관리가 쉽지만 병행성이 낮고, 작으면(행·필드) 병행성은 높지만 잠금 관리 부담이 크다.</p>
+<p><strong>회복</strong>(Recovery)은 장애가 났을 때 DB 를 장애 전 일관된 상태로 되돌리는 것이다. 로그를 이용해 <strong>REDO</strong>(완료된 트랜잭션을 다시 실행 — 지속성)와 <strong>UNDO</strong>(완료 못 한 트랜잭션을 취소 — 원자성)를 한다.</p>
+<table>
+<thead>
+<tr>
+<th>회복 기법</th>
+<th>방식</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>지연 갱신</td>
+<td>트랜잭션이 부분 완료될 때까지 DB 에 반영을 미룸 → 장애 시 REDO 만 필요</td>
+</tr>
+<tr>
+<td>즉시 갱신</td>
+<td>실행 중에도 바로 DB 에 반영 → 장애 시 REDO 와 UNDO 모두 필요</td>
+</tr>
+<tr>
+<td>검사점(Checkpoint)</td>
+<td>일정 시점을 기록해 그 이후 로그만 보고 회복</td>
+</tr>
+<tr>
+<td>그림자 페이징</td>
+<td>로그 없이 그림자 페이지 테이블을 두고 장애 시 그것으로 교체</td>
+</tr>
+</tbody></table>
+<p>분산 데이터베이스는 여러 곳에 흩어진 데이터를 하나처럼 쓰게 한다. 목표인 <strong>투명성</strong>은 위치(어디 있는지 몰라도 됨), 분할(나뉘어 있어도 하나처럼), 중복(복제본이 있어도 하나처럼), 병행(동시에 써도 결과가 맞음), 장애(일부가 고장 나도 처리) 투명성이다.</p>

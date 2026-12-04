@@ -1,0 +1,175 @@
+<h2>빠른 입력</h2>
+<p>파이썬의 <code>input()</code> 은 편하지만 줄마다 여러 일을 해서 느리다. 입력이 10^5 줄을 넘으면 읽기만으로 시간이 꽤 든다. 실전에서는 <code>sys.stdin</code> 을 쓴다.</p>
+<pre><code class="language-python">import sys
+input = sys.stdin.readline        # 이후 input() 은 빠른 판
+
+n = int(input())                  # int 는 끝의 줄바꿈을 알아서 무시한다
+a = list(map(int, input().split()))
+name = input().rstrip()           # 문자열은 끝의 &#39;\n&#39; 을 직접 떼야 한다
+</code></pre>
+<p><code>readline</code> 은 줄 끝의 <code>&#39;\n&#39;</code> 까지 돌려준다. <code>int()</code>·<code>split()</code> 은 공백을 무시하므로 괜찮지만, <strong>문자열 한 줄을 그대로 쓸 때는 <code>rstrip()</code></strong> 을 붙여야 한다. 빼먹으면 길이가 1 늘고 비교가 틀린다.</p>
+<p>입력 전체를 한 번에 읽어 토큰으로 나누는 방법도 있다. 줄 구분이 중요하지 않은 숫자 입력에 가장 빠르다.</p>
+<pre><code class="language-python">import sys
+data = sys.stdin.buffer.read().split()   # 바이트 토큰 목록
+n = int(data[0])
+a = list(map(int, data[1:1 + n]))
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>쓰는 곳</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>sys.stdin.readline</code></td>
+<td>줄마다 모양이 다른 입력</td>
+<td>문자열은 <code>rstrip()</code></td>
+</tr>
+<tr>
+<td><code>sys.stdin.read().split()</code></td>
+<td>숫자만 잔뜩</td>
+<td>줄 구분이 사라짐, 위치를 직접 셈</td>
+</tr>
+<tr>
+<td><code>input()</code></td>
+<td>입력이 작을 때</td>
+<td>큰 입력에서 느림</td>
+</tr>
+</tbody></table>
+<h2>빠른 출력</h2>
+<p><code>print</code> 를 10^5 번 부르는 것도 느리다. 답을 리스트에 모았다가 한 번에 낸다.</p>
+<pre><code class="language-python">out = []
+for x in answers:
+    out.append(str(x))
+print(&#39;\n&#39;.join(out))             # 한 번만 출력
+
+print(*a)                          # 리스트를 공백으로 이어 한 줄: 1 2 3
+sys.stdout.write(&#39; &#39;.join(map(str, a)) + &#39;\n&#39;)
+</code></pre>
+<p><code>join</code> 은 문자열만 받으므로 숫자는 <code>str</code> 로 바꿔야 한다. <code>print(*a)</code> 는 짧고 편하지만 원소가 아주 많으면 <code>join</code> 쪽이 낫다. 소수점 자리를 맞출 때는 <code>f&#39;{x:.3f}&#39;</code> 처럼 형식을 쓴다.</p>
+<h2>collections — deque · Counter · defaultdict</h2>
+<table>
+<thead>
+<tr>
+<th>도구</th>
+<th>하는 일</th>
+<th>대표 연산</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>deque</code></td>
+<td>양쪽 끝에서 넣고 빼기 O(1)</td>
+<td><code>append</code>·<code>appendleft</code>·<code>pop</code>·<code>popleft</code></td>
+</tr>
+<tr>
+<td><code>Counter</code></td>
+<td>개수 세기</td>
+<td><code>Counter(s)[&#39;a&#39;]</code>, <code>most_common(k)</code></td>
+</tr>
+<tr>
+<td><code>defaultdict</code></td>
+<td>없는 키에 기본값</td>
+<td><code>defaultdict(list)</code>, <code>defaultdict(int)</code></td>
+</tr>
+</tbody></table>
+<pre><code class="language-python">from collections import deque, Counter, defaultdict
+q = deque([1, 2, 3]); q.popleft()         # BFS 의 큐
+c = Counter(&#39;banana&#39;)                      # {&#39;a&#39;: 3, &#39;n&#39;: 2, &#39;b&#39;: 1}
+g = defaultdict(list); g[1].append(2)     # 인접 리스트
+</code></pre>
+<p><code>Counter</code> 에 없는 키를 읽으면 0 이 나오고 키가 생기지 않는다. <code>defaultdict</code> 는 없는 키를 <strong>읽기만 해도</strong> 키가 생긴다는 점이 다르다 — 반복 중에 읽기만 해도 크기가 바뀔 수 있다.</p>
+<h2>heapq · bisect</h2>
+<p><code>heapq</code> 는 리스트를 <strong>최소 힙</strong>으로 다룬다. 가장 작은 값을 O(log n) 에 꺼낸다. 최대 힙이 필요하면 부호를 뒤집어 넣는다. 튜플을 넣으면 첫 칸부터 비교한다.</p>
+<pre><code class="language-python">import heapq
+h = []
+heapq.heappush(h, (3, &#39;c&#39;)); heapq.heappush(h, (1, &#39;a&#39;))
+heapq.heappop(h)                   # (1, &#39;a&#39;)
+heapq.heappush(h, -5)              # 최대 힙은 -값으로 (서로 다른 모양을 한 힙에 섞지 않는다)
+</code></pre>
+<p><code>bisect</code> 는 <strong>정렬된 리스트</strong>에서 넣을 자리를 O(log n) 에 찾는다. <code>bisect_left</code> 는 같은 값의 왼쪽, <code>bisect_right</code> 는 오른쪽 자리를 준다. 둘의 차가 그 값의 개수다.</p>
+<pre><code class="language-python">from bisect import bisect_left, bisect_right
+a = [1, 2, 2, 2, 5]
+bisect_left(a, 2), bisect_right(a, 2)    # (1, 4) → 2 는 3개
+bisect_left(a, 3)                         # 4: 3 이상인 첫 자리
+</code></pre>
+<h2>itertools · functools · math</h2>
+<table>
+<thead>
+<tr>
+<th>도구</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>itertools.permutations(a, r)</code></td>
+<td>순열 — r 개를 순서 있게</td>
+</tr>
+<tr>
+<td><code>itertools.combinations(a, r)</code></td>
+<td>조합 — r 개를 순서 없이</td>
+</tr>
+<tr>
+<td><code>itertools.product(a, repeat=k)</code></td>
+<td>중복 순열 — 각 자리 독립</td>
+</tr>
+<tr>
+<td><code>itertools.accumulate(a)</code></td>
+<td>누적 합</td>
+</tr>
+<tr>
+<td><code>functools.cache</code></td>
+<td>함수 결과 기억(메모이제이션)</td>
+</tr>
+<tr>
+<td><code>math.gcd</code>·<code>math.lcm</code>·<code>math.isqrt</code>·<code>math.comb</code></td>
+<td>최대공약수·최소공배수·정수 제곱근·조합 수</td>
+</tr>
+</tbody></table>
+<p><code>math.isqrt(n)</code> 은 정수 제곱근을 정확히 준다. <code>int(n ** 0.5)</code> 는 큰 수에서 부동소수 오차로 1 틀릴 수 있다.</p>
+<h2>자주 밟는 함정</h2>
+<pre><code class="language-python">grid = [[0] * 3] * 2       # 같은 줄 하나를 두 번 가리킴
+grid[0][0] = 1             # grid == [[1, 0, 0], [1, 0, 0]]
+grid = [[0] * 3 for _ in range(2)]   # 줄마다 새 리스트
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>함정</th>
+<th>증상</th>
+<th>고치는 법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>[[0]*m]*n</code></td>
+<td>한 칸을 바꾸면 모든 줄이 바뀜</td>
+<td>리스트 컴프리헨션</td>
+</tr>
+<tr>
+<td><code>b = a</code></td>
+<td>복사가 아니라 같은 리스트</td>
+<td><code>a[:]</code>, 중첩이면 <code>copy.deepcopy</code> 또는 줄마다 복사</td>
+</tr>
+<tr>
+<td>재귀 깊이</td>
+<td>1000단계 근처에서 <code>RecursionError</code></td>
+<td><code>sys.setrecursionlimit</code> 또는 반복문으로</td>
+</tr>
+<tr>
+<td><code>-7 // 2</code></td>
+<td>-3 이 아니라 -4(아래로 내림)</td>
+<td>0 쪽 몫이 필요하면 <code>-(7 // 2)</code> 처럼 부호를 따로(<code>int(a / b)</code> 는 큰 수에서 부동소수 오차)</td>
+</tr>
+<tr>
+<td><code>round(2.5)</code></td>
+<td>3 이 아니라 2(짝수 쪽 반올림)</td>
+<td>사사오입이 필요하면 직접 계산</td>
+</tr>
+<tr>
+<td>기본 인자 <code>def f(a=[])</code></td>
+<td>호출끼리 리스트를 같이 씀</td>
+<td><code>a=None</code> 후 안에서 새로</td>
+</tr>
+</tbody></table>
+<p>재귀 한도는 기본값이 1000 근처라(글 쓴 때 2026 기준 CPython) 깊이 10^5 의 DFS 는 한도를 늘려야 한다. 늘려도 실제 스택 메모리가 모자라 프로그램이 죽을 수 있어, 깊이가 큰 그래프는 반복문(스택 리스트)으로 바꾸는 편이 안전하다. 이 함정들은 py 과목에서 문법으로 다뤘고, 여기서는 &quot;채점에서 틀리는 원인&quot;으로 기억해 둔다.</p>

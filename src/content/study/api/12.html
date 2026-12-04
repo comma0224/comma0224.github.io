@@ -1,0 +1,164 @@
+<h2>묻기(폴링)와 알려 주기(웹훅)</h2>
+<p>어떤 일이 끝났는지 알아내는 방법은 두 가지다. 내가 계속 <strong>물어보거나</strong>(폴링), 상대가 끝났을 때 <strong>알려 주거나</strong>(웹훅).</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>폴링</th>
+<th>웹훅</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>모양</td>
+<td>내가 <code>GET /jobs/12</code> 를 주기적으로</td>
+<td>상대가 내 주소로 <code>POST /webhooks/mail</code></td>
+</tr>
+<tr>
+<td>알게 되는 때</td>
+<td>묻는 간격만큼 늦게</td>
+<td>거의 바로</td>
+</tr>
+<tr>
+<td>헛걸음</td>
+<td>바뀐 게 없어도 계속 묻는다</td>
+<td>일이 있을 때만</td>
+</tr>
+<tr>
+<td>필요한 것</td>
+<td>부를 수 있으면 됨</td>
+<td>밖에서 닿는 내 주소, 서명 확인, 중복 처리</td>
+</tr>
+<tr>
+<td>놓쳤을 때</td>
+<td>다음에 물으면 된다</td>
+<td>상대의 재전송에 기댄다</td>
+</tr>
+</tbody></table>
+<p>웹훅은 서버와 서버 사이의 방법이다. 브라우저 화면이 서버의 변화를 알고 싶을 때는 폴링·SSE·WebSocket 중에서 고른다. 예시 서비스의 알림처럼 &#39;안 읽은 수&#39; 만 가끔 물으면 되는 일에는 짧은 폴링이 가장 단순하고 튼튼하다. 계속 붙어 있는 연결은 끊김·재연결 처리가 쌓이기 때문이다.</p>
+<p>웹훅을 받더라도 폴링을 완전히 버리지는 않는다. 웹훅은 빠지는 일이 있으므로, 중요한 상태는 가끔 직접 조회해 맞춰 보는 <strong>맞추기 작업</strong>(reconciliation)을 함께 둔다.</p>
+<h2>웹훅을 받는 쪽</h2>
+<p>외부 메일 발송 회사가 &#39;반송(bounce)·스팸 신고&#39; 를 웹훅으로 알려 준다고 하자. 받는 끝점은 다음 순서로 만든다(기본 원리는 web 12).</p>
+<pre><code class="language-java">@PostMapping(&quot;/webhooks/mail&quot;)
+ResponseEntity&lt;Void&gt; mail(@RequestBody byte[] raw,
+                          @RequestHeader(&quot;X-Signature&quot;) String sig,
+                          @RequestHeader(&quot;X-Timestamp&quot;) long ts) {
+    if (Math.abs(now() - ts) &gt; 300) return ResponseEntity.status(400).build();     // 오래된 것 거절
+    if (!Hmac.verify(secret, ts + &quot;.&quot; + new String(raw, UTF_8), sig))              // 원본 바이트로 서명 확인
+        return ResponseEntity.status(401).build();
+    Event e = json.read(raw, Event.class);
+    if (!seen.addIfAbsent(e.id())) return ResponseEntity.ok().build();             // 이미 처리한 알림
+    queue.add(e);                                                                  // 무거운 일은 뒤에서
+    return ResponseEntity.ok().build();                                            // 빨리 2xx
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>까닭</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>서명은 <strong>받은 원본 바이트</strong>로 확인</td>
+<td>JSON 을 객체로 읽었다 다시 쓰면 공백·순서가 바뀌어 서명이 안 맞는다</td>
+</tr>
+<tr>
+<td>서명에 시각을 넣고 오래된 것은 거절</td>
+<td>훔친 알림을 나중에 다시 보내는 재전송 공격을 막는다</td>
+</tr>
+<tr>
+<td>서명 비교는 시간이 일정한 비교</td>
+<td>글자마다 일찍 멈추는 비교는 시간 차이로 서명을 맞혀 갈 틈을 준다</td>
+</tr>
+<tr>
+<td>알림 id 로 한 번만</td>
+<td>보내는 쪽은 실패하면 다시 보낸다 — 같은 알림이 여러 번 온다(09 목차)</td>
+</tr>
+<tr>
+<td>빨리 2xx, 처리는 뒤에서</td>
+<td>보내는 쪽의 시간 제한(몇 초)을 넘기면 실패로 보고 또 보낸다</td>
+</tr>
+<tr>
+<td>순서를 믿지 않기</td>
+<td>&#39;배달됨&#39; 뒤에 &#39;보냄&#39; 이 올 수 있다. 시각이나 버전을 보고, 필요하면 상태를 다시 조회</td>
+</tr>
+</tbody></table>
+<p>반송 알림을 받으면 그 주소로는 더 보내지 않게 표시한다. 반송된 주소에 계속 보내면 메일 회사가 내 발송 평판을 낮춰 정상 메일까지 스팸함으로 간다(web 13).</p>
+<h2>웹훅을 보내는 쪽</h2>
+<p>내가 API 를 내주는 쪽이고 다른 개발자에게 이벤트를 알려 주려 한다면, 받는 쪽 규칙을 거꾸로 지켜 준다.</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;evt_01JB8Z3K&quot;,
+  &quot;type&quot;: &quot;post.created&quot;,
+  &quot;createdAt&quot;: &quot;2026-10-23T09:30:00Z&quot;,
+  &quot;data&quot;: { &quot;postId&quot;: 42 }
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>결정</th>
+<th>흔한 선택</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>본문</td>
+<td>알림 id·종류·시각 + 작은 <code>data</code>. 자원 전체 대신 id 만 주고 받는 쪽이 API 로 최신을 조회하게 하면 순서 문제와 노출이 준다</td>
+</tr>
+<tr>
+<td>서명</td>
+<td>구독마다 비밀을 주고 <code>HMAC(비밀, 시각 + &quot;.&quot; + 본문)</code> 을 헤더로</td>
+</tr>
+<tr>
+<td>재시도</td>
+<td>2xx 가 아니면 지수 백오프로 몇 시간~하루에 걸쳐 여러 번. 계속 실패하면 구독을 멈추고 알린다</td>
+</tr>
+<tr>
+<td>시간 제한</td>
+<td>받는 쪽이 느려도 내 작업자가 묶이지 않게 몇 초</td>
+</tr>
+<tr>
+<td>기록</td>
+<td>보낸 알림·응답 코드를 남겨 받는 쪽이 &#39;다시 보내기&#39; 를 누를 수 있게</td>
+</tr>
+</tbody></table>
+<p>받는 주소를 사용자가 입력하게 할 때는 <strong>SSRF</strong>(sec 07)를 조심한다. 누군가 받는 주소로 <code>http://localhost:8080/master/…</code> 나 내부 망 주소를 넣으면 내 서버가 내부를 대신 두드리게 된다. 주소를 저장할 때와 보낼 때 모두 내부·사설 IP 로 풀리는 주소를 막고, 넘겨주기(3xx)를 따라가지 않는다.</p>
+<h2>외부 API 연동의 뼈대</h2>
+<p>외부 API 를 부르는 코드는 앞 목차들의 결정을 한곳에 모은 <strong>어댑터</strong>로 둔다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  S[내 서비스] --&gt; A[&quot;외부 어댑터 한 클래스&quot;]
+  A --&gt; T[&quot;시간 제한·재시도(한 층)&quot;]
+  A --&gt; R[&quot;내 속도 한도·같은 요청 합치기&quot;]
+  A --&gt; X[&quot;응답 → 내 모양 번역·오류 번역&quot;]
+  A --&gt; DB[(&quot;저장: 받은 값 + 받은 시각&quot;)]
+  A --&gt; E[외부 API]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>목차</th>
+<th>어댑터에서 하는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>01·08</td>
+<td>외부 모양을 내 모양으로 바꾼다. 쓰는 칸만 너그럽게 읽는다</td>
+</tr>
+<tr>
+<td>06</td>
+<td>외부 오류를 내 이유 코드로. 외부 401 은 내 설정 문제</td>
+</tr>
+<tr>
+<td>09</td>
+<td>재시도는 여기서만, 부작용 있는 호출은 멱등 키</td>
+</tr>
+<tr>
+<td>10</td>
+<td>외부 한도 아래로, 같은 대상 동시 조회는 한 번</td>
+</tr>
+<tr>
+<td>저장</td>
+<td>받은 값을 DB 에 두고 일정 시간 안에는 다시 부르지 않는다. 점검 중이면 저장값 + 표시</td>
+</tr>
+</tbody></table>
+<p>여러 외부 호출이 서로 기다릴 필요가 없다면 <strong>나란히</strong> 부른다. 캐릭터 정보 다섯 부분을 차례로 부르면 다섯 배 기다리지만, 가상 스레드 같은 가벼운 스레드로 동시에 부르면 가장 느린 하나만큼만 기다린다. 이때도 외부 한도를 넘지 않게 동시 수에 상한을 둔다.</p>
+<p>마지막으로 <strong>실패를 가둔다.</strong> 외부 하나가 느려졌다고 내 사이트 전체가 느려지면 안 된다. 시간 제한, 회로 차단기(09 목차), 외부 호출에 쓰는 스레드·연결 수의 상한이 그 칸막이다. 외부가 죽어도 저장된 값으로 화면이 뜨고, 외부에 기대지 않는 기능은 아무 영향이 없게 만드는 것이 연동 설계의 끝이다.</p>

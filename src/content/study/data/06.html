@@ -1,0 +1,205 @@
+<h2>이어 붙이기와 맞춰 합치기</h2>
+<p>데이터는 여러 표에 나뉘어 있는 경우가 많다. 합치는 방법은 크게 둘이다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>함수</th>
+<th>언제</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>이어 붙이기</td>
+<td><code>pd.concat</code></td>
+<td>같은 모양의 표를 위아래로 쌓을 때</td>
+<td>10월 로그 + 11월 로그</td>
+</tr>
+<tr>
+<td>맞춰 합치기</td>
+<td><code>pd.merge</code></td>
+<td>공통 칸(키)으로 옆에 붙일 때</td>
+<td>사용 기록 + 회원 등급</td>
+</tr>
+</tbody></table>
+<p><code>concat</code> 은 칸 이름을 기준으로 쌓는다. 한쪽에만 있는 칸은 다른 쪽 행에서 빈칸이 된다. 또 원래 인덱스를 그대로 가져오므로 0, 1, 0, 1 처럼 겹친다. 새로 번호를 매기려면 <code>ignore_index=True</code> 를 준다.</p>
+<pre><code class="language-python">oct_log = pd.read_csv(&quot;usage_10.csv&quot;)
+nov_log = pd.read_csv(&quot;usage_11.csv&quot;)
+log = pd.concat([oct_log, nov_log], ignore_index=True)
+</code></pre>
+<p>달마다 파일의 칸 이름이 조금씩 다르면(<code>user</code> 와 <code>user_id</code>) 칸이 따로 생기고 빈칸이 가득 찬다. 쌓은 뒤에는 칸 목록과 빈칸 수를 확인한다.</p>
+<h2>merge 의 네 가지 방식</h2>
+<p>이 목차에서는 다음 두 표를 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>members: user</th>
+<th>grade</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>a</td>
+<td>MEMBER</td>
+</tr>
+<tr>
+<td>b</td>
+<td>STAFF</td>
+</tr>
+<tr>
+<td>c</td>
+<td>MEMBER</td>
+</tr>
+<tr>
+<td>d</td>
+<td>MEMBER</td>
+</tr>
+</tbody></table>
+<table>
+<thead>
+<tr>
+<th>visits: user</th>
+<th>tool</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>a</td>
+<td>메모</td>
+</tr>
+<tr>
+<td>a</td>
+<td>달력</td>
+</tr>
+<tr>
+<td>b</td>
+<td>메모</td>
+</tr>
+<tr>
+<td>e</td>
+<td>메모</td>
+</tr>
+<tr>
+<td>a</td>
+<td>메모</td>
+</tr>
+<tr>
+<td>c</td>
+<td>달력</td>
+</tr>
+</tbody></table>
+<p>members 의 d 는 방문 기록이 없고, visits 의 e 는 회원 표에 없다(탈퇴했거나 비회원 기록).</p>
+<pre><code class="language-python">pd.merge(members, visits, on=&quot;user&quot;, how=&quot;inner&quot;)
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>how</th>
+<th>남는 것</th>
+<th>행 수</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>inner</code>(기본)</td>
+<td>양쪽 모두에 키가 있는 행</td>
+<td>5</td>
+</tr>
+<tr>
+<td><code>left</code></td>
+<td>왼쪽 표의 모든 행 + 맞는 오른쪽</td>
+<td>6(d 는 tool 빈칸)</td>
+</tr>
+<tr>
+<td><code>right</code></td>
+<td>오른쪽 표의 모든 행 + 맞는 왼쪽</td>
+<td>6(e 는 grade 빈칸)</td>
+</tr>
+<tr>
+<td><code>outer</code></td>
+<td>양쪽 모든 행</td>
+<td>7</td>
+</tr>
+</tbody></table>
+<pre><code class="language-mermaid">flowchart LR
+  L[members a b c d] --&gt; I{키 맞추기}
+  R[visits a a b e a c] --&gt; I
+  I --&gt;|inner| X[a a a b c]
+  I --&gt;|left| Y[a a a b c d]
+  I --&gt;|outer| Z[a a a b c d e]
+</code></pre>
+<p>어떤 방식을 고르느냐가 결과를 바꾼다. &quot;회원 등급별 방문 수&quot;를 inner 로 구하면 e 의 방문이 조용히 빠진다. &quot;방문하지 않은 회원도 0 으로 보이게&quot; 하려면 회원 표를 왼쪽에 두고 left 로 합친다.</p>
+<h2>행이 불어나는 문제</h2>
+<p>merge 결과의 행 수는 키가 몇 번씩 나오는지로 정해진다.</p>
+<table>
+<thead>
+<tr>
+<th>관계</th>
+<th>예</th>
+<th>결과 행 수</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1:1</td>
+<td>회원 표 + 회원 설정 표</td>
+<td>많아야 원래 행 수</td>
+</tr>
+<tr>
+<td>1:N</td>
+<td>회원 표 + 방문 기록</td>
+<td>방문 기록 수만큼</td>
+</tr>
+<tr>
+<td>N:M</td>
+<td>키가 양쪽에서 여러 번</td>
+<td>키마다 (왼쪽 개수 × 오른쪽 개수)</td>
+</tr>
+</tbody></table>
+<p>키 1 이 왼쪽에 2번, 오른쪽에 3번 있으면 그 키만으로 6행이 생긴다. 회원 표에 같은 회원이 실수로 두 번 들어가 있으면, 합친 뒤 그 회원의 방문이 모두 두 배가 되고 합계도 두 배가 된다. 오류는 나지 않는다.</p>
+<p>그래서 merge 전후로 다음을 확인한다.</p>
+<ul>
+<li>합치기 전: 한 행에 하나여야 할 쪽의 키가 정말 유일한가(<code>members[&quot;user&quot;].is_unique</code>).</li>
+<li>합칠 때: <code>validate=&quot;one_to_many&quot;</code> 처럼 기대하는 관계를 적으면, 어긋날 때 <code>MergeError</code> 로 멈춘다.</li>
+<li>합친 뒤: 행 수가 예상과 맞는가. left 합치기라면 왼쪽 행 수보다 늘었는지 본다.</li>
+</ul>
+<h2>키가 안 맞는 이유</h2>
+<p>합쳤는데 맞는 행이 너무 적다면 키 값을 의심한다.</p>
+<table>
+<thead>
+<tr>
+<th>원인</th>
+<th>예</th>
+<th>처리</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>타입이 다름</td>
+<td>한쪽 <code>1</code>(숫자), 다른 쪽 <code>&quot;1&quot;</code>(글자)</td>
+<td>같은 타입으로 바꾼다(pandas 는 오류를 냄)</td>
+</tr>
+<tr>
+<td>공백·대소문자</td>
+<td><code>&quot;a &quot;</code> 와 <code>&quot;a&quot;</code>, <code>&quot;Kim&quot;</code> 과 <code>&quot;kim&quot;</code></td>
+<td><code>str.strip()</code>, <code>str.lower()</code></td>
+</tr>
+<tr>
+<td>앞자리 0</td>
+<td><code>&quot;007&quot;</code> 과 <code>7</code></td>
+<td>읽을 때부터 글자로(02)</td>
+</tr>
+<tr>
+<td>칸 이름이 다름</td>
+<td><code>user</code> 와 <code>uid</code></td>
+<td><code>left_on=&quot;user&quot;, right_on=&quot;uid&quot;</code></td>
+</tr>
+</tbody></table>
+<p>어떤 행이 짝을 못 찾았는지는 <code>indicator=True</code> 로 알 수 있다. 결과에 <code>_merge</code> 칸이 생기고 <code>both</code>·<code>left_only</code>·<code>right_only</code> 로 표시된다.</p>
+<pre><code class="language-python">m = pd.merge(members, visits, on=&quot;user&quot;, how=&quot;outer&quot;, indicator=True)
+m[&quot;_merge&quot;].value_counts()      # both 5, left_only 1(d), right_only 1(e)
+</code></pre>
+<p><code>left_only</code> 만 고르면 &quot;방문 기록이 없는 회원&quot;을 찾을 수 있다. 간단히 <code>members[~members[&quot;user&quot;].isin(visits[&quot;user&quot;])]</code> 로도 된다.</p>
+<h2>합치기 전에 줄일 수 있으면 줄인다</h2>
+<p>양쪽에 이름이 같은 칸(키 제외)이 있으면 <code>name_x</code>, <code>name_y</code> 처럼 꼬리표가 붙는다. <code>suffixes=(&quot;_member&quot;, &quot;_visit&quot;)</code> 로 알아보기 쉬운 이름을 줄 수 있다.</p>
+<p>큰 기록 표를 작은 표와 합칠 때는, 필요한 집계를 먼저 하고 합치면 빠르고 실수도 줄어든다.</p>
+<pre><code class="language-python">per_user = visits.groupby(&quot;user&quot;).size().rename(&quot;visits&quot;).reset_index()
+summary = pd.merge(members, per_user, on=&quot;user&quot;, how=&quot;left&quot;)
+summary[&quot;visits&quot;] = summary[&quot;visits&quot;].fillna(0)      # 방문 없음 = 0
+</code></pre>
+<p>여기서 <code>fillna(0)</code> 은 맞다. left 합치기에서 짝이 없다는 것이 곧 &quot;방문 0번&quot;을 뜻하기 때문이다(04 의 &#39;빈칸의 뜻&#39;). 반대로 회원 등급처럼 짝이 없다는 것이 &#39;모름&#39;인 칸은 0 이나 임의 값으로 채우지 않는다.</p>

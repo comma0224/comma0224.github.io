@@ -1,0 +1,120 @@
+<h2>배열: 붙어 있는 메모리</h2>
+<p>배열은 같은 크기의 칸을 메모리에 <strong>연속으로</strong> 늘어놓은 자료구조다. 시작 주소와 칸 크기를 알면 i 번째 칸의 주소는 <code>시작 + i × 칸 크기</code> 로 한 번에 계산되므로, 어느 위치든 O(1) 에 읽고 쓸 수 있다. 이것을 <strong>임의 접근(random access)</strong> 이라 한다.</p>
+<p>연속 배치의 또 다른 이점은 캐시다. CPU 는 메모리를 한 바이트씩이 아니라 64바이트 정도의 덩어리(캐시 라인)로 가져오므로, 배열을 앞에서부터 훑으면 한 번 가져온 덩어리 안의 이웃 원소가 이미 캐시에 들어와 있다. 같은 O(n) 이라도 배열 순회가 연결 리스트 순회보다 몇 배 빠른 이유다.</p>
+<p>대신 연속이어야 한다는 조건이 약점이 된다.</p>
+<ul>
+<li>크기가 고정이다. 처음 잡은 칸 수를 넘으면 더 큰 공간을 새로 잡아 전부 복사해야 한다.</li>
+<li>중간에 끼워 넣거나 빼면 뒤의 원소를 전부 한 칸씩 밀어야 한다. 맨 앞 삽입은 O(n) 이다.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>연산</th>
+<th>배열</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>인덱스로 읽기</td>
+<td>O(1)</td>
+<td>주소 계산 한 번</td>
+</tr>
+<tr>
+<td>끝에 추가</td>
+<td>O(1)</td>
+<td>빈 칸이 남아 있을 때</td>
+</tr>
+<tr>
+<td>중간 삽입·삭제</td>
+<td>O(n)</td>
+<td>뒤 원소 이동</td>
+</tr>
+<tr>
+<td>값으로 찾기</td>
+<td>O(n)</td>
+<td>정렬돼 있으면 O(log n)</td>
+</tr>
+</tbody></table>
+<h2>동적 배열</h2>
+<p>크기 고정 문제를 덮은 것이 <strong>동적 배열</strong>이다. 파이썬 <code>list</code>, 자바 <code>ArrayList</code>, C++ <code>vector</code> 가 모두 이것이다. 안에는 실제 배열을 두고, 꽉 차면 <strong>두 배 크기</strong>의 새 배열을 잡아 옮긴다.</p>
+<pre><code class="language-python">class DynamicArray:
+    def __init__(self):
+        self.cap, self.n = 1, 0
+        self.data = [None] * self.cap
+
+    def append(self, x):
+        if self.n == self.cap:          # 꽉 찼으면
+            self._grow(self.cap * 2)    # 두 배로 — O(n) 복사
+        self.data[self.n] = x
+        self.n += 1
+
+    def _grow(self, cap):
+        new = [None] * cap
+        for i in range(self.n):
+            new[i] = self.data[i]
+        self.data, self.cap = new, cap
+</code></pre>
+<p>복사가 O(n) 이지만 n 번 추가하는 동안 복사량의 합은 1 + 2 + 4 + … + n &lt; 2n 이므로 추가 한 번당 평균 O(1) 이다. 이것이 <strong>분할 상환 O(1)</strong> 이다. 늘릴 때 두 배가 아니라 &quot;10칸씩&quot; 처럼 일정량만 더하면 복사 합이 n² 에 비례해 분할 상환이 깨진다. 비율로 늘리는 것이 핵심이다.</p>
+<p>반대로 많이 지워서 1/4 만 차면 절반으로 줄이기도 한다. 절반이 아니라 1/4 에서 줄이는 이유는 꽉 찬 경계에서 추가·삭제가 반복될 때 늘렸다 줄였다를 되풀이하는 것을 막기 위해서다.</p>
+<h2>연결 리스트: 주소로 이어진 노드</h2>
+<p>연결 리스트는 값과 <strong>다음 노드의 주소(포인터)</strong> 를 담은 노드를 사슬처럼 이은 구조다. 노드는 메모리 어디에 있어도 되므로 크기 제한이 없고, 중간에 끼워 넣을 때 뒤를 밀 필요 없이 포인터 두 개만 바꾸면 된다.</p>
+<pre><code class="language-mermaid">graph LR
+  H[head] --&gt; A[&quot;10 | •&quot;] --&gt; B[&quot;20 | •&quot;] --&gt; C[&quot;30 | ∅&quot;]
+</code></pre>
+<pre><code class="language-python">class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+def insert_after(node, val):        # node 뒤에 끼우기 — O(1)
+    node.next = Node(val, node.next)
+
+def delete_after(node):             # node 다음 노드 빼기 — O(1)
+    node.next = node.next.next
+</code></pre>
+<p>삽입·삭제 자체는 O(1) 이지만 <strong>그 위치까지 가는 데</strong> O(n) 이 든다. i 번째 노드는 head 에서 i 번 따라가야 한다. 그래서 &quot;연결 리스트는 삽입이 빠르다&quot;는 말은 이미 그 노드를 손에 쥐고 있을 때만 맞다. 값으로 찾으려면 어차피 O(n) 이고, 정렬돼 있어도 이분 탐색을 쓸 수 없다. 중간 노드로 한 번에 뛸 수 없기 때문이다.</p>
+<p>노드마다 포인터가 붙어 메모리를 더 쓰고, 노드가 메모리 여기저기 흩어져 캐시 효율이 나쁘다. 실무에서 &quot;리스트가 필요하다&quot;고 할 때 대부분은 동적 배열이 더 빠르다. 연결 리스트가 이기는 경우는 맨 앞 삽입·삭제가 잦거나, 노드 참조를 들고 있다가 O(1) 로 빼야 할 때(LRU 캐시, 운영체제의 작업 큐)다.</p>
+<h2>단일·이중·원형</h2>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>포인터</th>
+<th>장점</th>
+<th>비용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>단일 연결</td>
+<td>next</td>
+<td>가장 단순</td>
+<td>앞 노드를 모르면 삭제 불가</td>
+</tr>
+<tr>
+<td>이중 연결</td>
+<td>prev, next</td>
+<td>양방향 이동, 노드만 알면 자기 삭제 O(1)</td>
+<td>포인터 2배, 바꿀 연결 4개</td>
+</tr>
+<tr>
+<td>원형 연결</td>
+<td>마지막 → 첫</td>
+<td>끝에서 처음으로 돌아감</td>
+<td>끝 조건을 null 로 못 씀</td>
+</tr>
+</tbody></table>
+<p>단일 연결 리스트에서 어떤 노드를 지우려면 <strong>앞 노드</strong>의 next 를 바꿔야 하는데, 노드는 자기 앞을 모른다. 그래서 지울 노드만 쥐고 있을 때는 앞에서부터 다시 찾아야 한다. 이중 연결 리스트는 prev 가 있어 그 자리에서 바로 지울 수 있다. LRU 캐시가 이중 연결 리스트를 쓰는 이유다.</p>
+<p>머리와 꼬리 쪽 처리를 단순하게 하려고 값 없는 <strong>더미(센티널) 노드</strong>를 두기도 한다. 더미가 있으면 &quot;리스트가 비었을 때&quot;, &quot;첫 노드를 지울 때&quot; 같은 특수 경우가 사라져 분기가 줄어든다.</p>
+<h2>대표 기법</h2>
+<p><strong>두 포인터</strong>: 느린 포인터는 한 칸, 빠른 포인터는 두 칸씩 움직인다. 빠른 쪽이 끝에 닿을 때 느린 쪽은 가운데에 있다(길이를 세지 않고 중간 찾기). 리스트에 순환이 있으면 두 포인터는 반드시 만난다(플로이드의 순환 검출).</p>
+<p><strong>뒤집기</strong>: 노드를 하나씩 떼어 앞에 붙이면 O(n) 시간, O(1) 공간으로 뒤집힌다.</p>
+<pre><code class="language-python">def reverse(head):
+    prev = None
+    while head:
+        nxt = head.next      # 다음을 기억하고
+        head.next = prev     # 방향을 돌리고
+        prev, head = head, nxt
+    return prev
+</code></pre>
+<p><strong>배열에서의 두 포인터</strong>: 정렬된 배열에서 양 끝 포인터를 좁히며 합이 목표인 쌍을 O(n) 에 찾거나, 중복을 제자리에서 지우는 데 쓴다. 중첩 반복 O(n²) 를 O(n) 으로 바꾸는 흔한 전환이다.</p>
+<h2>언제 무엇을 쓰는가</h2>
+<p>인덱스로 자주 접근하거나 끝에 붙이는 작업이 대부분이면 동적 배열이다. 캐시 덕분에 거의 모든 경우 더 빠르다. 노드를 쥔 채 중간에서 O(1) 삽입·삭제가 반복되거나, 다른 자료구조(해시 테이블의 체이닝, 그래프의 인접 리스트, LRU)의 부품으로 쓸 때 연결 리스트를 고른다. 두 구조 모두 선형 구조이며, 다음 목차의 스택·큐·덱은 이 둘 중 하나 위에 접근 규칙만 더한 것이다.</p>

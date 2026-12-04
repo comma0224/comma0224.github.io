@@ -1,0 +1,123 @@
+<h2>고칠 쿼리 고르기: 합계 시간으로</h2>
+<p>인덱스가 무엇이고 B-트리가 어떻게 생겼는지는 db 08 &#39;인덱스&#39;에서 다룬다. 여기서는 운영 중인 서비스에서 <strong>느린 쿼리를 찾아 실제로 고치는</strong> 순서를 본다. 예시는 MariaDB/MySQL 기준이다.</p>
+<p>먼저 무엇을 고칠지 고른다. <strong>느린 쿼리 로그</strong>(slow query log)는 정한 시간(<code>long_query_time</code>)보다 오래 걸린 쿼리를 기록한다. 그런데 가장 느린 쿼리 하나가 가장 중요한 쿼리는 아니다. 서버 전체 부하는 <strong>횟수 × 평균 시간</strong>, 즉 합계 시간이 정한다.</p>
+<table>
+<thead>
+<tr>
+<th>쿼리 모양</th>
+<th>횟수/시간</th>
+<th>평균</th>
+<th>합계</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>월간 통계 보고서</td>
+<td>2</td>
+<td>3,000ms</td>
+<td>6초</td>
+</tr>
+<tr>
+<td>글 목록 첫 페이지</td>
+<td>36,000</td>
+<td>40ms</td>
+<td>1,440초</td>
+</tr>
+<tr>
+<td>회원 한 명 조회</td>
+<td>90,000</td>
+<td>1ms</td>
+<td>90초</td>
+</tr>
+</tbody></table>
+<p>보고서 쿼리가 가장 느리지만, 고쳤을 때 효과가 큰 것은 글 목록이다. 값만 다르고 모양이 같은 쿼리(<code>WHERE id = 1</code>, <code>WHERE id = 2</code>…)는 하나로 묶어 봐야 한다. <code>pt-query-digest</code> 같은 도구나 <code>performance_schema</code> 의 쿼리 요약 표가 값을 <code>?</code> 로 바꿔 모양별로 합계·평균·백분위를 보여 준다. 느린 쿼리 로그의 기준 시간을 너무 높게 잡으면 이렇게 &#39;자주 도는 중간 속도&#39; 쿼리를 놓치므로, 진단하는 동안에는 기준을 낮춰 짧게 모아 보는 방법도 쓴다.</p>
+<h2>실행 계획 읽기</h2>
+<p>고를 쿼리가 정해지면 <code>EXPLAIN</code> 으로 <strong>실행 계획</strong>을 본다. DB 가 어떤 인덱스를 쓰고, 행을 몇 개나 읽을 것으로 예상하는지 알려 준다.</p>
+<pre><code class="language-sql">EXPLAIN SELECT id, title FROM posts
+WHERE board_id = 3 ORDER BY created_at DESC LIMIT 20;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>칸</th>
+<th>볼 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>type</code></td>
+<td>접근 방식. 좋은 순서로 대략 <code>const</code>(한 행) → <code>eq_ref</code>·<code>ref</code>(인덱스로 같은 값 찾기) → <code>range</code>(인덱스 범위) → <code>index</code>(인덱스 전체 훑기) → <code>ALL</code>(표 전체 훑기)</td>
+</tr>
+<tr>
+<td><code>key</code></td>
+<td>실제로 고른 인덱스. <code>NULL</code> 이면 인덱스를 쓰지 않음</td>
+</tr>
+<tr>
+<td><code>rows</code></td>
+<td>읽을 것으로 예상한 행 수. 돌려줄 행 수보다 훨씬 크면 낭비</td>
+</tr>
+<tr>
+<td><code>Extra</code></td>
+<td><code>Using filesort</code>(따로 정렬), <code>Using temporary</code>(임시 표), <code>Using index</code>(인덱스만으로 답함 — 좋음), <code>Using where</code>(읽은 뒤 거름)</td>
+</tr>
+</tbody></table>
+<p><code>rows</code> 가 100만인데 결과가 20행이라면 DB 는 99만 9천여 행을 읽고 버리는 셈이다. 큰 표에서 <code>type: ALL</code> 과 <code>Using filesort</code> 가 함께 보이면 첫 번째 고칠 곳이다.</p>
+<p><code>EXPLAIN</code> 의 숫자는 <strong>추정치</strong>다. 실제로 실행해 행 수와 시간을 재려면 MariaDB 의 <code>ANALYZE SELECT …</code>, MySQL 의 <code>EXPLAIN ANALYZE …</code> 를 쓴다. 추정과 실제가 크게 다르면 통계가 오래된 것이니 <code>ANALYZE TABLE</code> 로 통계를 새로 모은다. 실제 실행이므로 무거운 쿼리를 운영 DB 에 함부로 돌리지 않는다.</p>
+<h2>인덱스를 못 타는 흔한 모양</h2>
+<p>인덱스가 있어도 쿼리를 이렇게 쓰면 쓰지 못한다.</p>
+<table>
+<thead>
+<tr>
+<th>나쁜 모양</th>
+<th>이유</th>
+<th>고친 모양</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>WHERE DATE(created_at) = &#39;2026-10-01&#39;</code></td>
+<td>칸에 함수를 씌우면 인덱스의 정렬 순서를 쓸 수 없음</td>
+<td><code>WHERE created_at &gt;= &#39;2026-10-01&#39; AND created_at &lt; &#39;2026-10-02&#39;</code></td>
+</tr>
+<tr>
+<td><code>WHERE title LIKE &#39;%성능%&#39;</code></td>
+<td>앞이 정해지지 않아 정렬된 인덱스에서 시작점을 못 찾음</td>
+<td>앞부분 검색(<code>&#39;성능%&#39;</code>)으로 바꾸거나 전문 검색 색인</td>
+</tr>
+<tr>
+<td><code>WHERE phone = 01012345678</code> (칸은 문자열)</td>
+<td>숫자와 비교하려고 모든 행을 변환</td>
+<td>같은 타입으로 <code>&#39;01012345678&#39;</code></td>
+</tr>
+<tr>
+<td><code>WHERE a = 1 OR b = 2</code></td>
+<td>한 인덱스로 두 조건을 못 덮음</td>
+<td>각각 인덱스 + <code>UNION ALL</code>, 또는 구조 재검토</td>
+</tr>
+<tr>
+<td>복합 인덱스 <code>(board_id, created_at)</code> 에 <code>WHERE created_at &gt; ?</code> 만</td>
+<td>왼쪽 칸이 빠지면 앞부분을 못 씀</td>
+<td>조건에 맞는 인덱스를 따로 두거나 왼쪽 칸 조건 추가</td>
+</tr>
+</tbody></table>
+<p>복합 인덱스의 칸 순서는 대체로 <strong>같음(=) 조건 칸 → 범위 조건 또는 정렬 칸</strong> 순으로 정한다. 위 글 목록 쿼리라면 <code>(board_id, created_at)</code> 인덱스가 게시판으로 범위를 좁히고 이미 날짜순으로 정렬되어 있어, 정렬 없이 앞에서 20행만 읽고 멈춘다. <code>Using filesort</code> 가 사라지고 <code>rows</code> 가 20 근처로 줄어든다.</p>
+<p>쿼리가 필요한 칸이 모두 인덱스 안에 있으면 표 본체를 읽지 않고 인덱스만으로 답한다. 이것을 <strong>커버링 인덱스</strong>라 하며 <code>Extra</code> 에 <code>Using index</code> 가 나온다. 목록 쿼리가 <code>SELECT *</code> 대신 필요한 칸만 고르면 커버링이 될 기회가 생긴다.</p>
+<p>인덱스는 공짜가 아니다. 쓰기(INSERT·UPDATE·DELETE)마다 인덱스도 고쳐야 하고 디스크·버퍼 풀 메모리를 차지한다. 쓰지 않는 인덱스는 지우고, 비슷한 인덱스 여러 개는 하나로 합친다.</p>
+<h2>페이지 나누기와 큰 결과</h2>
+<p><code>LIMIT 20 OFFSET 100000</code> 은 20행만 돌려주지만, DB 는 앞의 10만 행을 읽고 버린다. 뒤쪽 페이지로 갈수록 느려진다. 무한 스크롤이나 &#39;다음&#39; 버튼처럼 번호로 건너뛸 필요가 없다면 <strong>키셋 페이지 나누기</strong>(keyset, seek)가 낫다.</p>
+<pre><code class="language-sql">-- 첫 페이지
+SELECT id, title FROM posts WHERE board_id = 3
+ORDER BY id DESC LIMIT 20;
+
+-- 다음 페이지: 앞 페이지 마지막 id 보다 작은 것부터
+SELECT id, title FROM posts WHERE board_id = 3 AND id &lt; 98231
+ORDER BY id DESC LIMIT 20;
+</code></pre>
+<p>인덱스에서 바로 그 자리로 가서 20행만 읽으므로 몇 번째 페이지든 속도가 같다. 대신 &quot;37쪽으로 바로 가기&quot;는 어렵고, 정렬 칸이 유일하지 않으면 <code>(created_at, id)</code> 처럼 유일한 칸을 함께 써야 행이 빠지거나 겹치지 않는다.</p>
+<p>그 밖의 실전 요령이다.</p>
+<ul>
+<li><strong>필요한 칸만 고른다.</strong> 목록에서 긴 본문(TEXT) 칸까지 읽으면 디스크·네트워크·메모리를 모두 더 쓴다.</li>
+<li><strong>정확한 전체 개수는 비싸다.</strong> 큰 표의 <code>COUNT(*)</code> 는 결국 많은 행을 센다. 개수를 자주 보여 줘야 하면 따로 세어 둔 칸을 원자적으로 늘리고 줄이는 방법이 있다.</li>
+<li><strong>쓰기는 묶는다.</strong> 1,000행을 넣을 때 INSERT 1,000번보다 여러 행 INSERT 몇 번이 왕복·커밋 비용을 크게 줄인다.</li>
+<li><strong>큰 UPDATE·DELETE 는 나눈다.</strong> 수백만 행을 한 문장으로 지우면 오래 잠그고 복제를 늦춘다. <code>LIMIT 5000</code> 으로 끊어 여러 번 돌린다.</li>
+<li><strong>트랜잭션을 짧게.</strong> 트랜잭션 안에서 외부 API 를 부르거나 사용자 입력을 기다리면 잠금과 커넥션을 그동안 잡고 있다(08).</li>
+</ul>
+<h2>고친 뒤 확인</h2>
+<p>인덱스를 만들거나 쿼리를 바꾼 뒤에는 같은 쿼리의 <code>EXPLAIN</code> 을 다시 보고(<code>key</code>·<code>rows</code>·<code>Extra</code> 변화), 운영과 비슷한 데이터 양에서 시간을 다시 잰다. 그리고 쿼리 요약의 합계 시간이 실제로 줄었는지 며칠 지켜본다. 새 인덱스가 다른 쿼리의 계획을 바꾸기도 하므로, 상위 쿼리 목록 전체를 다시 훑어보는 것이 안전하다. 큰 표에 인덱스를 만드는 일 자체도 시간이 걸리고 디스크를 쓰므로, 사용자가 적은 시간에 하고 진행 중 쓰기 잠금 여부를 확인한다.</p>

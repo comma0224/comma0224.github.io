@@ -1,0 +1,156 @@
+<h2>패키지와 패키지 관리자</h2>
+<p>리눅스에서 프로그램은 대개 <strong>패키지</strong> 단위로 설치한다. 패키지는 실행 파일·설정·문서를 묶은 압축 파일에, 어떤 다른 패키지가 필요한지(의존성)와 설치 전후에 돌릴 스크립트를 담은 것이다. 배포판 계열마다 형식과 도구가 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>계열</th>
+<th>패키지 형식</th>
+<th>낮은 단계 도구</th>
+<th>높은 단계 도구</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Debian·Ubuntu</td>
+<td><code>.deb</code></td>
+<td><code>dpkg</code></td>
+<td><code>apt</code></td>
+</tr>
+<tr>
+<td>RHEL·Rocky·Fedora</td>
+<td><code>.rpm</code></td>
+<td><code>rpm</code></td>
+<td><code>dnf</code>(옛 <code>yum</code>)</td>
+</tr>
+<tr>
+<td>Alpine</td>
+<td><code>.apk</code></td>
+<td>—</td>
+<td><code>apk</code></td>
+</tr>
+<tr>
+<td>Arch</td>
+<td><code>.pkg.tar.zst</code></td>
+<td>—</td>
+<td><code>pacman</code></td>
+</tr>
+</tbody></table>
+<p><strong>낮은 단계 도구</strong>(dpkg, rpm)는 이미 받은 패키지 파일 하나를 설치·제거하고 설치 목록을 관리할 뿐, 의존성을 찾아 받아 오지는 않는다. <strong>높은 단계 도구</strong>(apt, dnf)는 <strong>저장소</strong>(repository)의 목록을 받아 의존성을 계산하고, 필요한 패키지를 모두 내려받아 낮은 단계 도구에 넘긴다. 저장소 패키지는 서명돼 있어 apt·dnf 가 공개 키로 위조 여부를 확인한다.</p>
+<pre><code class="language-bash">sudo apt update                 ## 저장소 목록(어떤 버전이 있는지)만 새로 받는다
+sudo apt upgrade                ## 설치된 패키지를 새 버전으로 올린다
+sudo apt install nginx          ## 의존성까지 설치
+apt-cache policy nginx          ## 설치된 버전과 후보 버전, 출처 저장소
+dpkg -L nginx                   ## 이 패키지가 깐 파일 목록
+dpkg -S /usr/sbin/nginx         ## 이 파일이 어느 패키지 것인지
+sudo apt remove nginx           ## 프로그램 제거, 설정은 남김
+sudo apt purge nginx            ## 설정 파일까지 제거
+sudo apt-mark hold nginx        ## 업그레이드 대상에서 고정
+</code></pre>
+<p><code>apt update</code> 와 <code>apt upgrade</code> 를 헷갈리기 쉽다. update 는 목록만 새로 받으므로 아무것도 설치되지 않으며, upgrade 전에 먼저 해야 최신 버전을 알 수 있다. 설정 파일(<code>/etc</code> 아래)은 remove 로 지워지지 않는데, 다시 설치했을 때 관리자의 설정을 살리기 위해서다. 완전히 지우려면 purge 를 쓴다. RHEL 계열에서는 <code>dnf install</code>, <code>dnf upgrade</code>, <code>rpm -ql</code>(파일 목록), <code>rpm -qf</code>(파일 → 패키지)가 같은 역할을 한다.</p>
+<p>패키지 관리자 바깥에서 <code>make install</code> 로 넣은 프로그램은 관리자가 모르므로 제거·업데이트가 어렵다. 그런 것은 <code>/usr/local</code> 이나 <code>/opt</code> 아래에 두어 패키지 영역과 섞이지 않게 한다. Docker 이미지에서 <code>apt-get install</code> 을 할 때 <code>apt-get update</code> 와 같은 <code>RUN</code> 줄에 쓰고 마지막에 <code>/var/lib/apt/lists</code> 를 지우는 것도, 오래된 목록이 캐시에 남거나 이미지가 커지는 것을 막기 위해서다.</p>
+<h2>systemd 와 유닛</h2>
+<p>현대 배포판 대부분에서 PID 1 은 <strong>systemd</strong> 다. 부팅 때 서비스를 의존 순서대로 띄우고, 죽은 서비스를 다시 살리고, 로그를 모으고, 타이머로 작업을 실행한다. systemd 가 관리하는 대상은 모두 <strong>유닛</strong>이며 확장자로 종류를 나눈다.</p>
+<table>
+<thead>
+<tr>
+<th>유닛</th>
+<th>하는 일</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>.service</code></td>
+<td>데몬·작업 프로세스</td>
+<td><code>nginx.service</code></td>
+</tr>
+<tr>
+<td><code>.socket</code></td>
+<td>소켓을 먼저 열고 접속이 오면 서비스를 띄움</td>
+<td><code>docker.socket</code></td>
+</tr>
+<tr>
+<td><code>.timer</code></td>
+<td>정해진 시각·간격에 서비스를 실행</td>
+<td><code>apt-daily.timer</code></td>
+</tr>
+<tr>
+<td><code>.target</code></td>
+<td>유닛 묶음, 옛 런레벨에 해당</td>
+<td><code>multi-user.target</code></td>
+</tr>
+<tr>
+<td><code>.mount</code></td>
+<td>마운트 지점</td>
+<td><code>home.mount</code></td>
+</tr>
+</tbody></table>
+<p><code>systemctl</code> 이 거의 모든 조작을 맡는다. 가장 중요한 구분은 <strong>지금 상태</strong>와 <strong>부팅 때 자동 시작</strong>이 별개라는 점이다.</p>
+<pre><code class="language-bash">systemctl status nginx          ## 상태, 메인 PID, 최근 로그 몇 줄
+sudo systemctl start nginx      ## 지금 시작 (부팅 설정은 그대로)
+sudo systemctl enable nginx     ## 부팅 때 시작하도록 등록 (지금 시작하지는 않음)
+sudo systemctl enable --now nginx   ## 둘 다
+sudo systemctl reload nginx     ## 프로세스를 유지한 채 설정만 다시 읽게 함
+sudo systemctl restart nginx    ## 멈췄다가 다시 시작
+sudo systemctl mask nginx       ## 다른 유닛의 의존성으로도 못 띄우게 막음
+systemctl --failed              ## 실패한 유닛 목록
+systemctl list-units --type=service
+</code></pre>
+<p><code>enable</code> 은 유닛 파일의 <code>[Install]</code> 절에 적힌 target 디렉터리(<code>multi-user.target.wants/</code>)에 심볼릭 링크를 만드는 일이다. <code>disable</code> 은 그 링크를 지운다. <code>mask</code> 는 유닛을 <code>/dev/null</code> 로 가리켜 어떤 방법으로도 시작되지 않게 하는 더 강한 금지다.</p>
+<h2>서비스 유닛 파일 쓰기</h2>
+<p>직접 만든 프로그램을 서비스로 등록하려면 <code>/etc/systemd/system/</code> 에 유닛 파일을 둔다. 패키지가 깐 유닛은 <code>/usr/lib/systemd/system/</code>(또는 <code>/lib/...</code>) 에 있고, <code>/etc</code> 쪽이 우선한다.</p>
+<pre><code class="language-ini">[Unit]
+Description=My API server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=app
+WorkingDirectory=/opt/myapi
+ExecStart=/opt/myapi/bin/server --port 8080
+Restart=on-failure
+RestartSec=3
+Environment=APP_ENV=prod
+
+[Install]
+WantedBy=multi-user.target
+</code></pre>
+<p><code>Type</code> 은 systemd 가 &quot;시작이 끝났다&quot;고 판단하는 기준이다. <strong>simple</strong> 은 ExecStart 프로세스가 뜨자마자 시작 완료로 본다. <strong>forking</strong> 은 옛 데몬처럼 스스로 fork 하고 부모가 끝나면 완료로 보며 PIDFile 이 필요할 때가 많다. <strong>oneshot</strong> 은 한 번 실행하고 끝나는 작업용이고, <strong>notify</strong> 는 프로그램이 <code>sd_notify(&quot;READY=1&quot;)</code> 로 준비됐다고 알릴 때까지 기다린다. 요즘 프로그램은 포그라운드로 돌게 짜고 simple 이나 notify 를 쓰는 것이 권장된다. systemd 가 직접 프로세스를 지켜보므로 스스로 데몬이 될 필요가 없다.</p>
+<p><code>After=</code> 는 순서만, <code>Wants=</code>/<code>Requires=</code> 는 함께 시작할지만 정한다. 둘은 독립이라 보통 함께 적는다. <code>Restart=on-failure</code> 는 0 이 아닌 종료 코드나 시그널로 죽었을 때 다시 띄운다. stop 할 때 systemd 는 먼저 SIGTERM 을 보내고 <code>TimeoutStopSec</code>(기본 90초) 안에 끝나지 않으면 SIGKILL 을 보낸다.</p>
+<p>유닛 파일을 고친 뒤에는 <code>systemctl daemon-reload</code> 로 systemd 가 파일을 다시 읽게 해야 한다. 패키지가 깐 유닛을 직접 고치면 업데이트 때 덮어써지므로, <code>systemctl edit nginx</code> 로 <code>/etc/systemd/system/nginx.service.d/override.conf</code> 를 만들어 필요한 줄만 덧붙인다(drop-in). 최종 결과는 <code>systemctl cat nginx</code> 로 확인한다.</p>
+<h2>타이머와 cron</h2>
+<p>정기 작업은 전통적으로 <strong>cron</strong> 이 맡는다. <code>crontab -e</code> 로 사용자별 표를 고치고, 한 줄은 &quot;분 시 일 월 요일 명령&quot; 다섯 칸 + 명령이다.</p>
+<pre><code class="language-bash">crontab -l
+0 4 * * * /home/app/backup.sh &gt;&gt; /var/log/backup.log 2&gt;&amp;1
+*/10 * * * * /home/app/sync.sh
+</code></pre>
+<p>cron 의 함정은 환경이다. 로그인 셸이 아니라 PATH 가 짧고, 환경 변수·현재 디렉터리가 다르며, 출력은 메일로 가거나 버려진다. 그래서 절대 경로를 쓰고 출력을 파일로 남긴다.</p>
+<p>systemd <strong>타이머</strong>는 <code>.timer</code> 유닛과 같은 이름의 <code>.service</code> 유닛 짝으로 같은 일을 한다. <code>OnCalendar=*-*-* 04:00:00</code> 이나 <code>OnBootSec=</code>·<code>OnUnitActiveSec=</code> 로 시각과 간격을 정하고, <code>Persistent=true</code> 를 주면 꺼져 있던 동안 놓친 실행을 켜질 때 한 번 해 준다. 실행 결과가 journal 에 남고, 의존성·자원 제한·사용자 설정을 서비스와 똑같이 줄 수 있으며, <code>systemctl list-timers</code> 로 다음 실행 시각이 보인다는 점이 cron 보다 낫다. 단순한 개인 작업은 cron, 운영 작업은 타이머가 무난하다.</p>
+<h2>로그 — journald 와 /var/log</h2>
+<p>systemd 환경에서 서비스의 표준 출력·표준 오류와 syslog 메시지는 <strong>journald</strong> 가 모아 이진 저널에 저장한다. <code>journalctl</code> 로 거른다.</p>
+<pre><code class="language-bash">journalctl -u nginx             ## 특정 유닛의 로그
+journalctl -u nginx -f          ## 실시간 따라가기 (tail -f 처럼)
+journalctl -b                   ## 이번 부팅 이후
+journalctl -b -1                ## 직전 부팅 (재부팅 원인 조사)
+journalctl -p err               ## err 이상 심각도만
+journalctl --since &quot;1 hour ago&quot;
+journalctl -k                   ## 커널 메시지 (dmesg 와 같은 내용)
+journalctl --disk-usage
+sudo journalctl --vacuum-size=500M
+</code></pre>
+<p>배포판에 따라 저널이 <code>/run/log/journal</code>(메모리, 재부팅하면 사라짐)에만 있을 수 있다. 직전 부팅 로그를 보려면 <code>/var/log/journal</code> 디렉터리가 있어야 하며(<code>Storage=persistent</code>), 크기는 <code>journald.conf</code> 의 <code>SystemMaxUse</code> 로 제한한다.</p>
+<p>심각도는 syslog 의 8 단계(emerg, alert, crit, err, warning, notice, info, debug)를 따른다. 많은 시스템이 rsyslog 를 함께 돌려 전통적인 텍스트 파일도 남긴다. <code>/var/log/syslog</code>(Debian 계열) 또는 <code>/var/log/messages</code>(RHEL 계열)가 전체 로그, <code>/var/log/auth.log</code> 나 <code>/var/log/secure</code> 가 로그인·sudo 기록이다. nginx 처럼 자기 파일에 직접 쓰는 프로그램은 <code>/var/log/nginx/</code> 에 남긴다. 스크립트에서 로그를 남길 때는 <code>logger -t myjob &quot;완료&quot;</code> 로 syslog 에 넣을 수 있다.</p>
+<h2>로그 회전</h2>
+<p>파일로 쌓이는 로그는 그대로 두면 디스크를 채운다. <strong>logrotate</strong> 가 매일(cron 이나 타이머로) 돌며 설정대로 로그를 잘라 번호를 붙이고, 압축하고, 오래된 것을 지운다. 설정은 <code>/etc/logrotate.d/</code> 아래 프로그램별 파일에 둔다.</p>
+<pre><code class="language-text">/var/log/myapi/*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    postrotate
+        systemctl reload myapi
+    endscript
+}
+</code></pre>
+<p>회전에서 꼭 이해할 점은 <strong>열린 fd</strong> 다. 프로그램은 로그 파일을 fd 로 열어 두고 쓰므로, logrotate 가 파일 이름을 <code>app.log.1</code> 로 바꿔도 프로그램은 같은 아이노드(이제 <code>app.log.1</code>)에 계속 쓴다. 해결 방법은 둘이다. 이름을 바꾼 뒤 프로그램에 SIGHUP 이나 reload 를 보내 새 파일을 열게 하거나(<code>postrotate</code>), 프로그램을 건드릴 수 없으면 <code>copytruncate</code> 로 내용을 복사한 뒤 원본을 0 바이트로 자른다. copytruncate 는 복사와 자르기 사이에 쓴 몇 줄을 잃을 수 있다. 같은 원리로, 큰 로그 파일을 <code>rm</code> 해도 쓰던 프로세스가 열고 있으면 공간이 돌아오지 않는다. <code>lsof +L1</code> 로 지워졌지만 열린 파일을 찾을 수 있다.</p>

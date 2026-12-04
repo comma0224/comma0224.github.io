@@ -1,0 +1,232 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 Q-Net 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>선형 자료구조: 스택과 큐</h2>
+<p><strong>자료구조</strong>는 데이터를 효율적으로 저장·처리하기 위한 모양이다. 크게 <strong>선형</strong>(한 줄로 이어짐 — 배열, 연결 리스트, 스택, 큐, 데크)과 <strong>비선형</strong>(갈라짐 — 트리, 그래프)으로 나눈다. 원리와 구현은 ds 과목에서 자세히 다뤘으니 여기서는 시험에 나오는 틀만 정리한다.</p>
+<table>
+<thead>
+<tr>
+<th>구조</th>
+<th>규칙</th>
+<th>연산·포인터</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>스택</td>
+<td><strong>LIFO</strong>(나중에 넣은 것이 먼저 나옴), 한쪽 끝(Top)에서만 넣고 뺌</td>
+<td>push · pop, Top</td>
+<td>함수 호출·복귀 주소, 후위 표기 계산, 되돌리기, 깊이 우선 탐색</td>
+</tr>
+<tr>
+<td>큐</td>
+<td><strong>FIFO</strong>(먼저 넣은 것이 먼저 나옴)</td>
+<td>뒤(Rear)에 넣고 앞(Front)에서 뺌</td>
+<td>작업 대기열, 프린터 스풀, 너비 우선 탐색</td>
+</tr>
+<tr>
+<td>데크(Deque)</td>
+<td>양쪽 끝에서 넣고 뺌</td>
+<td>입력 제한(Scroll)·출력 제한(Shelf) 변형</td>
+<td>스택과 큐를 겸함</td>
+</tr>
+</tbody></table>
+<p>스택이 가득 찼는데 넣으면 <strong>오버플로</strong>, 비었는데 빼면 <strong>언더플로</strong>다. 시험에는 &quot;A, B, C, D 를 차례로 넣는 사이사이에 꺼낼 수 있을 때 나올 수 없는 출력 순서&quot; 문제가 잘 나온다. 판단법은 간단하다. 어떤 원소가 나왔을 때, 그보다 먼저 들어가서 아직 남아 있는 원소들은 <strong>들어간 순서의 반대</strong>로만 나올 수 있다. 예를 들어 C 가 먼저 나오면 A·B 는 스택에 남아 있으므로 그 뒤로는 B 가 A 보다 먼저 나와야 한다. 그래서 <code>C, A, B, D</code> 는 불가능하다.</p>
+<p><strong>배열</strong>은 같은 종류의 데이터를 연속된 공간에 두어 인덱스로 바로 접근(O(1))하지만 중간 삽입·삭제에는 자리 이동이 필요하다. <strong>연결 리스트</strong>는 노드가 포인터로 다음 노드를 가리켜 삽입·삭제는 쉽지만, k 번째 원소를 찾으려면 처음부터 따라가야 하고 포인터 공간이 더 든다.</p>
+<h2>비선형 자료구조: 트리와 그래프</h2>
+<p><strong>트리</strong>는 사이클이 없는 계층 구조다. 용어를 정확히 알아 둔다.</p>
+<table>
+<thead>
+<tr>
+<th>용어</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>근(Root) 노드</td>
+<td>맨 위 노드</td>
+</tr>
+<tr>
+<td>차수(Degree)</td>
+<td>한 노드의 자식 수. 트리의 차수는 노드 차수 중 가장 큰 값</td>
+</tr>
+<tr>
+<td>단말(Leaf) 노드</td>
+<td>자식이 없는 노드(차수 0)</td>
+</tr>
+<tr>
+<td>레벨·깊이</td>
+<td>근을 레벨 1로 하여 내려가는 층. 트리의 깊이(높이)는 가장 큰 레벨</td>
+</tr>
+<tr>
+<td>형제(Sibling)</td>
+<td>같은 부모를 가진 노드</td>
+</tr>
+</tbody></table>
+<p><strong>이진 트리</strong>는 모든 노드의 차수가 2 이하인 트리다. 깊이가 k 인 이진 트리의 최대 노드 수는 2^k − 1 이고, 모든 레벨이 꽉 찬 것을 <strong>포화 이진 트리</strong>, 마지막 레벨만 왼쪽부터 채워진 것을 <strong>완전 이진 트리</strong>라 한다.</p>
+<p><strong>순회</strong>(Traversal)는 근(Root)을 언제 방문하느냐로 이름이 정해진다.</p>
+<table>
+<thead>
+<tr>
+<th>순회</th>
+<th>순서</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>전위(Preorder)</td>
+<td>근 → 왼쪽 → 오른쪽</td>
+</tr>
+<tr>
+<td>중위(Inorder)</td>
+<td>왼쪽 → 근 → 오른쪽</td>
+</tr>
+<tr>
+<td>후위(Postorder)</td>
+<td>왼쪽 → 오른쪽 → 근</td>
+</tr>
+</tbody></table>
+<pre><code class="language-mermaid">flowchart TD
+  A((A)) --&gt; B((B))
+  A --&gt; C((C))
+  B --&gt; D((D))
+  B --&gt; E((E))
+  C --&gt; F((F))
+</code></pre>
+<p>위 트리에서 전위는 A B D E C F, 중위는 D B E A F C, 후위는 D E B F C A 다. (F 는 C 의 왼쪽 자식이다.)</p>
+<p>수식도 트리로 보면 같은 원리다. 중위 표기 <code>A + B * C</code> 는 곱셈이 먼저이므로 후위 표기로 <code>A B C * +</code>, 전위 표기로 <code>+ A * B C</code> 가 된다. 바꾸는 요령은 <strong>연산 순서대로 괄호를 치고, 연산자를 그 괄호의 오른쪽 끝(후위) 또는 왼쪽 끝(전위)으로 옮긴 뒤 괄호를 지우는</strong> 것이다.</p>
+<p><strong>그래프</strong>는 정점(Vertex)과 간선(Edge)의 모임이다. 정점이 n 개일 때 간선의 최대 수는 <strong>무방향 그래프 n(n−1)/2</strong>, <strong>방향 그래프 n(n−1)</strong> 이다. 그래프를 표현할 때는 인접 행렬(n×n 표)이나 인접 리스트를 쓴다. 모든 정점을 사이클 없이 잇는 부분 그래프가 <strong>신장 트리</strong>이고, 간선 가중치 합이 가장 작은 것이 <strong>최소 신장 트리</strong>(크루스칼·프림 알고리즘)다. 탐색은 깊이 우선(DFS, 스택)과 너비 우선(BFS, 큐)이 있다.</p>
+<h2>정렬과 검색</h2>
+<p>정렬 알고리즘은 이름·방식·시간 복잡도를 짝지어 외운다(n 은 원소 수).</p>
+<table>
+<thead>
+<tr>
+<th>정렬</th>
+<th>방식</th>
+<th>평균</th>
+<th>최악</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>삽입(Insertion)</td>
+<td>앞쪽 정렬된 부분의 알맞은 자리에 하나씩 끼워 넣음</td>
+<td>O(n²)</td>
+<td>O(n²)</td>
+</tr>
+<tr>
+<td>선택(Selection)</td>
+<td>남은 것 중 최솟값을 골라 맨 앞과 교환</td>
+<td>O(n²)</td>
+<td>O(n²)</td>
+</tr>
+<tr>
+<td>버블(Bubble)</td>
+<td>이웃한 두 값을 비교·교환, 한 회전마다 가장 큰 값이 끝으로</td>
+<td>O(n²)</td>
+<td>O(n²)</td>
+</tr>
+<tr>
+<td>셸(Shell)</td>
+<td>간격을 두고 삽입 정렬, 간격을 줄여 감</td>
+<td>약 O(n^1.5)</td>
+<td>O(n²)</td>
+</tr>
+<tr>
+<td>퀵(Quick)</td>
+<td>피벗 기준으로 작은 쪽·큰 쪽 분할(분할 정복)</td>
+<td>O(n log n)</td>
+<td>O(n²)</td>
+</tr>
+<tr>
+<td>힙(Heap)</td>
+<td>완전 이진 트리 힙에서 최댓값을 차례로 꺼냄</td>
+<td>O(n log n)</td>
+<td>O(n log n)</td>
+</tr>
+<tr>
+<td>병합(Merge)</td>
+<td>반으로 나눠 정렬한 뒤 합침, 추가 공간 필요</td>
+<td>O(n log n)</td>
+<td>O(n log n)</td>
+</tr>
+<tr>
+<td>기수(Radix)</td>
+<td>자릿수별로 버킷에 나눠 담음</td>
+<td>O(dn)</td>
+<td>O(dn)</td>
+</tr>
+</tbody></table>
+<p><code>5 3 8 1</code> 을 오름차순 <strong>선택 정렬</strong>하면 1회전 후 <code>1 3 8 5</code>(최솟값 1 과 맨 앞 5 를 교환), <strong>버블 정렬</strong>하면 1회전 후 <code>3 5 1 8</code>(가장 큰 8 이 끝으로)이다. 퀵 정렬은 이미 정렬된 데이터에서 맨 앞을 피벗으로 고르면 분할이 한쪽으로 치우쳐 최악 O(n²) 이 된다.</p>
+<p><strong>검색</strong> 방식:</p>
+<ul>
+<li><strong>순차 검색</strong>: 처음부터 하나씩. 정렬이 필요 없지만 O(n)</li>
+<li><strong>이진 검색</strong>: <strong>정렬된</strong> 자료에서 가운데와 비교해 절반씩 버림. O(log n). 가운데 위치는 <code>(low + high) / 2</code> 의 정수 부분</li>
+<li><strong>해싱</strong>: 키를 <strong>해시 함수</strong>로 주소로 바꿔 바로 찾아감. 평균 O(1)</li>
+</ul>
+<p>해싱 용어: <strong>버킷</strong>(한 주소에 해당하는 저장 공간), <strong>슬롯</strong>(버킷 안의 칸), <strong>충돌</strong>(다른 키가 같은 주소로 감), <strong>동의어</strong>(Synonym — 충돌한 키들), <strong>오버플로</strong>(버킷이 가득 참). 해시 함수 종류는 <strong>제산법</strong>(키를 소수로 나눈 나머지), <strong>제곱법</strong>(제곱한 뒤 가운데 자리), <strong>폴딩법</strong>(키를 여러 부분으로 나눠 더하거나 XOR), <strong>기수 변환법</strong>(다른 진법으로 해석), <strong>숫자 분석법</strong>(고르게 퍼진 자릿수만 사용), <strong>무작위법</strong>이 있다. 충돌을 해결하는 방법은 빈 칸을 찾아가는 <strong>개방 주소법</strong>(선형 탐사 등)과 같은 주소의 키를 연결 리스트로 잇는 <strong>체이닝</strong>이 대표다.</p>
+<h2>통합 구현과 연계 데이터</h2>
+<p><strong>통합 구현</strong>은 단위 모듈을 만들고, 서로 다른 시스템 사이에 데이터를 주고받는 연계를 구현해 하나로 묶는 일이다. 연계 구조는 <strong>송신 시스템 → (중계 시스템) → 수신 시스템</strong> 으로 이루어진다.</p>
+<ul>
+<li><strong>송신 시스템</strong>: 연계할 데이터를 DB·파일에서 읽어 정해진 형식으로 바꾸고(코드 변환), 보낸다</li>
+<li><strong>중계 시스템</strong>: 내부망·외부망 사이에서 데이터를 받아 넘기며 송수신 상태를 감시한다(보안을 위해 둔다)</li>
+<li><strong>수신 시스템</strong>: 받은 데이터를 자기 형식으로 바꿔 DB 에 반영한다</li>
+</ul>
+<p>연계 데이터 형식으로는 <strong>XML</strong>(태그로 구조를 표현하는 마크업 언어, 스키마로 검증 가능), <strong>JSON</strong>(속성-값 쌍으로 된 가벼운 텍스트 형식, 웹 API 의 사실상 표준), CSV(쉼표 구분 값)가 쓰인다.</p>
+<pre><code class="language-json">{ &quot;id&quot;: 42, &quot;nickname&quot;: &quot;comma&quot;, &quot;roles&quot;: [&quot;MEMBER&quot;], &quot;active&quot;: true }
+</code></pre>
+<p><strong>AJAX</strong>(Asynchronous JavaScript and XML)는 페이지 전체를 새로 고치지 않고 자바스크립트로 서버와 비동기 통신해 화면 일부만 바꾸는 기법이다. 이름에 XML 이 있지만 지금은 주로 JSON 을 주고받는다. <strong>REST</strong> 는 자원을 URI 로 나타내고 HTTP 메서드(GET·POST·PUT·DELETE)로 다루는 설계 방식이다.</p>
+<h2>인터페이스 보안과 검증 도구</h2>
+<p>인터페이스로 오가는 데이터는 가로채기·위조의 표적이 되므로 영역별로 보안을 적용한다.</p>
+<table>
+<thead>
+<tr>
+<th>영역</th>
+<th>기술</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>네트워크</td>
+<td><strong>IPSec</strong>(IP 계층에서 암호화·인증 — 전송 모드·터널 모드, AH·ESP 헤더), <strong>SSL/TLS</strong>(전송 계층 위에서 암호화, HTTPS), <strong>S-HTTP</strong>(HTTP 메시지 자체를 암호화)</td>
+</tr>
+<tr>
+<td>애플리케이션</td>
+<td>시큐어 코딩 가이드에 따른 입력 검증·인증·권한 확인</td>
+</tr>
+<tr>
+<td>데이터베이스</td>
+<td>민감 정보 암호화, 접근 권한 최소화, 암호화 키 관리</td>
+</tr>
+</tbody></table>
+<p>인터페이스 구현이 맞는지 확인하는 <strong>검증 도구</strong>의 이름과 특징도 나온다.</p>
+<table>
+<thead>
+<tr>
+<th>도구</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>xUnit</td>
+<td>Java(JUnit)·C++(CppUnit)·.NET(NUnit) 등 여러 언어의 단위 테스트 프레임워크</td>
+</tr>
+<tr>
+<td>STAF</td>
+<td>서비스 호출·컴포넌트 재사용 등 다양한 환경을 지원하는 테스트 프레임워크, 각 테스트 대상에 데몬을 둠</td>
+</tr>
+<tr>
+<td>FitNesse</td>
+<td>웹 기반 테스트 케이스 설계·실행·결과 확인을 지원하는 프레임워크</td>
+</tr>
+<tr>
+<td>NTAF</td>
+<td>FitNesse 의 장점과 STAF 의 장점을 합친 NHN 의 테스트 자동화 프레임워크</td>
+</tr>
+<tr>
+<td>Selenium</td>
+<td>여러 브라우저·개발 언어를 지원하는 웹 애플리케이션 테스트 프레임워크</td>
+</tr>
+<tr>
+<td>watir</td>
+<td>Ruby 를 사용하는 웹 애플리케이션 테스트 프레임워크</td>
+</tr>
+</tbody></table>
+<p>운영 중에는 <strong>APM</strong>(Application Performance Management) 도구로 인터페이스의 응답 시간·오류·자원 사용량을 감시한다. 실무에서 쓰는 Spring 백엔드라면 요청 처리 시간과 외부 API 호출 실패를 로그와 지표로 남기는 것이 같은 목적이다.</p>

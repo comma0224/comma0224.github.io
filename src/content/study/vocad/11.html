@@ -1,0 +1,292 @@
+<h2>이 목차의 단어</h2>
+<p>이 목차는 개발 영단어 501번부터 550번까지 50개를 다룬다. 코드의 성질을 말하는 형용사, 설계 원칙을 가리키는 말, 오래된 코드와 호환을 다루는 말을 모았다. 라이브러리 문서의 특징 소개(lightweight, extensible)와 설계 토론에서 자주 나오는, 이 과목에서 가장 어려운 낱말들이다.</p>
+<p>단어와 예문 옆의 🔊 버튼을 누르면 미국식 발음으로 읽어 준다(기기마다 목소리는 조금 다르다). 단어만 외우기보다 예문을 소리 내어 따라 읽으면 쓰임까지 함께 기억된다. 뜻 칸의 쉼표는 뜻이 여러 개라는 표시이고, 괄호는 어떤 뜻인지 덧붙인 설명이다.</p>
+<h2>코드의 성질</h2>
+<table>
+<thead>
+<tr>
+<th>단어</th>
+<th>뜻</th>
+<th>예문</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="say" lang="en">mutable</span></td>
+<td>바꿀 수 있는(가변의)</td>
+<td><span class="say" lang="en">Lists in Python are mutable.</span><br>파이썬의 리스트는 바꿀 수 있다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">immutable</span></td>
+<td>바꿀 수 없는(불변의)</td>
+<td><span class="say" lang="en">Strings are immutable, so this creates a new one.</span><br>문자열은 불변이라 이 코드는 새 문자열을 만든다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">idempotent</span></td>
+<td>멱등의(여러 번 해도 결과가 같은)</td>
+<td><span class="say" lang="en">The PUT request should be idempotent.</span><br>PUT 요청은 여러 번 보내도 결과가 같아야 한다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">deterministic</span></td>
+<td>결정적인(같은 입력이면 늘 같은 결과)</td>
+<td><span class="say" lang="en">Tests should be deterministic, so fix the random seed.</span><br>테스트는 늘 같은 결과를 내야 하니 난수 씨앗을 고정하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">synchronous</span></td>
+<td>동기식의(끝날 때까지 기다리는)</td>
+<td><span class="say" lang="en">A synchronous call blocks until the file is read.</span><br>동기식 호출은 파일을 다 읽을 때까지 멈춰 기다린다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">asynchronous</span></td>
+<td>비동기식의(기다리지 않고 다음으로 넘어가는)</td>
+<td><span class="say" lang="en">Make the email sending asynchronous so the page stays fast.</span><br>화면이 빠르게 유지되도록 메일 보내기를 비동기로 하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">stateless</span></td>
+<td>상태를 저장하지 않는</td>
+<td><span class="say" lang="en">A stateless server is easy to scale.</span><br>상태를 저장하지 않는 서버는 확장하기 쉽다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">stateful</span></td>
+<td>상태를 저장하는</td>
+<td><span class="say" lang="en">The chat server is stateful because it keeps open connections.</span><br>채팅 서버는 열린 연결을 붙들고 있어서 상태를 저장한다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">thread safe</span></td>
+<td>스레드에 안전한(여러 스레드가 함께 써도 괜찮은)</td>
+<td><span class="say" lang="en">This counter is not thread safe.</span><br>이 카운터는 여러 스레드가 함께 쓰면 안전하지 않다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">atomic</span></td>
+<td>원자적인(중간 없이 한 번에 다 되거나 안 되는)</td>
+<td><span class="say" lang="en">Make the update atomic so that no one sees half the data.</span><br>아무도 반쯤 바뀐 데이터를 보지 않도록 갱신을 원자적으로 하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">generic</span></td>
+<td>제네릭의, 여러 타입에 두루 쓰는</td>
+<td><span class="say" lang="en">Write a generic function that works with any type.</span><br>어떤 타입에도 쓸 수 있는 제네릭 함수를 써라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">implicit</span></td>
+<td>암묵적인(드러내지 않고 저절로 되는)</td>
+<td><span class="say" lang="en">The implicit conversion turned the string into a number.</span><br>암묵적 변환이 문자열을 숫자로 바꿔 버렸다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">lightweight</span></td>
+<td>가벼운(작고 빠른)</td>
+<td><span class="say" lang="en">We picked a lightweight library to keep the bundle small.</span><br>번들을 작게 하려고 가벼운 라이브러리를 골랐다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">modular</span></td>
+<td>모듈식의(부품처럼 나뉜)</td>
+<td><span class="say" lang="en">A modular design lets us replace one part at a time.</span><br>모듈식 설계라면 한 번에 한 부분씩 바꿀 수 있다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">reusable</span></td>
+<td>재사용할 수 있는</td>
+<td><span class="say" lang="en">Turn the date picker into a reusable component.</span><br>날짜 선택기를 재사용할 수 있는 컴포넌트로 만들어라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">extensible</span></td>
+<td>확장할 수 있는(기능을 덧붙이기 쉬운)</td>
+<td><span class="say" lang="en">The editor is extensible through plugins.</span><br>이 편집기는 플러그인으로 기능을 덧붙일 수 있다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">configurable</span></td>
+<td>설정으로 바꿀 수 있는</td>
+<td><span class="say" lang="en">The retry count is configurable.</span><br>재시도 횟수는 설정으로 바꿀 수 있다.</td>
+</tr>
+</tbody></table>
+<h2>설계 원칙</h2>
+<table>
+<thead>
+<tr>
+<th>단어</th>
+<th>뜻</th>
+<th>예문</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="say" lang="en">abstraction</span></td>
+<td>추상화(세부를 감추고 핵심만 드러냄)</td>
+<td><span class="say" lang="en">A good abstraction hides the messy details.</span><br>좋은 추상화는 지저분한 세부를 감춘다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">coupling</span></td>
+<td>결합도(서로 얼마나 얽혀 있나)</td>
+<td><span class="say" lang="en">Tight coupling makes every change risky.</span><br>결합도가 높으면 모든 변경이 위험해진다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">cohesion</span></td>
+<td>응집도(한 모듈 안이 얼마나 한 가지 일에 모여 있나)</td>
+<td><span class="say" lang="en">High cohesion means a class does one job well.</span><br>응집도가 높다는 것은 클래스가 한 가지 일을 잘한다는 뜻이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">encapsulation</span></td>
+<td>캡슐화(안쪽을 감추고 정해진 문으로만 다룸)</td>
+<td><span class="say" lang="en">Encapsulation keeps other code away from the internal state.</span><br>캡슐화는 다른 코드가 안쪽 상태에 손대지 못하게 한다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">separation of concerns</span></td>
+<td>관심사 분리(일의 종류별로 코드를 나눔)</td>
+<td><span class="say" lang="en">Separation of concerns keeps the UI code out of the database layer.</span><br>관심사 분리로 화면 코드가 데이터베이스 층에 섞이지 않는다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">single responsibility</span></td>
+<td>단일 책임(하나의 모듈은 한 가지 이유로만 바뀜)</td>
+<td><span class="say" lang="en">This class breaks the single responsibility rule.</span><br>이 클래스는 단일 책임 원칙을 어긴다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">dependency injection</span></td>
+<td>의존성 주입(필요한 객체를 밖에서 넣어 줌)</td>
+<td><span class="say" lang="en">Dependency injection makes the service easy to test.</span><br>의존성 주입을 쓰면 그 서비스를 시험하기 쉽다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">design pattern</span></td>
+<td>디자인 패턴(자주 쓰는 설계 해법)</td>
+<td><span class="say" lang="en">The observer is a common design pattern.</span><br>옵저버는 흔한 디자인 패턴이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">monolith</span></td>
+<td>모놀리스(한 덩어리로 된 큰 앱)</td>
+<td><span class="say" lang="en">We split the monolith into three services.</span><br>한 덩어리 앱을 서비스 세 개로 나눴다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">microservice</span></td>
+<td>마이크로서비스(작게 나눠 따로 배포하는 서비스)</td>
+<td><span class="say" lang="en">Each microservice owns its own database.</span><br>마이크로서비스마다 자기 데이터베이스를 가진다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">tradeoff</span></td>
+<td>맞바꿈, 득실(하나를 얻으면 하나를 잃음)</td>
+<td><span class="say" lang="en">Caching is a tradeoff between speed and fresh data.</span><br>캐시는 속도와 최신 데이터를 맞바꾸는 일이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">overengineered</span></td>
+<td>과하게 설계된</td>
+<td><span class="say" lang="en">This config system is overengineered for a small app.</span><br>이 설정 체계는 작은 앱에 비해 과하게 설계되었다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">API contract</span></td>
+<td>API 약속(주고받는 형식에 대한 합의)</td>
+<td><span class="say" lang="en">Changing the field name breaks the API contract.</span><br>필드 이름을 바꾸면 API 약속이 깨진다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">single source of truth</span></td>
+<td>단 하나의 기준 자료</td>
+<td><span class="say" lang="en">The database is the single source of truth for prices.</span><br>가격의 단 하나의 기준 자료는 데이터베이스이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">composition</span></td>
+<td>조합, 합성(작은 객체를 엮어 만듦)</td>
+<td><span class="say" lang="en">We build the page by composition of small components.</span><br>작은 컴포넌트를 엮어 화면을 만든다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">event driven</span></td>
+<td>이벤트 기반의</td>
+<td><span class="say" lang="en">The order system is event driven.</span><br>주문 시스템은 이벤트 기반이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">layer</span></td>
+<td>층, 계층</td>
+<td><span class="say" lang="en">Keep the business rules in the service layer.</span><br>업무 규칙은 서비스 계층에 두어라.</td>
+</tr>
+</tbody></table>
+<h2>오래됨과 호환</h2>
+<table>
+<thead>
+<tr>
+<th>단어</th>
+<th>뜻</th>
+<th>예문</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="say" lang="en">legacy</span></td>
+<td>레거시의(오래되어 물려받은)</td>
+<td><span class="say" lang="en">Nobody wants to touch the legacy billing code.</span><br>아무도 오래된 청구 코드를 건드리고 싶어 하지 않는다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">obsolete</span></td>
+<td>더는 쓰이지 않는, 낡아 못 쓰는</td>
+<td><span class="say" lang="en">This option is obsolete and does nothing now.</span><br>이 옵션은 더는 쓰이지 않아 지금은 아무 일도 하지 않는다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">deprecated</span></td>
+<td>지원 중단 예정인(곧 없어질 예정인)</td>
+<td><span class="say" lang="en">This method is deprecated and will be removed in version 5.</span><br>이 메서드는 지원 중단 예정이고 5 버전에서 없어진다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">backward compatible</span></td>
+<td>하위 호환되는(옛 코드도 그대로 돌아가는)</td>
+<td><span class="say" lang="en">The new API is backward compatible with old clients.</span><br>새 API 는 옛 클라이언트와 하위 호환된다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">breaking change</span></td>
+<td>호환을 깨는 변경</td>
+<td><span class="say" lang="en">Renaming this field is a breaking change.</span><br>이 필드 이름을 바꾸는 것은 호환을 깨는 변경이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">compatibility</span></td>
+<td>호환성</td>
+<td><span class="say" lang="en">Check the browser compatibility table before you use it.</span><br>쓰기 전에 브라우저 호환성 표를 확인하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">end of life</span></td>
+<td>지원 종료(더는 업데이트가 없음, EOL)</td>
+<td><span class="say" lang="en">Python 2 reached end of life in 2020.</span><br>파이썬 2 는 2020년에 지원이 끝났다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">long term support</span></td>
+<td>장기 지원판(LTS)</td>
+<td><span class="say" lang="en">Use the long term support version on servers.</span><br>서버에는 장기 지원판을 써라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">polyfill</span></td>
+<td>폴리필(옛 브라우저에 없는 기능을 채워 넣는 코드)</td>
+<td><span class="say" lang="en">Add a polyfill for older browsers.</span><br>옛 브라우저를 위해 폴리필을 넣어라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">shim</span></td>
+<td>심(옛 것과 새 것 사이에 끼워 맞추는 얇은 코드)</td>
+<td><span class="say" lang="en">We added a small shim so the old plugin still loads.</span><br>옛 플러그인이 아직 불러지도록 얇은 끼움 코드를 넣었다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">upgrade path</span></td>
+<td>업그레이드 경로(새 판으로 옮겨 가는 방법)</td>
+<td><span class="say" lang="en">The docs explain the upgrade path from version 3.</span><br>문서에 3 버전에서 옮겨 가는 방법이 나와 있다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">phase out</span></td>
+<td>단계적으로 없애다</td>
+<td><span class="say" lang="en">We will phase out the old login page this year.</span><br>올해 옛 로그인 화면을 단계적으로 없앨 것이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">drop support</span></td>
+<td>지원을 끊다</td>
+<td><span class="say" lang="en">The next version will drop support for Internet Explorer.</span><br>다음 버전은 인터넷 익스플로러 지원을 끊는다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">outdated</span></td>
+<td>구식의, 최신이 아닌</td>
+<td><span class="say" lang="en">Your browser is outdated, so please update it.</span><br>브라우저가 구식이니 업데이트해 주세요.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">experimental</span></td>
+<td>실험적인(아직 바뀔 수 있는)</td>
+<td><span class="say" lang="en">This flag is experimental and may change.</span><br>이 플래그는 실험적이라 바뀔 수 있다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">bleeding edge</span></td>
+<td>최첨단의(가장 새것이라 불안정할 수 있는)</td>
+<td><span class="say" lang="en">We avoid bleeding edge versions in production.</span><br>운영에서는 가장 최신이라 불안정할 수 있는 버전을 피한다.</td>
+</tr>
+</tbody></table>
+<h2>헷갈리는 단어와 쓰임</h2>
+<ul>
+<li><strong>mutable 과 immutable</strong>: mutable 은 만든 뒤에도 바꿀 수 있고, immutable 은 바꿀 수 없어 &#39;바꾼 새 값&#39;을 만든다. im- 은 &#39;아님&#39;을 붙이는 앞가지이다.</li>
+<li><strong>idempotent</strong>: 같은 요청을 한 번 보내든 열 번 보내든 결과가 같다는 뜻이다. 네트워크가 끊겨 다시 보내도 안전하려면 API 가 idempotent 해야 한다. 결제 생성(POST)은 보통 그렇지 않다.</li>
+<li><strong>synchronous 와 asynchronous</strong>: 줄여서 sync·async 라고 한다. 동기식은 끝날 때까지 기다리고, 비동기식은 맡겨 두고 다음 일로 넘어간다.</li>
+<li><strong>deprecated 와 obsolete</strong>: deprecated 는 &#39;아직 되지만 곧 없어질 예정이니 쓰지 말라&#39;는 경고이고, obsolete 는 &#39;이미 쓸모가 없어진&#39; 것이다. 동사 deprecate 는 &#39;지원 중단 예정으로 표시하다&#39;이다.</li>
+<li><strong>coupling 과 cohesion</strong>: 좋은 설계는 &#39;결합도는 낮게(loose coupling), 응집도는 높게(high cohesion)&#39;이다. 서로 덜 얽히고, 한 모듈 안은 한 가지 일에 모인다.</li>
+<li><strong>backward compatible 과 breaking change</strong>: 옛 코드가 그대로 돌아가면 backward compatible, 고쳐야만 돌아가면 breaking change 이다. 유의적 버전에서 breaking change 는 major 숫자를 올린다.</li>
+</ul>

@@ -1,0 +1,117 @@
+<h2>먼저 재고, 그다음 고친다</h2>
+<p>게임이 버벅일 때 &quot;아마 이게 느릴 거야&quot;라고 짐작해 고치면 엉뚱한 곳을 손보기 쉽다. 성능 작업의 첫걸음은 <strong>측정</strong>이다. 브라우저 개발자 도구의 성능(Performance) 패널로 몇 초를 녹화하면, 프레임마다 어떤 함수가 얼마나 시간을 썼는지, 가비지 컬렉션(GC)이 언제 일어났는지 보인다.</p>
+<p>볼 숫자도 정해야 한다. <strong>FPS 평균</strong>은 속이기 쉽다. 평균 58FPS 라도 1초에 한 번 100ms 짜리 프레임이 끼면 화면은 툭툭 끊긴다. 그래서 <strong>프레임 시간</strong>(한 프레임에 걸린 ms)을 보고, 평균보다 <strong>느린 쪽 끝</strong>(가장 긴 프레임, 상위 1~5%)을 본다. 60FPS 의 예산은 16.7ms 이고(01 게임 루프), 브라우저 자신도 시간을 쓰므로 게임 코드는 10ms 안팎에서 끝내는 것이 안전하다.</p>
+<pre><code class="language-ts">// 간단한 프레임 시간 기록: 최근 120프레임 중 가장 긴 것
+const times: number[] = [];
+function frame(now: number) {
+  const t0 = performance.now();
+  update(); render();
+  times.push(performance.now() - t0);
+  if (times.length &gt; 120) times.shift();
+  debugText = `최대 ${Math.max(...times).toFixed(1)}ms`;
+  requestAnimationFrame(frame);
+}
+</code></pre>
+<p>측정은 <strong>느린 기기</strong>에서 해야 의미가 있다. 개발용 데스크톱에서 2ms 걸리는 일이 오래된 휴대폰에서는 15ms 가 될 수 있다. 휴대폰은 오래 돌리면 뜨거워져 스스로 속도를 낮추므로(발열 제한), 몇 분 이상 플레이하며 확인한다. 개발자 도구의 CPU 느리게 하기(throttling) 옵션도 도움이 된다.</p>
+<h2>자주 만나는 느림의 원인</h2>
+<p>캔버스 2D 게임에서 시간을 잡아먹는 곳은 대개 정해져 있다.</p>
+<table>
+<thead>
+<tr>
+<th>원인</th>
+<th>증상</th>
+<th>대책</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>칠하는 픽셀이 너무 많음</td>
+<td>화면이 클수록, 고해상도 휴대폰에서 느림</td>
+<td>DPR 상한(02), 바뀌지 않는 층 미리 그리기</td>
+</tr>
+<tr>
+<td>그리기 호출이 너무 많음</td>
+<td>물체 수에 비례해 느림</td>
+<td>화면 밖은 안 그리기(08 컬링), 타일 청크</td>
+</tr>
+<tr>
+<td>비싼 효과</td>
+<td><code>shadowBlur</code>·<code>filter</code> 를 켜면 갑자기 느림</td>
+<td>그림자·흐림은 미리 그린 그림으로</td>
+</tr>
+<tr>
+<td>매 프레임 글자 그리기</td>
+<td>점수 글자 여러 개에 시간이 듦</td>
+<td>바뀔 때만 화면 밖 캔버스에 다시 그림</td>
+</tr>
+<tr>
+<td>픽셀 읽기</td>
+<td><code>getImageData</code> 를 매 프레임</td>
+<td>판정은 데이터로(05), 읽기는 드물게(11)</td>
+</tr>
+<tr>
+<td>잦은 GC</td>
+<td>일정 간격으로 프레임이 튐</td>
+<td>루프 안에서 새 객체 만들지 않기</td>
+</tr>
+<tr>
+<td>비효율 알고리즘</td>
+<td>물체 수 제곱으로 느려짐</td>
+<td>넓은 판정(05), 길 찾기 간격(10)</td>
+</tr>
+</tbody></table>
+<p>마지막 줄이 가장 크다. 그리기를 아무리 다듬어도 충돌을 n² 으로 비교하면 물체가 늘 때 무너진다. 알고리즘을 먼저 보고, 그다음 그리기를 본다.</p>
+<h2>가비지를 덜 만든다</h2>
+<p>자바스크립트는 쓰지 않는 객체를 <strong>가비지 컬렉터</strong>가 알아서 치운다. 편리하지만, 치우는 동안 잠깐 멈출 수 있다. 게임 루프에서 매 프레임 객체를 잔뜩 만들면 치울 것이 빨리 쌓여 수백 ms 마다 프레임이 튄다.</p>
+<pre><code class="language-ts">// 나쁜 예: 매 프레임 총알마다 새 객체·새 배열
+bullets = bullets.map((b) =&gt; ({ ...b, x: b.x + b.vx * dt })).filter((b) =&gt; b.x &lt; W);
+
+// 나은 예: 제자리에서 고치고, 죽은 것은 뒤로 모아 길이만 줄임
+let n = 0;
+for (let i = 0; i &lt; bullets.length; i++) {
+  const b = bullets[i];
+  b.x += b.vx * dt;
+  if (b.x &lt; W) bullets[n++] = b;
+  else pool.push(b);           // 객체 풀에 돌려줌(06)
+}
+bullets.length = n;
+</code></pre>
+<p>위의 나은 예는 배열을 앞에서부터 돌며 살아 있는 것만 앞쪽으로 당겨 담고, 마지막에 길이를 줄인다. 새 배열을 만들지 않는다. 죽은 총알 객체는 <strong>객체 풀</strong>에 넣어 두었다가 새 총알이 필요할 때 꺼내 쓴다. 벡터 계산 함수가 <code>{x, y}</code> 를 매번 새로 돌려주는 것도 작은 가비지가 된다. 아주 뜨거운 곳(매 프레임 수천 번 불리는 곳)에서만 결과를 담을 객체를 인자로 받아 채우는 식으로 바꾼다. 읽기 쉬움을 해치므로 측정으로 확인된 곳에만 한다.</p>
+<p>무거운 계산(길 찾기, 블록 자동 플레이의 수 탐색, 화면 읽기)은 <strong>웹 워커</strong>로 옮기면 메인 스레드의 그리기와 입력이 막히지 않는다. 워커와는 메시지로 주고받으므로, 큰 데이터는 복사 비용을 생각해 필요한 것만 보낸다.</p>
+<h2>자원 불러오기와 캐시</h2>
+<p>게임은 그림·소리 파일이 많다. 첫 화면이 뜨기까지의 시간과 내려받는 양을 줄이는 것도 성능이다.</p>
+<ul>
+<li><strong>그림 형식</strong>: 도트 그림은 무손실 PNG(또는 무손실 WebP)로 둔다. JPEG 는 손실 압축이라 도트 경계에 얼룩이 생긴다. 큰 사진 배경만 손실 압축을 쓴다</li>
+<li><strong>묶기</strong>: 작은 그림 수십 장은 스프라이트 시트로 묶는다(06)</li>
+<li><strong>소리</strong>: 배경 음악은 압축 형식으로, 첫 화면에 필요 없으면 나중에 받는다(09)</li>
+<li><strong>진행 표시</strong>: 불러오는 동안 진행 막대를 보여 주고, 모든 자원이 준비된 뒤 시작한다(<code>Promise.all</code>, 02)</li>
+</ul>
+<p>배포할 때는 <strong>파일 이름에 내용 해시</strong>를 붙인다(<code>hero.3f9a1c.png</code>). 내용이 바뀌면 이름이 바뀌므로, 브라우저와 CDN 이 파일을 아주 오래(예: 1년) 캐시해도 새 버전이 나오면 새 이름으로 바로 받는다. 이름이 그대로인데 내용만 바꾸면, 캐시된 옛 그림과 새 코드가 섞여 칸 위치가 어긋나는 버그(아틀라스 JSON 과 시트 불일치)가 생긴다. Next.js 같은 프레임워크는 빌드할 때 자바스크립트·CSS 에 이 해시를 자동으로 붙여 준다. 공개 폴더에 둔 그림은 직접 이름을 바꾸거나 주소에 버전을 붙인다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[소스: 코드·그림·소리] --&gt; B[빌드: 압축·해시 이름]
+  B --&gt; C[정적 파일 서버·CDN]
+  C --&gt; D[브라우저: 오래 캐시]
+  E[다음 배포: 내용 바뀜] --&gt; F[새 해시 이름] --&gt; C
+</code></pre>
+<h2>웹 앱 안에 게임 넣기</h2>
+<p>이 과목의 예처럼 게임을 Next.js·React 사이트의 한 페이지로 넣는 경우가 많다. 몇 가지를 지킨다.</p>
+<ul>
+<li><strong>브라우저에서만 실행</strong>: 캔버스·<code>window</code>·오디오는 서버 렌더링 중에는 없다. 게임 코드는 클라이언트 컴포넌트의 <code>useEffect</code> 안에서 시작하거나, 게임 모듈을 동적 가져오기로 브라우저에서만 불러온다. 게임 코드가 커서 다른 페이지 첫 화면을 무겁게 하지 않도록, 게임 페이지에 들어왔을 때만 받게 나누는 것도 같은 방법이다</li>
+<li><strong>정리</strong>: 페이지를 떠날 때 rAF 취소·이벤트 떼기·오디오 정지·화면 공유 중지(01·03·09·11). <code>useEffect</code> 가 돌려주는 정리 함수에 모은다. 개발 모드에서 효과가 두 번 실행되는 경우에도 정리 함수가 맞으면 문제가 없다</li>
+<li><strong>React 상태와 분리</strong>: 게임 상태를 React <code>useState</code> 로 두고 매 프레임 바꾸면 매 프레임 화면 다시 그리기(리렌더)가 일어나 느리다. 게임 상태는 일반 객체(또는 <code>useRef</code>)에 두고, 점수판처럼 React 로 보여 줄 값만 바뀔 때 넘긴다</li>
+</ul>
+<pre><code class="language-tsx">&#39;use client&#39;;
+export default function BrickGame() {
+  const ref = useRef&lt;HTMLCanvasElement&gt;(null);
+  const [score, setScore] = useState(0);
+  useEffect(() =&gt; {
+    const game = createGame(ref.current!, { onScore: setScore });  // 점수가 바뀔 때만 React 로
+    game.start();
+    return () =&gt; game.destroy();   // 루프·이벤트·소리 정리
+  }, []);
+  return (&lt;&gt;&lt;canvas ref={ref} /&gt;&lt;p&gt;점수 {score}&lt;/p&gt;&lt;/&gt;);
+}
+</code></pre>
+<h2>시험하고 내보내기</h2>
+<p>게임 규칙을 <strong>순수한 갱신 함수</strong>(상태와 입력을 받아 새 상태를 돌려주고, 화면·시간·무작위에 직접 기대지 않음)로 짜 두면 브라우저 없이 단위 테스트를 할 수 있다. &quot;블록이 바닥에 닿고 0.5초 뒤 고정된다&quot;, &quot;꽉 찬 두 줄이 지워지면 점수가 300 오른다&quot; 같은 규칙을 고정 시간 간격(01)과 시드 난수(10)로 정확히 재현해 확인한다.</p>
+<p>내보낸 뒤에는 사용자 기기에서 생긴 오류를 알 방법이 필요하다. <code>window.onerror</code>·<code>unhandledrejection</code> 으로 잡은 오류를 짧게 서버에 보고하면 &quot;특정 휴대폰 브라우저에서만 소리가 안 남&quot; 같은 문제를 찾을 수 있다. 이때도 개인 정보는 담지 않는다.</p>
+<p>마지막으로, 저장 데이터는 버전이 올라가도 읽혀야 한다(07). 최고 점수·설정 저장 모양을 바꿀 때 옛 모양을 새 모양으로 바꾸는 코드를 함께 넣으면, 업데이트 뒤 기록이 사라졌다는 불만이 없다. 성능·배포는 한 번 하고 끝나는 일이 아니라, 재고 → 고치고 → 내보내고 → 다시 재는 순환이다.</p>

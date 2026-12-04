@@ -1,0 +1,253 @@
+<h2>EXPLAIN 을 보는 까닭</h2>
+<p>쿼리가 느릴 때 &quot;인덱스를 걸면 되겠지&quot; 하고 추측으로 고치면, 이미 있는 인덱스를 못 쓰고 있었거나 다른 원인이었던 경우가 많다. <strong>EXPLAIN</strong> 은 옵티마이저가 고른 실행 계획 — 어떤 순서로 표를 읽고, 어떤 인덱스를 어떻게 쓰고, 몇 행쯤 읽을 것으로 보는지 — 를 보여 준다. 쿼리 앞에 <code>EXPLAIN</code> 을 붙이기만 하면 되고, SELECT 는 실제로 실행되지 않는다.</p>
+<pre><code class="language-sql">EXPLAIN
+SELECT p.id, p.title, m.nickname
+FROM posts p JOIN members m ON m.id = p.member_id
+WHERE p.board_id = 3 AND p.status = &#39;ACTIVE&#39;
+ORDER BY p.id DESC LIMIT 20;
+</code></pre>
+<p>MariaDB 에서 나오는 모양은 대략 다음과 같다(값은 예시).</p>
+<table>
+<thead>
+<tr>
+<th>id</th>
+<th>select_type</th>
+<th>table</th>
+<th>type</th>
+<th>possible_keys</th>
+<th>key</th>
+<th>key_len</th>
+<th>ref</th>
+<th>rows</th>
+<th>Extra</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>SIMPLE</td>
+<td>p</td>
+<td>ref</td>
+<td>ix_board_status</td>
+<td>ix_board_status</td>
+<td>9</td>
+<td>const,const</td>
+<td>1200</td>
+<td>Using where</td>
+</tr>
+<tr>
+<td>1</td>
+<td>SIMPLE</td>
+<td>m</td>
+<td>eq_ref</td>
+<td>PRIMARY</td>
+<td>PRIMARY</td>
+<td>8</td>
+<td>app.p.member_id</td>
+<td>1</td>
+<td></td>
+</tr>
+</tbody></table>
+<p>한 줄이 표 하나(또는 파생 표·서브쿼리 하나)다. 같은 id 안에서는 <strong>위에서 아래로 읽는 순서</strong>가 조인 순서다 — 위 예는 posts 를 먼저 읽고(드라이빙), 행마다 members 를 기본 키로 찾는다.</p>
+<h2>칸별 뜻</h2>
+<table>
+<thead>
+<tr>
+<th>칸</th>
+<th>뜻</th>
+<th>볼 점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>select_type</td>
+<td>SIMPLE·PRIMARY·SUBQUERY·DERIVED·MATERIALIZED·UNION 등</td>
+<td>파생 표·서브쿼리가 어떻게 처리됐나</td>
+</tr>
+<tr>
+<td>table</td>
+<td>읽는 표(<code>&lt;derived2&gt;</code> 는 id 2 로 만든 임시 결과)</td>
+<td>순서</td>
+</tr>
+<tr>
+<td>type</td>
+<td>접근 방식</td>
+<td>아래 표</td>
+</tr>
+<tr>
+<td>possible_keys</td>
+<td>쓸 수 있는 인덱스 후보</td>
+<td>후보가 있는데 key 가 NULL 이면 왜인가</td>
+</tr>
+<tr>
+<td>key</td>
+<td>실제로 고른 인덱스</td>
+<td>NULL 이면 인덱스를 안 씀</td>
+</tr>
+<tr>
+<td>key_len</td>
+<td>고른 인덱스에서 쓴 바이트 길이</td>
+<td>복합 인덱스의 몇 칸까지 썼나</td>
+</tr>
+<tr>
+<td>ref</td>
+<td>인덱스와 비교한 값(const·다른 표 칸)</td>
+<td></td>
+</tr>
+<tr>
+<td>rows</td>
+<td>읽을 것으로 <strong>추정</strong>한 행 수</td>
+<td>실제와 다를 수 있다</td>
+</tr>
+<tr>
+<td>Extra</td>
+<td>추가 정보</td>
+<td>filesort·temporary 등</td>
+</tr>
+</tbody></table>
+<p><code>type</code> 은 위에서 아래로 갈수록 대체로 나빠진다.</p>
+<table>
+<thead>
+<tr>
+<th>type</th>
+<th>뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>const</td>
+<td>기본 키·UNIQUE 로 한 행</td>
+<td><code>WHERE id = 5</code></td>
+</tr>
+<tr>
+<td>eq_ref</td>
+<td>조인에서 앞 표 행마다 기본 키·UNIQUE 로 한 행</td>
+<td><code>JOIN members m ON m.id = p.member_id</code></td>
+</tr>
+<tr>
+<td>ref</td>
+<td>일반 인덱스 같다 비교로 여러 행</td>
+<td><code>WHERE member_id = 5</code></td>
+</tr>
+<tr>
+<td>range</td>
+<td>인덱스 범위</td>
+<td><code>WHERE created_at &gt;= …</code>, <code>IN (…)</code>, <code>LIKE &#39;a%&#39;</code></td>
+</tr>
+<tr>
+<td>index</td>
+<td>인덱스 <strong>전체</strong>를 처음부터 끝까지</td>
+<td>커버링이지만 다 훑음</td>
+</tr>
+<tr>
+<td>ALL</td>
+<td>표 전체를 처음부터 끝까지</td>
+<td>인덱스 없음·못 씀</td>
+</tr>
+</tbody></table>
+<p><code>index</code> 는 이름 때문에 좋아 보이지만 인덱스를 통째로 읽는 것이다. <code>ALL</code> 이 늘 나쁜 것도 아니다 — 작은 표(설정 표 수십 행)나 대부분의 행을 어차피 읽어야 하는 리포트에서는 오히려 맞는 선택이다. 문제는 <strong>큰 표에서 몇 행만 필요한데 ALL</strong> 일 때다.</p>
+<h2>key_len 으로 몇 칸 썼는지 읽기</h2>
+<p>복합 인덱스에서 앞 몇 칸이 쓰였는지는 key_len 으로 셀 수 있다. MariaDB 기준 대표 크기는 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>칸 타입</th>
+<th>바이트</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>INT</td>
+<td>4</td>
+</tr>
+<tr>
+<td>BIGINT</td>
+<td>8</td>
+</tr>
+<tr>
+<td>VARCHAR(n), utf8mb4</td>
+<td>n × 4 + 2 (길이 정보)</td>
+</tr>
+<tr>
+<td>NULL 을 허용하는 칸</td>
+<td>+1</td>
+</tr>
+</tbody></table>
+<p>인덱스 <code>(board_id BIGINT NOT NULL, status VARCHAR(10) utf8mb4 NOT NULL, created_at …)</code> 에서 key_len 이 8 이면 board_id 만, 8 + 42 = 50 이면 status 까지 쓴 것이다. 예상보다 짧으면 범위 조건이 앞에 있거나 형 변환 때문에 뒤 칸을 못 쓴 것이다.</p>
+<h2>Extra 에서 자주 보는 것</h2>
+<table>
+<thead>
+<tr>
+<th>Extra</th>
+<th>뜻</th>
+<th>대응</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Using where</td>
+<td>읽은 행을 WHERE 로 다시 거름</td>
+<td>많이 읽고 많이 버리면 인덱스 칸 보강</td>
+</tr>
+<tr>
+<td>Using index</td>
+<td>커버링 — 인덱스만 읽음</td>
+<td>좋음</td>
+</tr>
+<tr>
+<td>Using index condition</td>
+<td>인덱스 안 값으로 미리 거름(ICP)</td>
+<td>좋음</td>
+</tr>
+<tr>
+<td>Using filesort</td>
+<td>따로 정렬</td>
+<td>행이 많으면 정렬 칸을 인덱스로</td>
+</tr>
+<tr>
+<td>Using temporary</td>
+<td>임시 표 사용(GROUP BY·DISTINCT·UNION 등)</td>
+<td>묶는 칸 인덱스·쿼리 모양</td>
+</tr>
+<tr>
+<td>Using join buffer (…)</td>
+<td>드리븐 표를 인덱스 없이 조인 버퍼로 비교</td>
+<td>조인 칸 인덱스</td>
+</tr>
+<tr>
+<td>Impossible WHERE</td>
+<td>조건이 늘 거짓</td>
+<td>쿼리 실수 확인</td>
+</tr>
+<tr>
+<td>Select tables optimized away</td>
+<td>인덱스 끝값만으로 답함(MIN·MAX)</td>
+<td>좋음</td>
+</tr>
+</tbody></table>
+<p>가장 흔한 &quot;느린 쿼리 모양&quot; 은 큰 표에서 <code>type: ALL</code> + <code>Using where</code>, 또는 <code>Using temporary; Using filesort</code> 가 함께 나오는 경우다. 앞쪽은 거를 인덱스가 없고, 뒤쪽은 많은 행을 모아 묶고 정렬한다는 뜻이다.</p>
+<h2>추정과 실제: ANALYZE</h2>
+<p>EXPLAIN 의 rows 는 <strong>통계로 낸 추정값</strong>이다. 통계가 오래됐거나 값 분포가 고르지 않으면(한 회원이 글의 절반을 씀) 추정이 크게 틀리고, 틀린 추정 때문에 나쁜 계획이 골라진다. 실제로 몇 행을 읽었는지 보려면 쿼리를 <strong>실제로 실행</strong>하며 재는 기능을 쓴다.</p>
+<pre><code class="language-sql">-- MariaDB: 실제 실행 후 r_rows(실제 행 수)·r_filtered·시간을 함께 보여 준다
+ANALYZE SELECT … ;
+ANALYZE FORMAT=JSON SELECT … ;
+
+-- MySQL 8.0
+EXPLAIN ANALYZE SELECT … ;
+</code></pre>
+<p><code>rows</code> 와 <code>r_rows</code> 가 몇 배 이상 다르면 통계를 의심하고 <code>ANALYZE TABLE posts;</code> 로 통계를 새로 모은다. MariaDB 는 칸 값 분포(히스토그램)를 담는 독립 통계도 쓸 수 있는데, 수집 방식과 기본 사용 여부는 버전마다 다르다. 주의할 점은 ANALYZE 가 쿼리를 <strong>실제로 실행한다</strong>는 것이다 — UPDATE·DELETE 에 붙이면 실제로 바뀐다(MariaDB 의 ANALYZE UPDATE 는 실행한다). 운영 DB 에서 무거운 쿼리를 ANALYZE 하면 그만큼 부하가 생긴다.</p>
+<h2>계획을 읽는 순서</h2>
+<pre><code class="language-mermaid">flowchart TD
+  A[느린 쿼리] --&gt; B[EXPLAIN]
+  B --&gt; C{큰 표에 type ALL 또는 index?}
+  C --&gt;|예| D[WHERE·JOIN 칸 인덱스가 있나, 쓸 수 있는 모양인가]
+  C --&gt;|아니오| E{rows 가 실제 필요한 행보다 훨씬 많나?}
+  E --&gt;|예| F[복합 인덱스 칸 보강·key_len 확인]
+  E --&gt;|아니오| G{filesort·temporary 가 큰 행 수에서?}
+  G --&gt;|예| H[정렬·묶기 칸을 인덱스 순서와 맞춤]
+  G --&gt;|아니오| I[ANALYZE 로 추정과 실제 비교·통계 갱신]
+</code></pre>
+<ol>
+<li>표마다 <strong>type·key</strong> 를 본다 — 큰 표가 ALL 인가, 기대한 인덱스를 골랐나.</li>
+<li><strong>rows</strong> 를 실제 결과 행 수와 비교한다 — 20행이 필요한데 수십만 행을 읽나.</li>
+<li><strong>key_len</strong> 으로 복합 인덱스를 몇 칸 썼는지 본다.</li>
+<li><strong>Extra</strong> 의 filesort·temporary 가 큰 행 수와 함께 나오는지 본다.</li>
+<li>추정이 의심스러우면 ANALYZE 로 실제를 재고 통계를 갱신한다.</li>
+</ol>
+<p><code>FORCE INDEX</code>·<code>USE INDEX</code>·<code>IGNORE INDEX</code> 로 인덱스를 강제할 수 있지만, 데이터 분포가 바뀌면 강제한 계획이 나빠지고 인덱스 이름이 바뀌면 오류가 난다. 원인(통계·쿼리 모양·인덱스 칸)을 고치고, 힌트는 그래도 안 될 때 이유를 적어 두고 쓴다. MariaDB 는 <code>optimizer_trace</code> 로 옵티마이저가 왜 그 계획을 골랐는지 비용 계산 과정을 볼 수도 있다(10.4 부터). 옵티마이저의 비용 계산 방식은 버전마다 바뀌므로, 버전을 올린 뒤에는 주요 쿼리의 계획을 다시 확인한다.</p>

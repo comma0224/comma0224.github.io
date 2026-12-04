@@ -1,0 +1,152 @@
+<h2>경로와 디렉터리 이동</h2>
+<p>파일의 위치는 <strong>경로</strong>(path)로 적는다. <code>/</code> 로 시작하면 루트부터 적은 <strong>절대 경로</strong>, 그렇지 않으면 현재 디렉터리에서 출발하는 <strong>상대 경로</strong>다. <code>.</code> 은 현재 디렉터리, <code>..</code> 은 한 단계 위, <code>~</code> 은 내 홈 디렉터리(<code>$HOME</code>)를 뜻한다. <code>cd -</code> 는 직전 디렉터리로 돌아간다.</p>
+<pre><code class="language-bash">pwd                 # 지금 어디인지
+cd /var/log         # 절대 경로
+cd ../..            # 두 단계 위
+ls -la ~/.ssh       # 홈 아래 숨김 폴더
+</code></pre>
+<p>이름이 <code>.</code> 으로 시작하는 파일은 <strong>숨김 파일</strong>이라 <code>ls</code> 기본 출력에서 빠지고 <code>-a</code> 를 붙여야 보인다. 숨김은 단지 표시 관례일 뿐 보안 기능이 아니다. <code>ls -l</code> 은 권한·링크 수·소유자·그룹·크기·수정 시각·이름을 한 줄에 보여 준다.</p>
+<h2>파일 다루기 기본 명령</h2>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>역할</th>
+<th>자주 쓰는 옵션</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>cp 원본 대상</code></td>
+<td>복사</td>
+<td><code>-r</code> 디렉터리째, <code>-p</code> 권한·시각 보존, <code>-i</code> 덮어쓰기 확인</td>
+</tr>
+<tr>
+<td><code>mv 원본 대상</code></td>
+<td>이동·이름 바꾸기</td>
+<td>같은 파일 시스템 안에서는 데이터를 옮기지 않고 디렉터리 항목만 바꿔 즉시 끝난다</td>
+</tr>
+<tr>
+<td><code>rm 파일</code></td>
+<td>삭제</td>
+<td><code>-r</code> 디렉터리째, <code>-f</code> 묻지 않음. 휴지통이 없다</td>
+</tr>
+<tr>
+<td><code>mkdir -p a/b/c</code></td>
+<td>중간 디렉터리까지 한 번에 만들기</td>
+<td></td>
+</tr>
+<tr>
+<td><code>touch 파일</code></td>
+<td>빈 파일 만들기 또는 수정 시각 갱신</td>
+<td></td>
+</tr>
+<tr>
+<td><code>find 경로 조건</code></td>
+<td>조건에 맞는 파일 찾기</td>
+<td><code>-name &#39;*.log&#39;</code>, <code>-type f</code>, <code>-mtime +7</code>, <code>-size +100M</code>, <code>-exec 명령 {} \;</code></td>
+</tr>
+<tr>
+<td><code>du -sh 경로</code></td>
+<td>디렉터리가 차지하는 크기</td>
+<td><code>df -h</code> 는 파일 시스템(디스크) 전체 사용량</td>
+</tr>
+</tbody></table>
+<p><code>rm -rf</code> 는 되돌릴 수 없다. 특히 변수를 넣어 <code>rm -rf &quot;$DIR&quot;/</code> 처럼 쓸 때 변수가 비어 있으면 <code>/</code> 를 지우려 드는 사고가 생긴다. 스크립트에서는 변수가 비어 있지 않은지 먼저 확인하거나 <code>${DIR:?}</code> 처럼 비면 멈추게 적는다.</p>
+<h2>아이노드와 링크</h2>
+<p>리눅스 파일 시스템에서 파일의 실체는 <strong>아이노드</strong>(inode)다. 아이노드에는 권한·소유자·크기·시각·데이터 블록 위치가 들어 있고, 정작 <strong>이름은 없다</strong>. 이름은 디렉터리가 가진 &quot;이름 → 아이노드 번호&quot; 표에 적혀 있다. 그래서 하나의 아이노드를 여러 이름이 가리킬 수 있는데 이것이 <strong>하드 링크</strong>다.</p>
+<pre><code class="language-bash">ln  원본 하드링크       # 같은 아이노드를 가리키는 또 하나의 이름
+ln -s 원본 심볼릭링크   # 경로 글자를 담은 별도의 작은 파일
+ls -li                 # 맨 앞에 아이노드 번호
+</code></pre>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>하드 링크</th>
+<th>심볼릭(소프트) 링크</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>정체</td>
+<td>같은 아이노드의 다른 이름</td>
+<td>원본의 <strong>경로</strong>를 담은 별도 파일</td>
+</tr>
+<tr>
+<td>원본을 지우면</td>
+<td>데이터는 남는다(링크 수가 0 이 될 때 삭제)</td>
+<td>깨진 링크가 된다</td>
+</tr>
+<tr>
+<td>다른 파일 시스템</td>
+<td>불가</td>
+<td>가능</td>
+</tr>
+<tr>
+<td>디렉터리</td>
+<td>불가(순환 방지)</td>
+<td>가능</td>
+</tr>
+<tr>
+<td><code>ls -l</code> 표시</td>
+<td>일반 파일과 같고 링크 수만 증가</td>
+<td><code>l</code> 로 시작, <code>이름 -&gt; 원본</code></td>
+</tr>
+</tbody></table>
+<p><code>rm</code> 이 실제로 하는 일은 디렉터리에서 이름을 지우고(unlink) 아이노드의 링크 수를 하나 줄이는 것이다. 링크 수가 0 이고 그 파일을 열어 둔 프로세스도 없을 때 비로소 데이터 블록이 해제된다. 로그 파일을 지웠는데 디스크 용량이 돌아오지 않는 경우가 바로 어떤 프로세스가 아직 열고 있을 때다.</p>
+<p><code>ls -l</code> 첫 글자는 파일 종류를 뜻한다. <code>-</code> 일반 파일, <code>d</code> 디렉터리, <code>l</code> 심볼릭 링크, <code>c</code> 문자 장치, <code>b</code> 블록 장치, <code>p</code> 파이프(FIFO), <code>s</code> 소켓이다.</p>
+<h2>소유자·그룹·권한 비트</h2>
+<p>모든 파일에는 <strong>소유자</strong>(user)와 <strong>그룹</strong>(group)이 있고, 권한은 소유자(u)·그룹(g)·그 외(o) 세 부류에 대해 읽기(r)·쓰기(w)·실행(x) 셋씩 아홉 비트로 정한다.</p>
+<pre><code>-rwxr-x---  1 alice dev  8192 Oct 17 10:00 deploy.sh
+ ↑↑↑ ↑↑↑ ↑↑↑
+ u   g   o        → 소유자 rwx, 그룹 r-x, 그 외 ---
+</code></pre>
+<p>숫자로는 r=4, w=2, x=1 을 더해 적는다. <code>rwxr-x---</code> 는 <code>750</code> 이다. 흔히 쓰는 값은 <code>644</code>(파일: 나만 쓰고 모두 읽음), <code>755</code>(실행 파일·디렉터리), <code>600</code>(비밀 키처럼 나만 읽고 씀), <code>700</code>(내 전용 디렉터리)이다.</p>
+<pre><code class="language-bash">chmod 644 notes.txt      # 숫자 표기
+chmod u+x deploy.sh      # 기호 표기: 소유자에게 실행 추가
+chmod go-w shared/       # 그룹·그 외에서 쓰기 제거
+chown alice:dev file     # 소유자와 그룹 바꾸기 (보통 root 만)
+chgrp dev file           # 그룹만
+</code></pre>
+<p>권한 검사는 <strong>부류 하나만</strong> 적용된다. 내가 소유자면 소유자 비트만 보고 그룹 비트는 보지 않는다. 그래서 <code>-r--rw----</code> 같은 파일은 소유자는 쓰지 못하는데 그룹 사람은 쓸 수 있는 이상한 상태가 될 수 있다. root 는 권한 비트와 무관하게 거의 모든 것을 할 수 있다(실행 비트가 하나도 없는 파일 실행은 예외).</p>
+<h2>디렉터리의 권한은 뜻이 다르다</h2>
+<p>디렉터리에서 r·w·x 는 파일과 다르게 읽어야 한다.</p>
+<table>
+<thead>
+<tr>
+<th>비트</th>
+<th>파일에서</th>
+<th>디렉터리에서</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>r</td>
+<td>내용 읽기</td>
+<td>이름 목록 보기(<code>ls</code>)</td>
+</tr>
+<tr>
+<td>w</td>
+<td>내용 고치기</td>
+<td>항목 추가·삭제·이름 바꾸기</td>
+</tr>
+<tr>
+<td>x</td>
+<td>프로그램으로 실행</td>
+<td>안으로 들어가기·안의 파일 접근(통과)</td>
+</tr>
+</tbody></table>
+<p>이 차이 때문에 자주 헷갈리는 상황이 생긴다. 디렉터리에 <code>r</code> 만 있고 <code>x</code> 가 없으면 이름은 보이지만 어떤 파일도 열 수 없다. 반대로 <code>x</code> 만 있으면 목록은 못 보지만 이름을 알면 열 수 있다. 그리고 <strong>파일 삭제 권한은 파일이 아니라 디렉터리의 w 비트</strong>가 결정한다. 내 파일이라도 디렉터리에 쓰기 권한이 없으면 지우지 못하고, 남의 읽기 전용 파일이라도 디렉터리에 w 가 있으면 지울 수 있다.</p>
+<pre><code class="language-mermaid">graph LR
+  A[&quot;디렉터리 x 있음?&quot;] -- 아니오 --&gt; N[&quot;안의 어떤 파일도 접근 불가&quot;]
+  A -- 예 --&gt; B[&quot;파일 자체의 r/w/x 로 판단&quot;]
+  B --&gt; C[&quot;삭제·이름 변경은 디렉터리 w 로 판단&quot;]
+</code></pre>
+<h2>특수 권한과 umask</h2>
+<p>아홉 비트 외에 세 개의 특수 비트가 있다.</p>
+<ul>
+<li><strong>setuid</strong>(4000): 실행 파일에 붙으면 실행하는 동안 <strong>파일 소유자의 권한</strong>으로 돈다. <code>passwd</code> 가 대표 예로, 일반 사용자가 root 만 쓸 수 있는 <code>/etc/shadow</code> 를 고칠 수 있게 한다. <code>ls -l</code> 에서 소유자 x 자리가 <code>s</code> 로 보인다</li>
+<li><strong>setgid</strong>(2000): 실행 파일이면 파일 그룹 권한으로 실행, <strong>디렉터리면 그 안에 새로 만드는 파일이 디렉터리의 그룹을 물려받는다</strong>. 팀 공유 폴더에 자주 쓴다</li>
+<li><strong>sticky bit</strong>(1000): 디렉터리에 붙으면 w 권한이 있어도 <strong>자기 파일만 지울 수 있다</strong>. <code>/tmp</code> 가 <code>drwxrwxrwt</code> 인 이유다. 끝자리가 <code>t</code> 로 보인다</li>
+</ul>
+<p>새 파일의 기본 권한은 <strong>umask</strong> 가 정한다. 프로그램이 요청한 권한(파일은 보통 666, 디렉터리는 777)에서 umask 비트를 <strong>뺀</strong> 값이 실제 권한이 된다. umask 가 022 면 파일은 644, 디렉터리는 755 가 된다. umask 077 이면 나만 접근할 수 있는 600·700 이 된다. 새로 만든 일반 파일에 실행 비트가 자동으로 붙지 않는 이유는 요청값 자체가 666 이기 때문이다.</p>
+<h2>사용자와 그룹 정보</h2>
+<p>사용자 계정은 <code>/etc/passwd</code>(이름·UID·GID·홈·로그인 셸), 비밀번호 해시는 root 만 읽는 <code>/etc/shadow</code>, 그룹은 <code>/etc/group</code> 에 있다. 커널은 이름이 아니라 <strong>숫자 UID·GID</strong> 로만 판단하며, 이름은 이 파일을 통해 사람이 보기 좋게 바꾼 것이다. UID 0 이 root 다. <code>id</code> 로 내 UID 와 속한 그룹을 보고, <code>sudo 명령</code> 으로 허용된 사용자가 잠시 root 권한으로 명령 하나를 실행한다. <code>sudo</code> 는 <code>/etc/sudoers</code> 규칙에 따라 누가 무엇을 할 수 있는지 정하고 기록을 남기므로, root 로 바로 로그인하는 것보다 안전하다.</p>

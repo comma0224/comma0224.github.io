@@ -1,0 +1,129 @@
+<h2>타입은 약속, 검증은 확인</h2>
+<p>09 목차에서 본 것처럼 <code>as Member</code> 는 &quot;이 값은 Member 다&quot; 라는 <strong>약속</strong>일 뿐 실행 중에는 아무것도 하지 않는다. 바깥에서 들어오는 값은 약속을 지킨다는 보장이 없다.</p>
+<table>
+<thead>
+<tr>
+<th>들어오는 곳</th>
+<th>왜 믿을 수 없나</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>외부 공개 API</td>
+<td>상대가 모양을 바꾸거나 오류 응답을 보낼 수 있다</td>
+</tr>
+<tr>
+<td>폼 입력·서버 액션의 <code>FormData</code></td>
+<td>사용자가 마음대로 보낼 수 있다</td>
+</tr>
+<tr>
+<td>URL 의 <code>searchParams</code>·동적 조각</td>
+<td>누구나 주소를 고쳐 들어올 수 있다</td>
+</tr>
+<tr>
+<td><code>localStorage</code>·쿠키</td>
+<td>예전 버전이 저장했거나 사용자가 고쳤을 수 있다</td>
+</tr>
+<tr>
+<td>환경 변수</td>
+<td>설정을 빠뜨리거나 오타가 날 수 있다</td>
+</tr>
+<tr>
+<td>웹훅·메시지 큐</td>
+<td>다른 시스템이 보낸 값이다</td>
+</tr>
+</tbody></table>
+<p>이런 경계에서는 <strong>실행 중 검증</strong>(runtime validation)이 필요하다. 검증은 <code>unknown</code> 을 받아 모양을 하나씩 확인하고, 맞으면 정해진 타입으로, 틀리면 오류로 돌려준다. 서버 쪽 입력 검증이 보안의 기본이라는 점(프론트 검증만 믿지 않기)은 sec 과목에서 다룬다. 여기서는 TypeScript 프론트·Node 코드에서 검증과 타입을 함께 다루는 방법을 본다.</p>
+<h2>손으로 쓰는 검증</h2>
+<p>라이브러리 없이도 02 목차의 타입 술어로 만들 수 있다.</p>
+<pre><code class="language-ts">type Member = { id: number; nickname: string };
+function isMember(v: unknown): v is Member {
+  return typeof v === &#39;object&#39; &amp;&amp; v !== null
+    &amp;&amp; &#39;id&#39; in v &amp;&amp; typeof v.id === &#39;number&#39; &amp;&amp; Number.isInteger(v.id)
+    &amp;&amp; &#39;nickname&#39; in v &amp;&amp; typeof v.nickname === &#39;string&#39;;
+}
+</code></pre>
+<p>칸이 두셋이면 이 정도로 충분하다. 그러나 칸이 늘면 코드가 길어지고, <strong>타입 선언과 검증 코드가 따로 있어</strong> 한쪽만 고치는 실수가 생긴다. 술어 몸체가 틀려도 컴파일러가 잡지 못한다는 점(02 목차)도 그대로다. 또 술어는 참·거짓만 알려 주므로 &quot;어느 칸이 왜 틀렸는지&quot; 를 알려면 따로 만들어야 한다.</p>
+<h2>스키마 하나에서 타입과 검증을 함께: Zod 를 예로</h2>
+<p>검증 라이브러리는 <strong>스키마</strong>(값의 모양을 적은 객체)를 만들고, 그 스키마에서 검증 함수와 TypeScript 타입을 함께 얻게 해 준다. Zod 가 널리 쓰이고, Valibot·ArkType·Yup 등 비슷한 도구가 여럿 있다. 아래는 Zod 4 를 대표 예로 든 것이다(문법은 글 쓴 때 기준이며 판마다 바뀔 수 있다).</p>
+<pre><code class="language-ts">import { z } from &#39;zod&#39;;
+
+const Member = z.object({
+  id: z.number().int(),
+  nickname: z.string().min(1).max(20),
+  bio: z.string().nullable(),
+  role: z.enum([&#39;MEMBER&#39;, &#39;STAFF&#39;, &#39;MASTER&#39;]),
+});
+type Member = z.infer&lt;typeof Member&gt;;
+// { id: number; nickname: string; bio: string | null; role: &#39;MEMBER&#39; | &#39;STAFF&#39; | &#39;MASTER&#39; }
+</code></pre>
+<p>스키마가 진실의 한 곳이 되고, 타입은 <code>z.infer</code> 로 <strong>파생</strong>된다(04 목차의 &#39;원본에서 파생&#39; 과 같은 생각). 스키마를 고치면 타입도 따라 바뀐다.</p>
+<p>검증은 두 가지로 부른다.</p>
+<pre><code class="language-ts">const r = Member.safeParse(json);      // 던지지 않는다
+if (r.success) {
+  r.data.role;                          // &#39;MEMBER&#39; | &#39;STAFF&#39; | &#39;MASTER&#39;
+} else {
+  r.error.issues;                       // [{ path: [&#39;nickname&#39;], code: &#39;too_small&#39;, … }, …]
+}
+const m = Member.parse(json);           // 틀리면 ZodError 를 던진다
+</code></pre>
+<p><code>safeParse</code> 결과는 <code>success</code> 로 가르는 판별 유니온이라, 좁히기 전에 <code>r.data</code> 를 읽으면 &quot;possibly undefined&quot; 오류가 난다. 폼처럼 틀린 칸을 화면에 보여 줘야 하는 곳은 <code>safeParse</code> 의 <code>issues</code> 를 쓰고, &quot;여기서 틀리면 더 진행할 수 없다&quot; 는 곳(환경 변수 읽기 등)은 <code>parse</code> 로 던지게 한다.</p>
+<h2>검증하면서 바꾸기</h2>
+<p>스키마는 확인만 하지 않고 값을 <strong>바꿀</strong> 수도 있다. 이때 들어가는 타입과 나오는 타입이 달라진다.</p>
+<pre><code class="language-ts">const Post = z.object({
+  createdAt: z.string().transform((s) =&gt; new Date(s)),   // 문자열 → Date
+  page: z.number().default(1),                            // 없으면 1
+});
+type PostIn = z.input&lt;typeof Post&gt;;    // { createdAt: string; page?: number }
+type PostOut = z.output&lt;typeof Post&gt;;  // { createdAt: Date; page: number }  (= z.infer)
+</code></pre>
+<p>09 목차에서 &quot;날짜는 문자열로 온다&quot; 고 했는데, 경계에서 바꿔 주면 화면 코드는 처음부터 <code>Date</code> 를 받는다. 주소의 <code>?page=2</code> 처럼 문자열로만 오는 값에는 <code>z.coerce.number()</code> 가 편하지만, <code>Number(&#39;&#39;)</code> 가 0 인 것처럼 빈 문자열이 <strong>0 으로 통과</strong>한다는 점을 조심한다. 꼭 있어야 하는 값이면 빈 문자열을 먼저 거른다.</p>
+<table>
+<thead>
+<tr>
+<th>표기</th>
+<th>없을 때</th>
+<th>null 일 때</th>
+<th>결과 타입</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>z.string()</code></td>
+<td>실패</td>
+<td>실패</td>
+<td><code>string</code></td>
+</tr>
+<tr>
+<td><code>z.string().optional()</code></td>
+<td>통과</td>
+<td>실패</td>
+<td><code>string | undefined</code> (선택 속성)</td>
+</tr>
+<tr>
+<td><code>z.string().nullable()</code></td>
+<td>실패</td>
+<td>통과</td>
+<td><code>string | null</code></td>
+</tr>
+<tr>
+<td><code>z.string().default(&#39;&#39;)</code></td>
+<td><code>&#39;&#39;</code> 로 채움</td>
+<td>실패</td>
+<td><code>string</code></td>
+</tr>
+</tbody></table>
+<p>여러 칸을 함께 보는 규칙(비밀번호 확인이 같은가 등)은 <code>refine</code> 으로 더하고 <code>path</code> 로 오류를 붙일 칸을 정한다. 판별 유니온은 <code>z.discriminatedUnion(&#39;ok&#39;, [...])</code> 로 적으면 02 목차의 타입이 그대로 나온다.</p>
+<p>모르는 칸의 처리도 정해 둔다. Zod 4 의 <code>z.object</code> 는 기본으로 <strong>모르는 칸을 버리고</strong> 통과시킨다. 그래서 검증 결과를 그대로 DB 에 쓰면 사용자가 끼워 넣은 <code>role: &#39;MASTER&#39;</code> 같은 칸이 빠져 안전하다. 모르는 칸을 오류로 보려면 <code>z.strictObject</code>, 그대로 두려면 <code>z.looseObject</code> 를 쓴다.</p>
+<h2>어디서 검증할까</h2>
+<p>검증은 비용이 있으므로 <strong>경계에서 한 번</strong> 한다. 안쪽 함수끼리는 이미 검증된 타입을 믿고 주고받는다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[&quot;바깥: 폼·URL·외부 API·env&quot;] --&gt;|&quot;unknown&quot;| B[&quot;경계: safeParse / parse&quot;]
+  B --&gt;|성공: 정해진 타입| C[안쪽 코드는 타입만 믿음]
+  B --&gt;|실패| D[&quot;오류 응답·화면 표시·시작 중단&quot;]
+</code></pre>
+<ul>
+<li><strong>환경 변수</strong>: 앱이 시작할 때 한 번 <code>parse</code> 해서, 빠진 값이 있으면 바로 멈추게 한다. 06 목차의 <code>ProcessEnv</code> 선언만으로는 값이 있는지 모른다.</li>
+<li><strong>서버 액션·라우트 핸들러</strong>: <code>FormData</code>·요청 본문을 받는 곳에서 검증한다. 프론트 폼 검증은 사용자 편의일 뿐, 서버 쪽 검증을 대신하지 못한다(예시 서비스의 Spring 백엔드도 자기 입력을 따로 검증한다).</li>
+<li><strong>외부 API</strong>: 받은 직후 검증하고, 실패하면 기록을 남겨 상대가 모양을 바꾼 것을 빨리 안다.</li>
+<li><strong>자기 서버 응답</strong>: 함께 배포되는 계약이라면 09 목차의 타입만으로 충분한 경우가 많다. 모든 응답을 검증하면 코드와 번들 크기가 늘어난다.</li>
+</ul>
+<p>검증 라이브러리도 결국 <strong>번들에 들어가는 실행 코드</strong>다. 브라우저 쪽에서 크기가 걱정되면 가벼운 대안을 쓰거나, 검증을 서버 쪽 경계에 몰아 둔다.</p>

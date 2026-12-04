@@ -1,0 +1,136 @@
+<h2>메모리: 버퍼 풀이 거의 전부다</h2>
+<p>InnoDB 성능을 가장 크게 좌우하는 설정은 <strong><code>innodb_buffer_pool_size</code></strong> 다. 데이터·인덱스 페이지를 담는 메모리로, 자주 읽는 페이지가 여기 다 들어가면 대부분의 읽기가 디스크 없이 끝난다. 이 과목 앞 목차의 &quot;처음 실행은 느리고 다음은 빠르다&quot; 도 이 버퍼 덕분이다.</p>
+<table>
+<thead>
+<tr>
+<th>서버 모양</th>
+<th>버퍼 풀 크기를 정하는 방식</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>DB 만 도는 전용 서버</td>
+<td>메모리의 큰 몫(흔히 절반 이상)을 준다</td>
+</tr>
+<tr>
+<td>앱·캐시·DB 가 한 서버(작은 서버)</td>
+<td>다른 프로세스 몫을 먼저 빼고 남는 안에서 정한다</td>
+</tr>
+<tr>
+<td>컨테이너</td>
+<td>컨테이너 메모리 한도 안에서 버퍼 풀 + 연결별 메모리 + 여유</td>
+</tr>
+</tbody></table>
+<p>&quot;메모리의 70…80%&quot; 같은 숫자는 DB 전용 서버 이야기다. 앱·Redis·nginx 가 같이 도는 작은 서버(perf 12 목차)에서 그대로 따르면 운영체제가 메모리 부족으로 프로세스를 죽인다. 지금 버퍼가 충분한지는 상태 값으로 본다.</p>
+<pre><code class="language-sql">SHOW GLOBAL STATUS LIKE &#39;Innodb_buffer_pool_read%&#39;;
+-- Innodb_buffer_pool_read_requests : 버퍼에서 읽으려 한 횟수
+-- Innodb_buffer_pool_reads         : 버퍼에 없어 디스크에서 읽은 횟수
+</code></pre>
+<p><code>reads / read_requests</code> 가 아주 작으면(대부분 버퍼에서 읽힘) 충분한 것이다. 데이터 전체가 아니라 <strong>자주 쓰는 부분(작업 집합)</strong> 만 들어가면 된다. 1년치 로그 표가 있어도 최근 며칠만 읽는다면 그만큼이면 된다.</p>
+<p>연결마다 쓰는 메모리(<code>sort_buffer_size</code>, <code>join_buffer_size</code>, <code>tmp_table_size</code> 등)는 <strong>연결 수만큼 곱해질 수 있다</strong>. 이 값들을 크게 올리면 동시 연결이 몰릴 때 메모리가 폭증하므로, 전역 기본값은 작게 두고 필요한 세션에서만 올린다.</p>
+<h2>연결 수</h2>
+<p><code>max_connections</code> 는 동시에 붙을 수 있는 연결의 상한이다. 이 숫자를 키운다고 처리량이 늘지는 않는다 — CPU·디스크는 그대로인데 동시에 경쟁하는 쿼리만 늘어난다. 앱 쪽 <strong>커넥션 풀</strong>(HikariCP 등)이 연결 수를 정하고, DB 의 <code>max_connections</code> 는 &quot;모든 앱 인스턴스의 풀 합 + 관리용 여유&quot; 보다 조금 크게 둔다(perf 08 목차).</p>
+<table>
+<thead>
+<tr>
+<th>상태 값</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Threads_connected</code></td>
+<td>지금 붙어 있는 연결 수</td>
+</tr>
+<tr>
+<td><code>Threads_running</code></td>
+<td>지금 실제로 쿼리를 돌리는 연결 수</td>
+</tr>
+<tr>
+<td><code>Max_used_connections</code></td>
+<td>켜진 뒤 가장 많았던 연결 수</td>
+</tr>
+<tr>
+<td><code>Aborted_connects</code></td>
+<td>실패한 접속 시도(암호 오류·한도 초과 등)</td>
+</tr>
+</tbody></table>
+<p><code>Threads_running</code> 이 CPU 코어 수보다 훨씬 크게 오래 머물면 쿼리가 줄을 서고 있다는 뜻이다. 연결 수를 늘릴 것이 아니라 느린 쿼리와 잠금을 본다.</p>
+<h2>구조 변경을 운영 중에</h2>
+<p>운영 표에 칸이나 인덱스를 더할 때 가장 걱정할 것은 <strong>얼마나 오래 무엇을 막는가</strong>다. MariaDB·MySQL 의 <code>ALTER TABLE</code> 은 방식(ALGORITHM)과 잠금 정도(LOCK)가 작업 종류에 따라 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>ALGORITHM</th>
+<th>하는 일</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>INSTANT</code></td>
+<td>메타데이터만 바꿈 — 표 크기와 상관없이 순식간</td>
+<td>끝에 칸 추가(지원 범위는 버전마다)</td>
+</tr>
+<tr>
+<td><code>INPLACE</code></td>
+<td>표를 복사하지 않고 고침, 대개 쓰기도 허용</td>
+<td>보조 인덱스 추가</td>
+</tr>
+<tr>
+<td><code>COPY</code></td>
+<td>새 표에 전부 복사 — 그동안 쓰기 막힘</td>
+<td>칸 타입 변경 등</td>
+</tr>
+</tbody></table>
+<pre><code class="language-sql">ALTER TABLE posts ADD COLUMN pinned TINYINT(1) NOT NULL DEFAULT 0, ALGORITHM=INSTANT;
+ALTER TABLE posts ADD INDEX ix_board_created (board_id, created_at), ALGORITHM=INPLACE, LOCK=NONE;
+</code></pre>
+<p>ALGORITHM·LOCK 을 <strong>직접 적어 두면</strong> 그 방식으로 할 수 없을 때 조용히 무거운 방식으로 바뀌지 않고 오류로 멈춘다. 어떤 작업이 INSTANT·INPLACE 로 되는지는 MariaDB·MySQL 과 버전마다 크게 다르므로(MariaDB 는 10.3 부터 INSTANT 칸 추가, 이후 버전에서 범위가 넓어졌다) 운영과 같은 버전에서 먼저 해 본다.</p>
+<p>빠른 ALTER 라도 시작과 끝에 잠깐 <strong>메타데이터 잠금(MDL)</strong> 이 필요하다. 그 표를 쓰는 긴 트랜잭션이 열려 있으면 ALTER 가 그 뒤에서 기다리고, <strong>ALTER 뒤에 온 모든 쿼리도 함께 줄을 선다</strong> — 순간 사이트 전체가 멈춘 것처럼 보이는 흔한 사고다.</p>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant T as 긴 트랜잭션
+  participant A as ALTER TABLE
+  participant Q as 일반 쿼리들
+  T-&gt;&gt;T: posts 를 읽고 커밋 안 함
+  A--&gt;&gt;T: 메타데이터 잠금 기다림
+  Q--&gt;&gt;A: ALTER 뒤에서 줄 섬 (사이트 멈춤)
+</code></pre>
+<p>대책은 ALTER 전에 오래 열린 트랜잭션(<code>INNODB_TRX</code>)을 확인하고, DDL 세션의 <code>lock_wait_timeout</code> 을 짧게(몇 초) 두어 못 얻으면 포기하고 다시 시도하게 하는 것이다. 아주 큰 표의 무거운 변경은 새 표를 만들어 데이터를 옮기며 바꾸는 온라인 도구(pt-online-schema-change, gh-ost)를 쓰기도 한다.</p>
+<h2>백업과 복원</h2>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>도구</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>논리 백업</td>
+<td><code>mariadb-dump --single-transaction</code></td>
+<td>SQL 문 파일, 작은·중간 DB, 다른 버전으로 옮기기 쉬움</td>
+</tr>
+<tr>
+<td>물리 백업</td>
+<td><code>mariabackup</code></td>
+<td>데이터 파일 복사, 큰 DB 에 빠름, 같은 버전 계열로 복원</td>
+</tr>
+<tr>
+<td>시점 복구</td>
+<td>백업 + 바이너리 로그</td>
+<td>백업 이후 특정 시각까지 다시 실행</td>
+</tr>
+</tbody></table>
+<p><code>--single-transaction</code> 은 InnoDB 표를 한 트랜잭션의 스냅숏으로 읽어 쓰기를 막지 않고 일관된 백업을 만든다. 이 옵션 없이 덤프하면 표마다 시점이 달라 주문과 결제가 어긋난 백업이 될 수 있다. 백업 중에는 긴 트랜잭션과 같으므로 그동안의 구조 변경은 피한다.</p>
+<p>백업에서 가장 중요한 것은 <strong>복원해 본 적이 있는가</strong> 다. 백업 파일이 있어도 복원 명령·시간·권한을 확인하지 않았다면 실제 사고 때 쓸 수 있을지 알 수 없다. 정기적으로 다른 곳에 복원해 행 수·최근 데이터가 맞는지 본다. 백업은 DB 와 같은 디스크가 아닌 다른 곳에 두고, 몇 세대를 보관한다.</p>
+<h2>복제본과 읽기 나누기</h2>
+<p>복제(replication)는 원본(primary)의 변경 기록(바이너리 로그)을 복제본(replica)이 받아 다시 실행하는 구조다. 기본은 <strong>비동기</strong>라 복제본은 늘 조금 늦다. 리포트·내보내기 같은 무거운 읽기를 복제본으로 보내 원본을 가볍게 할 수 있지만, &quot;방금 쓴 글이 목록에 안 보임&quot; 같은 문제가 생긴다. 쓴 직후 읽는 화면은 원본에서 읽고, 늦어도 되는 읽기만 복제본으로 보낸다. 복제 지연은 <code>SHOW REPLICA STATUS</code>(옛 이름 <code>SHOW SLAVE STATUS</code>)의 지연 값으로 본다.</p>
+<h2>계정과 설정 습관</h2>
+<ul>
+<li><strong>앱 계정은 필요한 권한만</strong>: 그 DB 의 SELECT·INSERT·UPDATE·DELETE 정도. DROP·GRANT·FILE 권한은 주지 않는다. 마이그레이션 계정을 따로 두는 방법도 있다.</li>
+<li><strong>접속 위치 제한</strong>: <code>&#39;app&#39;@&#39;%&#39;</code> 대신 앱이 있는 네트워크로 좁히고, DB 포트를 밖에 열지 않는다.</li>
+<li><strong>엄격 모드 유지</strong>: <code>sql_mode</code> 의 <code>STRICT_TRANS_TABLES</code> 가 있어야 넘치는 값·잘못된 날짜가 조용히 바뀌지 않고 오류가 된다.</li>
+<li><strong>문자 집합 통일</strong>: 서버·DB·표·연결 모두 utf8mb4 와 같은 콜레이션으로.</li>
+<li><strong>시간대 통일</strong>: DB 서버와 앱 연결의 <code>time_zone</code> 을 정해 두고(UTC 등) 바꾸지 않는다.</li>
+<li><strong>인덱스 지우기 전에 숨기기</strong>: <code>ALTER TABLE t ALTER INDEX ix IGNORED</code>(MariaDB 10.6) / <code>INVISIBLE</code>(MySQL 8.0) 로 며칠 지켜본 뒤 지운다.</li>
+<li><strong>버전 올리기 전</strong>: 같은 데이터로 새 버전을 띄워 주요 쿼리의 계획과 시간을 비교한다(07 목차).</li>
+</ul>
+<p>설정 값을 바꿀 때는 <code>SET GLOBAL</code> 이 다시 켜면 사라지는지(설정 파일에도 적었는지), 지금 연결에는 적용되는지(대개 새 연결부터)를 확인한다. 한 번에 하나씩 바꾸고, 바꾸기 전 값을 적어 둔다.</p>

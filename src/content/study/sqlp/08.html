@@ -1,0 +1,92 @@
+<h2>느린 쿼리를 찾는 법</h2>
+<p>고칠 쿼리를 감으로 고르지 않는다. 측정 원칙(perf 01 목차)대로 <strong>어떤 쿼리가 실제로 시간을 많이 쓰는지</strong> 먼저 찾는다. MariaDB 에서는 느린 쿼리 기록(slow query log)이 기본 도구다.</p>
+<pre><code class="language-sql">SET GLOBAL slow_query_log = 1;
+SET GLOBAL long_query_time = 0.5;        -- 0.5초 넘는 쿼리를 기록
+SET GLOBAL log_slow_verbosity = &#39;query_plan,explain&#39;;   -- MariaDB: 계획 정보도 함께
+</code></pre>
+<p>기록 파일에는 쿼리마다 걸린 시간(Query_time), 잠금 대기(Lock_time), 돌려준 행(Rows_sent), 읽은 행(Rows_examined)이 남는다. 이 가운데 <strong>Rows_examined 가 Rows_sent 보다 훨씬 큰 쿼리</strong>가 먼저 볼 후보다 — 20행을 주려고 수십만 행을 읽었다는 뜻이다. 같은 모양의 쿼리는 값만 다르게 수천 번 기록되므로, 값을 <code>?</code> 로 바꿔 모양별로 묶어 &quot;총 시간&quot; 순으로 보는 도구(pt-query-digest, mariadb-dumpslow 등)를 쓴다. 한 번에 3초 걸리는 쿼리보다 0.05초짜리가 초당 100번 도는 쿼리가 서버를 더 많이 쓰는 경우도 흔하다.</p>
+<p>지금 막혀 있는 쿼리는 <code>SHOW FULL PROCESSLIST</code> 로 본다. 오래 <code>Sending data</code>·<code>Copying to tmp table</code> 인 쿼리, <code>Waiting for … lock</code> 인 쿼리가 보이면 앞은 쿼리 자체, 뒤는 잠금(09 목차)이 원인이다.</p>
+<h2>고치는 흐름</h2>
+<pre><code class="language-mermaid">flowchart LR
+  A[느린 기록에서 고를 쿼리] --&gt; B[같은 값으로 시간 재기]
+  B --&gt; C[EXPLAIN · ANALYZE]
+  C --&gt; D[한 가지만 고침]
+  D --&gt; E[같은 조건으로 다시 재기]
+  E --&gt;|빨라짐| F[반영 · 다른 쿼리 계획 확인]
+  E --&gt;|그대로| C
+</code></pre>
+<p>한 번에 한 가지만 바꾸고 다시 잰다. 인덱스 추가와 쿼리 재작성을 동시에 하면 무엇이 효과였는지 모른다. 처음 실행은 디스크에서 읽고 두 번째부터는 버퍼에서 읽어 빨라지므로, 여러 번 재서 비교한다. 개발 DB 의 데이터가 운영보다 훨씬 적으면 계획 자체가 달라지므로 운영과 비슷한 크기·분포의 데이터로 잰다.</p>
+<h2>자주 만나는 모양과 고침</h2>
+<table>
+<thead>
+<tr>
+<th>느린 모양</th>
+<th>원인</th>
+<th>고친 모양</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>WHERE DATE(created_at) = ?</code></td>
+<td>칸에 함수</td>
+<td>반열린 범위 <code>&gt;= ? AND &lt; ?</code></td>
+</tr>
+<tr>
+<td><code>WHERE phone = 01012345678</code></td>
+<td>문자 칸 형 변환</td>
+<td>칸 타입에 맞는 상수</td>
+</tr>
+<tr>
+<td><code>LIMIT 20 OFFSET 200000</code></td>
+<td>건너뛸 행도 다 읽음</td>
+<td>키셋: <code>WHERE id &lt; 마지막 id ORDER BY id DESC LIMIT 20</code></td>
+</tr>
+<tr>
+<td><code>SELECT *</code> 목록</td>
+<td>필요 없는 큰 칸·커버링 불가</td>
+<td>필요한 칸만</td>
+</tr>
+<tr>
+<td><code>WHERE a = ? OR b = ?</code></td>
+<td>인덱스 하나로 못 좁힘</td>
+<td><code>UNION ALL</code>(겹침 제거 조건 포함) 또는 인덱스 병합</td>
+</tr>
+<tr>
+<td><code>ORDER BY RAND() LIMIT 1</code></td>
+<td>모든 행에 난수 매기고 정렬</td>
+<td>범위에서 무작위 id 고르기</td>
+</tr>
+<tr>
+<td><code>LIKE &#39;%검색어%&#39;</code></td>
+<td>앞이 정해지지 않음</td>
+<td>전문 검색(FULLTEXT)·검색 전용 저장소</td>
+</tr>
+<tr>
+<td>목록마다 <code>SELECT COUNT(*)</code> 전체</td>
+<td>매번 전부 셈</td>
+<td>다음 쪽 여부만(<code>LIMIT n+1</code>)·수 칸</td>
+</tr>
+<tr>
+<td>JOIN 후 <code>DISTINCT</code></td>
+<td>1:N 로 불어난 행을 다시 줄임</td>
+<td><code>EXISTS</code></td>
+</tr>
+</tbody></table>
+<p><strong>키셋 페이지 나누기</strong>는 OFFSET 문제의 대표 해법이다. OFFSET 200000 은 20만 행을 읽고 버린다. 마지막으로 본 행의 정렬 값을 기억해 &quot;그보다 뒤&quot; 부터 읽으면 몇 쪽이든 같은 양만 읽는다.</p>
+<pre><code class="language-sql">-- 첫 쪽
+SELECT id, title FROM posts WHERE board_id = 3 ORDER BY id DESC LIMIT 20;
+-- 다음 쪽: 앞 쪽 마지막 id 가 81234 였다면
+SELECT id, title FROM posts WHERE board_id = 3 AND id &lt; 81234 ORDER BY id DESC LIMIT 20;
+</code></pre>
+<p>정렬 기준이 유일하지 않으면(<code>created_at</code>) <code>(created_at, id) &lt; (?, ?)</code> 처럼 유일한 칸을 함께 써야 같은 시각의 글이 빠지거나 겹치지 않는다. 키셋은 &quot;17쪽으로 바로 가기&quot; 가 어렵다는 대신, &quot;더 보기&quot;·무한 스크롤과 잘 맞는다. 쪽 번호가 꼭 필요하면 깊은 쪽은 드물다는 점을 이용해 앞 몇십 쪽만 허용하는 방법도 있다.</p>
+<p><strong>전체 수 세기</strong>도 흔한 함정이다. 목록 아래에 &quot;전체 12,345개&quot; 를 보이려고 매 요청 <code>COUNT(*)</code> 를 하면, 조건에 맞는 모든 행을 센다. 다음 쪽이 있는지만 알면 되는 화면은 <code>LIMIT 21</code> 로 21번째 행이 있는지만 본다. 전체 수가 꼭 필요하면 게시판의 글 수 칸처럼 쓰고 지울 때 ±1 로 맞춰 둔 값을 읽는다.</p>
+<h2>쿼리 밖의 원인</h2>
+<p>쿼리와 계획이 멀쩡한데 가끔만 느리다면 쿼리 밖을 본다.</p>
+<ul>
+<li><strong>잠금 대기</strong>: 다른 트랜잭션이 행을 잡고 있다. 느린 기록의 Lock_time, PROCESSLIST 의 대기 상태, InnoDB 잠금 정보(09 목차)를 본다.</li>
+<li><strong>버퍼 풀 부족</strong>: 자주 읽는 데이터가 메모리(<code>innodb_buffer_pool_size</code>)에 다 들어가지 않으면 같은 쿼리도 디스크를 읽어 느리다. 버퍼 적중률과 디스크 읽기 수를 본다(12 목차).</li>
+<li><strong>같은 시각 몰림</strong>: 배치·백업·통계 작업이 낮 요청과 겹친다. 무거운 작업은 사용이 적은 시간으로 옮기고 나눠서 한다(11 목차).</li>
+<li><strong>N+1</strong>: 쿼리 하나는 빠르지만 요청 하나가 수백 번 부른다. 느린 기록에는 안 남으므로 요청별 쿼리 수를 따로 센다(perf 08 목차).</li>
+<li><strong>커넥션 부족</strong>: 커넥션 풀이 모자라 쿼리가 DB 에 닿기 전에 기다린다(perf 08 목차).</li>
+</ul>
+<h2>고친 뒤 확인</h2>
+<p>고친 쿼리는 같은 값으로 다시 재고, EXPLAIN 에서 기대한 변화(type·key·rows·Extra)가 생겼는지 본다. 인덱스를 새로 만들었다면 같은 표를 쓰는 다른 주요 쿼리의 계획도 함께 본다 — 새 인덱스 때문에 옵티마이저가 다른 쿼리에서도 그 인덱스를 고르면서 나빠지는 일이 있다. 마지막으로 결과가 고치기 전과 <strong>같은지</strong> 확인한다. OR 을 UNION 으로, IN 을 EXISTS 로, OFFSET 을 키셋으로 바꾸는 재작성은 NULL·중복·동점 처리에서 결과가 달라지기 쉽다.</p>

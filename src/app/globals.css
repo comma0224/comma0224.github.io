@@ -17,6 +17,7 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-soft: var(--primary-soft);
+  --color-paper: var(--paper);
   --color-primary-text: var(--primary-text);
   --color-logo-1: var(--logo-1);
   --color-logo-2: var(--logo-2);
@@ -210,6 +211,7 @@
   --primary: var(--c);
   --primary-foreground: var(--foreground); /* 파스텔 채움 위는 검은 글자 */
   --primary-soft: var(--c-soft); /* 고른 칸 바탕 */
+  --paper: #ffffff; /* 문서 바탕(표 계산기 칸) — 검은 글자가 늘 보이게 다크에서도 밝게 */
   --primary-text: var(--c-text); /* 안 채운 곳(링크·강조 글자·포커스 테두리)의 메인 색 — 흰 바탕에서 4.5:1 */
   --muted: oklch(0.97 0 0); /* 회색 채움은 hover·비활성 같은 상태에만 */
   --muted-foreground: oklch(0.5 0 0); /* 흰 바탕에서 6:1 */
@@ -245,6 +247,7 @@
   --primary: var(--c-dark);
   --primary-foreground: var(--background); /* 밝은 파스텔 채움 위는 어두운 글자 */
   --primary-soft: var(--c-soft-dark);
+  --paper: #c4c9d2; /* 다크에서 흰색은 눈부셔 밝은 회색 */
   --primary-text: var(--c-text-dark);
   --muted: oklch(0.25 0 0);
   --muted-foreground: oklch(0.72 0 0);
@@ -544,6 +547,57 @@ html[data-bare="widget"] body {
   .rich-text hr {
     border: 0;
     border-top: 1px solid var(--border);
+  }
+  /* 학습 글(app/(tools)/[subject]) — 교재처럼 길어 서식 글보다 넉넉하게. 소단원은 h2, 듣기 🔊·그림·수식 */
+  .study-text {
+    font-size: 15px;
+    line-height: 1.7;
+  }
+  .study-text > h2 {
+    margin-top: var(--spacing-section);
+  }
+  .study-text h3 {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .study-text > svg,
+  .study-text p > svg {
+    max-width: 100%;
+    height: auto;
+    margin-inline: auto;
+  }
+  .study-text .math-block {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .study-figure {
+    display: flex;
+    justify-content: center;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: #fff;
+    padding: var(--spacing-group);
+  }
+  .study-figure svg {
+    max-width: 100%;
+    height: auto;
+  }
+  .say-button {
+    display: inline-flex;
+    width: 24px;
+    height: 24px;
+    margin-left: var(--spacing-tight);
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    vertical-align: middle;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  .say-button:hover {
+    background: var(--muted);
+    color: var(--foreground);
   }
   /* 편집기 — 비었을 때 안내 문구(aria-placeholder) */
   .rich-text-editor {

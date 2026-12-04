@@ -1,0 +1,130 @@
+<h2>웹 워커 — 무거운 계산을 메인 스레드 밖으로</h2>
+<p>01 에서 본 것처럼 메인 스레드가 계산에 묶이면 화면이 굳는다. <strong>웹 워커</strong>(Web Worker)는 별도 스레드에서 JS 를 돌리는 장치다. 워커에는 DOM 이 없고(<code>document</code> 를 못 씀), 메인 스레드와는 <strong>메시지</strong>로만 이야기한다.</p>
+<pre><code class="language-ts">// main.ts — Next.js·Vite 같은 번들러는 이 모양을 알아보고 워커 파일을 따로 묶는다
+const worker = new Worker(new URL(&#39;./analyze.worker.ts&#39;, import.meta.url), { type: &#39;module&#39; });
+worker.onmessage = (e: MessageEvent&lt;{ label: string }&gt;) =&gt; show(e.data.label);
+const pixels = ctx.getImageData(0, 0, w, h);
+worker.postMessage({ buf: pixels.data.buffer, w, h }, [pixels.data.buffer]);  // 두 번째 인자: 소유권 넘기기
+
+// analyze.worker.ts
+self.onmessage = (e: MessageEvent&lt;{ buf: ArrayBuffer; w: number; h: number }&gt;) =&gt; {
+  const px = new Uint8ClampedArray(e.data.buf);
+  self.postMessage({ label: classify(px, e.data.w, e.data.h) });
+};
+</code></pre>
+<p><code>postMessage</code> 는 기본으로 데이터를 <strong>복사</strong>한다(구조화된 복제). 화면 한 장(1920×1080×4 ≈ 8MB)을 매번 복사하면 그것만으로 시간이 든다. 두 번째 인자에 <code>ArrayBuffer</code> 를 넣으면 복사 없이 <strong>소유권을 넘긴다</strong>(transferable). 넘긴 쪽의 버퍼는 길이 0 이 되어 더 쓸 수 없다. 워커는 만들 때 비용이 있으므로 한 번 만들어 계속 쓰고, 화면을 떠날 때 <code>worker.terminate()</code> 로 정리한다.</p>
+<h2>캔버스 — 픽셀을 직접 다루기</h2>
+<p><code>&lt;canvas&gt;</code> 는 JS 로 그리는 그림판이다. 그리기뿐 아니라 <strong>그림·영상 프레임의 픽셀을 읽는</strong> 용도로도 많이 쓴다.</p>
+<pre><code class="language-ts">const ctx = canvas.getContext(&#39;2d&#39;, { willReadFrequently: true })!;   // 자주 읽으면 CPU 쪽 저장을 고르게 함
+ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);   // 영상 프레임의 일부(관심 영역)만 잘라 그리기
+const { data } = ctx.getImageData(0, 0, sw, sh);      // RGBA 순서, 픽셀당 4바이트
+const r = data[(y * sw + x) * 4];                     // (x, y) 의 빨강
+canvas.toBlob(blob =&gt; upload(blob!), &#39;image/webp&#39;, 0.8);   // 파일로 만들기(올리기 전 줄이기)
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>주의할 점</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>다른 출처 그림을 그리면 <code>getImageData</code> 가 막힌다</td>
+<td>캔버스가 &quot;오염(tainted)&quot; 된다 — 서버가 CORS 를 허용하고 <code>crossOrigin=&quot;anonymous&quot;</code> 로 불러야 한다</td>
+</tr>
+<tr>
+<td>캔버스 크기(<code>width</code> 속성)와 CSS 크기는 별개</td>
+<td>고해상도 화면에서 흐리면 <code>devicePixelRatio</code> 만큼 속성 크기를 키운다</td>
+</tr>
+<tr>
+<td><code>getImageData</code> 는 비싸다</td>
+<td>필요한 영역만 작게 잘라 읽는다</td>
+</tr>
+<tr>
+<td>워커에서 그리려면</td>
+<td><code>OffscreenCanvas</code> 를 쓴다(DOM 없이 그림)</td>
+</tr>
+</tbody></table>
+<p>화면 공유(<code>navigator.mediaDevices.getDisplayMedia()</code>)나 카메라(<code>getUserMedia()</code>)로 받은 영상을 <code>&lt;video&gt;</code> 에 붙이고, 주기적으로 캔버스에 그려 픽셀을 분석하면 브라우저만으로 화면 인식 도구를 만들 수 있다. 이런 장치 API 는 사용자 허락이 필요하고 <strong>보안 맥락</strong>(HTTPS 또는 localhost)에서만 열린다.</p>
+<h2>Web Audio 와 MediaRecorder</h2>
+<p><strong>Web Audio API</strong> 는 소리를 노드(재생원 → 효과 → 출력)로 이어 처리한다. 알림음 재생, 음량 조절, 마이크 소리 크기 측정이 대표 쓰임이다.</p>
+<pre><code class="language-ts">const ac = new AudioContext();
+const buf = await ac.decodeAudioData(await (await fetch(&#39;/sounds/alert.mp3&#39;)).arrayBuffer());
+function beep(volume: number) {
+  const src = ac.createBufferSource(); src.buffer = buf;   // 재생원은 한 번 쓰면 끝 — 매번 새로
+  const gain = ac.createGain(); gain.gain.value = volume;
+  src.connect(gain).connect(ac.destination); src.start();
+}
+</code></pre>
+<p>브라우저는 사용자가 페이지와 상호작용(클릭 등)하기 전에는 소리를 막는다(<strong>자동 재생 정책</strong>). AudioContext 가 <code>suspended</code> 상태로 시작하면 첫 클릭 때 <code>ac.resume()</code> 을 부른다. 미리 디코딩해 둔 버퍼를 재생하면 <code>&lt;audio&gt;</code> 를 매번 새로 여는 것보다 지연이 짧다.</p>
+<p><strong>MediaRecorder</strong> 는 마이크·화면 스트림을 파일로 녹음·녹화한다.</p>
+<pre><code class="language-ts">const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+const rec = new MediaRecorder(stream, { mimeType: &#39;audio/webm&#39; });
+const chunks: Blob[] = [];
+rec.ondataavailable = e =&gt; chunks.push(e.data);
+rec.onstop = () =&gt; { upload(new Blob(chunks, { type: &#39;audio/webm&#39; })); stream.getTracks().forEach(t =&gt; t.stop()); };
+rec.start(1000);   // 1초마다 조각
+</code></pre>
+<p>녹음이 끝나면 트랙을 <code>stop()</code> 해야 브라우저의 &quot;마이크 사용 중&quot; 표시가 꺼진다. 지원 형식은 브라우저마다 다르므로 <code>MediaRecorder.isTypeSupported()</code> 로 확인한다.</p>
+<h2>브라우저 저장소</h2>
+<table>
+<thead>
+<tr>
+<th>저장소</th>
+<th>크기</th>
+<th>동기/비동기</th>
+<th>담는 것</th>
+<th>알맞은 곳</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>localStorage</code></td>
+<td>출처당 약 5MB</td>
+<td>동기(메인 스레드 멈춤)</td>
+<td>문자열만</td>
+<td>테마·마지막 탭 같은 작은 설정</td>
+</tr>
+<tr>
+<td><code>sessionStorage</code></td>
+<td>약 5MB</td>
+<td>동기</td>
+<td>문자열</td>
+<td>탭을 닫으면 지워질 값</td>
+</tr>
+<tr>
+<td>IndexedDB</td>
+<td>디스크 여유에 비례(수백 MB 이상)</td>
+<td>비동기</td>
+<td>객체·Blob·배열 버퍼</td>
+<td>오프라인 데이터, 큰 그림·모델 파일</td>
+</tr>
+<tr>
+<td>Cache Storage</td>
+<td>위와 같음</td>
+<td>비동기</td>
+<td>요청·응답 쌍</td>
+<td>서비스 워커의 파일 캐시</td>
+</tr>
+</tbody></table>
+<pre><code class="language-ts">function readPref(): Pref {
+  try { return JSON.parse(localStorage.getItem(&#39;pref&#39;) ?? &#39;&#39;) as Pref; }
+  catch { return DEFAULT_PREF; }   // 비공개 창·차단·깨진 값이어도 화면은 떠야 한다
+}
+</code></pre>
+<p>브라우저 저장소는 <strong>사용자 기기에만</strong> 있다. 다른 기기와 공유되지 않고, 사용자가 지우거나 브라우저가 공간이 모자랄 때 지울 수 있다. 그러니 잃으면 안 되는 데이터는 서버에 둔다. 또 같은 출처의 모든 JS 가 읽을 수 있어 XSS 한 번이면 털리므로 토큰 같은 비밀을 두지 않는다(09). Next.js 에서는 서버 렌더링 중에 <code>window</code> 가 없으므로 저장소는 <code>useEffect</code> 안이나 클라이언트 컴포넌트에서만 읽는다.</p>
+<h2>서비스 워커</h2>
+<p><strong>서비스 워커</strong>는 페이지와 네트워크 사이에 끼는 스크립트다. 페이지가 보내는 요청을 가로채(<code>fetch</code> 이벤트) 캐시에서 답하거나 네트워크로 넘길 수 있어, 오프라인 화면·빠른 재방문·푸시 알림의 바탕이 된다.</p>
+<pre><code class="language-mermaid">graph LR
+  P[&quot;페이지&quot;] --&gt;|요청| SW[&quot;서비스 워커&quot;]
+  SW --&gt;|캐시에 있으면| C[&quot;Cache Storage&quot;]
+  SW --&gt;|없으면| N[&quot;네트워크&quot;]
+</code></pre>
+<pre><code class="language-ts">// sw.js
+self.addEventListener(&#39;fetch&#39;, (e) =&gt; {
+  const url = new URL(e.request.url);
+  if (url.pathname.startsWith(&#39;/static/&#39;)) {          // 해시 이름 정적 파일만 캐시 우선
+    e.respondWith(caches.match(e.request).then(hit =&gt; hit ?? fetch(e.request)));
+  }                                                   // API·HTML 은 건드리지 않으면 그냥 네트워크로
+});
+</code></pre>
+<p>서비스 워커는 <strong>한 번 설치되면 페이지를 닫아도 남는다</strong>. 그래서 실수가 오래 간다. HTML 이나 API 응답을 캐시 우선으로 잘못 두면 서버를 고쳐도 사용자는 옛 화면을 계속 본다. 새 sw.js 는 열려 있는 탭이 모두 닫힐 때까지 <strong>대기(waiting)</strong> 상태로 머물 수 있으므로, 버전 이름을 바꾼 캐시를 <code>activate</code> 때 지우고 필요하면 <code>skipWaiting()</code> 으로 바로 교체한다. 등록은 HTTPS(또는 localhost)에서만 된다. 확인은 개발자 도구 <strong>Application</strong> 탭의 Service workers·Cache storage 에서 한다.</p>

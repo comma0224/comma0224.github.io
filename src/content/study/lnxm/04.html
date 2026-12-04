@@ -1,0 +1,351 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 KAIT(한국정보통신진흥협회) 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>프로세스 보기 — ps·top·pstree</h2>
+<p>실행 중인 프로그램이 프로세스이고, 각각 PID(번호)와 자기를 만든 부모의 PPID 를 가진다. 첫 프로세스는 PID 1(systemd 또는 init)이며 나머지는 모두 그 자손이다.</p>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ps</code></td>
+<td>지금 터미널의 내 프로세스</td>
+</tr>
+<tr>
+<td><code>ps aux</code></td>
+<td>BSD 형식, 모든 사용자(a)·사용자 칸(u)·터미널 없는 것(x)까지</td>
+</tr>
+<tr>
+<td><code>ps -ef</code></td>
+<td>System V 형식, 모든 프로세스(-e)를 자세히(-f), PPID 칸 포함</td>
+</tr>
+<tr>
+<td><code>ps -u kim</code></td>
+<td>특정 사용자의 프로세스</td>
+</tr>
+<tr>
+<td><code>pstree</code></td>
+<td>부모-자식을 나무로</td>
+</tr>
+<tr>
+<td><code>pgrep -l httpd</code></td>
+<td>이름으로 PID 찾기</td>
+</tr>
+<tr>
+<td><code>top</code></td>
+<td>계속 갱신되는 실시간 화면</td>
+</tr>
+</tbody></table>
+<p><code>ps aux</code> 의 STAT 칸은 상태다: <code>R</code> 실행 중·실행 대기, <code>S</code> 잠듦(깨울 수 있음), <code>D</code> 깨울 수 없는 잠듦(주로 디스크 대기), <code>T</code> 멈춤, <code>Z</code> 좀비(끝났지만 부모가 거두지 않음). VSZ 는 가상 메모리 크기, RSS 는 실제 메모리에 올라온 크기다.</p>
+<p><code>top</code> 안에서는 <code>k</code> 시그널 보내기, <code>r</code> 우선순위(nice) 바꾸기, <code>M</code> 메모리순, <code>P</code> CPU 순, <code>q</code> 끝내기를 쓴다. 맨 위 load average 세 숫자는 1·5·15분 평균 부하다.</p>
+<h2>시그널과 kill</h2>
+<table>
+<thead>
+<tr>
+<th>번호</th>
+<th>이름</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>SIGHUP</td>
+<td>터미널 끊김. 데몬에는 &quot;설정 다시 읽기&quot;로 많이 쓴다</td>
+</tr>
+<tr>
+<td>2</td>
+<td>SIGINT</td>
+<td>키보드 인터럽트 (Ctrl+C)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>SIGQUIT</td>
+<td>끝내며 코어 덤프 (Ctrl+\)</td>
+</tr>
+<tr>
+<td>9</td>
+<td>SIGKILL</td>
+<td>강제 종료 — 잡거나 무시할 수 없다</td>
+</tr>
+<tr>
+<td>15</td>
+<td>SIGTERM</td>
+<td>정상 종료 요청 — <code>kill</code> 의 기본값</td>
+</tr>
+<tr>
+<td>18</td>
+<td>SIGCONT</td>
+<td>멈춘 프로세스 계속</td>
+</tr>
+<tr>
+<td>19</td>
+<td>SIGSTOP</td>
+<td>멈춤 — 잡거나 무시할 수 없다</td>
+</tr>
+<tr>
+<td>20</td>
+<td>SIGTSTP</td>
+<td>터미널 멈춤 (Ctrl+Z)</td>
+</tr>
+</tbody></table>
+<pre><code class="language-bash">$ kill 1234            # SIGTERM(15)
+$ kill -9 1234         # 강제 종료
+$ kill -HUP 1234       # 설정 다시 읽기
+$ kill -l              # 시그널 목록
+$ killall httpd        # 이름이 같은 프로세스 모두
+$ pkill -u kim         # 조건(사용자 등)으로 골라 보내기
+</code></pre>
+<p>먼저 15 로 정리할 기회를 주고, 끝나지 않을 때 9 를 쓴다. 좀비는 이미 끝난 상태라 kill 로 지워지지 않고 부모가 거두거나 부모가 끝나야 사라진다.</p>
+<h2>작업 제어와 우선순위</h2>
+<table>
+<thead>
+<tr>
+<th>동작</th>
+<th>방법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>백그라운드로 시작</td>
+<td><code>명령 &amp;</code></td>
+</tr>
+<tr>
+<td>앞쪽 작업 멈추기</td>
+<td>Ctrl+Z</td>
+</tr>
+<tr>
+<td>작업 목록</td>
+<td><code>jobs</code> (<code>[1]+</code> 처럼 작업 번호)</td>
+</tr>
+<tr>
+<td>뒤에서 계속</td>
+<td><code>bg %1</code></td>
+</tr>
+<tr>
+<td>앞으로 가져오기</td>
+<td><code>fg %1</code></td>
+</tr>
+<tr>
+<td>로그아웃해도 계속</td>
+<td><code>nohup 명령 &amp;</code> (출력은 <code>nohup.out</code>)</td>
+</tr>
+</tbody></table>
+<p>nice 값은 −20(가장 높은 우선순위)부터 19(가장 낮음)까지이고 기본은 0 이다. 일반 사용자는 nice 값을 올리기(양보)만 할 수 있고, 내리기는 root 만 할 수 있다.</p>
+<pre><code class="language-bash">$ nice -n 10 backup.sh     # nice 값 10 으로 시작 (nice 만 쓰면 10)
+$ renice 5 -p 1234         # 실행 중인 1234 의 nice 를 5 로
+$ renice 5 -u kim          # kim 의 모든 프로세스
+</code></pre>
+<p><code>ps -l</code> 이나 top 의 NI 칸이 nice 값, PRI(PR) 칸이 커널이 쓰는 우선순위다.</p>
+<h2>셸 환경 — 변수·설정 파일·별칭·히스토리</h2>
+<table>
+<thead>
+<tr>
+<th>변수</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>PATH</code></td>
+<td>명령을 찾을 디렉터리 목록(<code>:</code> 로 구분)</td>
+</tr>
+<tr>
+<td><code>HOME</code></td>
+<td>홈 디렉터리</td>
+</tr>
+<tr>
+<td><code>SHELL</code></td>
+<td>로그인 셸</td>
+</tr>
+<tr>
+<td><code>PS1</code></td>
+<td>프롬프트 모양</td>
+</tr>
+<tr>
+<td><code>PWD</code></td>
+<td>현재 디렉터리</td>
+</tr>
+<tr>
+<td><code>HISTSIZE</code></td>
+<td>기억할 명령 개수</td>
+</tr>
+<tr>
+<td><code>LANG</code></td>
+<td>언어·문자 집합</td>
+</tr>
+<tr>
+<td><code>$?</code></td>
+<td>바로 앞 명령의 종료 코드 (0 성공)</td>
+</tr>
+<tr>
+<td><code>$$</code></td>
+<td>현재 셸의 PID</td>
+</tr>
+</tbody></table>
+<p>변수는 <code>X=1</code> 로 만들면 그 셸에만 있고, <code>export X</code> 해야 자식 프로세스(새로 띄운 셸·프로그램)에 전해진다. 전체 환경 변수는 <code>env</code>·<code>printenv</code>, 셸 변수까지 모두는 <code>set</code>, 지우기는 <code>unset X</code> 다.</p>
+<p>bash 로그인 셸은 다음 순서로 설정 파일을 읽는다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[/etc/profile&lt;br&gt;모든 사용자/] --&gt; B[~/.bash_profile&lt;br&gt;개인 로그인]
+  B --&gt; C[~/.bashrc&lt;br&gt;개인 별칭·함수]
+  C --&gt; D[/etc/bashrc&lt;br&gt;모든 사용자 함수·별칭/]
+</code></pre>
+<p><code>/etc/profile</code> 과 <code>/etc/profile.d/*.sh</code> 는 모든 사용자 공통, <code>~/.bash_profile</code> 은 로그인할 때 한 번, <code>~/.bashrc</code> 는 새 대화형 셸마다, <code>~/.bash_logout</code> 은 로그아웃할 때 실행된다. 데비안 계열은 <code>/etc/bashrc</code> 대신 <code>/etc/bash.bashrc</code> 를 쓴다. 고친 설정을 지금 셸에 바로 반영하려면 <code>source ~/.bashrc</code>(또는 <code>. ~/.bashrc</code>)다.</p>
+<pre><code class="language-bash">$ alias ll=&#39;ls -al&#39;    # 별칭 만들기
+$ unalias ll           # 지우기
+$ history 5            # 최근 5개
+$ !!                   # 바로 앞 명령 다시
+$ !15                  # 15번 명령 다시
+$ !ls                  # ls 로 시작한 최근 명령 다시
+</code></pre>
+<p>히스토리는 로그아웃할 때 <code>~/.bash_history</code> 에 저장된다.</p>
+<h2>리다이렉션·파이프와 텍스트 처리</h2>
+<table>
+<thead>
+<tr>
+<th>기호</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>&gt; 파일</code></td>
+<td>표준 출력을 파일에 (덮어쓰기)</td>
+</tr>
+<tr>
+<td><code>&gt;&gt; 파일</code></td>
+<td>표준 출력을 파일 끝에 덧붙이기</td>
+</tr>
+<tr>
+<td><code>&lt; 파일</code></td>
+<td>파일을 표준 입력으로</td>
+</tr>
+<tr>
+<td><code>2&gt; 파일</code></td>
+<td>표준 오류를 파일에</td>
+</tr>
+<tr>
+<td><code>2&gt;&amp;1</code></td>
+<td>표준 오류를 표준 출력과 같은 곳으로</td>
+</tr>
+<tr>
+<td><code>&amp;&gt; 파일</code></td>
+<td>출력과 오류를 함께 파일에</td>
+</tr>
+<tr>
+<td><code>명령1 | 명령2</code></td>
+<td>앞 명령의 출력을 뒤 명령의 입력으로</td>
+</tr>
+<tr>
+<td><code>tee 파일</code></td>
+<td>화면에도 보내고 파일에도 저장</td>
+</tr>
+</tbody></table>
+<p>명령 결과를 다른 명령의 인자로 넣을 때는 <code>$(명령)</code> 또는 역따옴표를 쓴다. <code>;</code> 는 차례로, <code>&amp;&amp;</code> 는 앞이 성공하면, <code>||</code> 는 앞이 실패하면 다음을 실행한다.</p>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>자주 쓰는 옵션</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>grep 패턴 파일</code></td>
+<td><code>-i</code> 대소문자 무시, <code>-v</code> 맞지 않는 줄, <code>-c</code> 줄 수, <code>-n</code> 줄 번호, <code>-l</code> 파일 이름만, <code>-r</code> 하위 디렉터리, <code>-w</code> 단어 단위, <code>-E</code> 확장 정규식</td>
+</tr>
+<tr>
+<td><code>sort</code></td>
+<td><code>-n</code> 숫자, <code>-r</code> 거꾸로, <code>-k 2</code> 둘째 칸 기준, <code>-t:</code> 구분자, <code>-u</code> 중복 제거</td>
+</tr>
+<tr>
+<td><code>uniq</code></td>
+<td>붙어 있는 같은 줄 하나로(먼저 sort), <code>-c</code> 개수, <code>-d</code> 중복된 것만</td>
+</tr>
+<tr>
+<td><code>cut</code></td>
+<td><code>-d:</code> 구분자, <code>-f1,3</code> 칸, <code>-c1-5</code> 글자 위치</td>
+</tr>
+<tr>
+<td><code>tr</code></td>
+<td>글자 바꾸기 (<code>tr a-z A-Z</code>), <code>-d</code> 지우기</td>
+</tr>
+<tr>
+<td><code>sed</code></td>
+<td><code>s/찾을/바꿀/</code> (줄마다 처음 하나), <code>s///g</code> (모두), <code>3d</code> 3번 줄 지우기, <code>/패턴/d</code>, <code>-n &#39;2,4p&#39;</code> 일부 줄만, <code>-i</code> 파일 직접 수정</td>
+</tr>
+<tr>
+<td><code>awk</code></td>
+<td><code>&#39;{print $1}&#39;</code> 첫 칸, <code>-F:</code> 구분자, <code>NR</code> 줄 번호, <code>NF</code> 칸 수, <code>&#39;$3&gt;=30&#39;</code> 조건, <code>END{…}</code> 끝에 한 번</td>
+</tr>
+</tbody></table>
+<p>정규식에서 <code>^</code> 는 줄 처음, <code>$</code> 는 줄 끝, <code>.</code> 은 아무 한 글자, <code>*</code> 는 앞 글자 0번 이상, <code>[abc]</code> 는 그중 하나, <code>[^abc]</code> 는 그 밖의 글자다.</p>
+<h2>vi 편집기</h2>
+<p>vi(vim)는 <strong>명령 모드</strong>에서 시작한다. <code>i</code>·<code>a</code>·<code>o</code> 로 <strong>입력 모드</strong>에 들어가고 Esc 로 돌아오며, <code>:</code> 를 누르면 <strong>ex 명령 모드</strong>(맨 아래 줄)가 된다.</p>
+<table>
+<thead>
+<tr>
+<th>키</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>i</code> / <code>a</code></td>
+<td>커서 앞 / 뒤에 입력</td>
+</tr>
+<tr>
+<td><code>I</code> / <code>A</code></td>
+<td>줄 맨 앞 / 맨 끝에 입력</td>
+</tr>
+<tr>
+<td><code>o</code> / <code>O</code></td>
+<td>아래 / 위에 새 줄 열고 입력</td>
+</tr>
+<tr>
+<td><code>h j k l</code></td>
+<td>왼쪽·아래·위·오른쪽</td>
+</tr>
+<tr>
+<td><code>0</code> / <code>$</code></td>
+<td>줄 처음 / 끝</td>
+</tr>
+<tr>
+<td><code>gg</code> / <code>G</code> / <code>5G</code></td>
+<td>첫 줄 / 마지막 줄 / 5번 줄</td>
+</tr>
+<tr>
+<td><code>x</code></td>
+<td>글자 하나 지우기</td>
+</tr>
+<tr>
+<td><code>dd</code> / <code>3dd</code></td>
+<td>줄 지우기(잘라 두기) / 3줄</td>
+</tr>
+<tr>
+<td><code>yy</code> / <code>p</code></td>
+<td>줄 복사 / 커서 아래에 붙이기</td>
+</tr>
+<tr>
+<td><code>u</code></td>
+<td>되돌리기</td>
+</tr>
+<tr>
+<td><code>/단어</code> · <code>n</code></td>
+<td>아래로 찾기 · 다음 찾기 (<code>?단어</code> 는 위로)</td>
+</tr>
+<tr>
+<td><code>:w</code> / <code>:q</code> / <code>:wq</code>·<code>:x</code>·<code>ZZ</code> / <code>:q!</code></td>
+<td>저장 / 끝 / 저장하고 끝 / 저장 않고 끝</td>
+</tr>
+<tr>
+<td><code>:set nu</code></td>
+<td>줄 번호 보이기 (<code>:set nonu</code> 숨기기)</td>
+</tr>
+<tr>
+<td><code>:%s/old/new/g</code></td>
+<td>파일 전체에서 바꾸기</td>
+</tr>
+<tr>
+<td><code>:10,20d</code></td>
+<td>10–20번 줄 지우기</td>
+</tr>
+</tbody></table>
+<p>vi 의 설정은 <code>~/.vimrc</code>(vim) 또는 <code>~/.exrc</code> 에 둔다. 이 밖의 편집기로 nano(아래 줄에 단축키 안내), emacs, gedit(GNOME 그래픽 편집기) 등이 있다.</p>

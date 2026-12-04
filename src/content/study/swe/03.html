@@ -1,0 +1,168 @@
+<h2>버전 관리와 Git</h2>
+<p><strong>버전 관리 시스템</strong>(VCS, Version Control System)은 파일이 바뀐 기록을 남겨 두고, 언제든 예전 상태를 보거나 되돌리고, 여러 사람의 변경을 합칠 수 있게 하는 도구다. <code>보고서_최종_진짜최종.docx</code> 처럼 파일을 복사해 두는 방식의 문제(무엇이 바뀌었는지 모름·누가 왜 바꿨는지 모름·합치기 어려움)를 해결한다.</p>
+<p><strong>Git</strong> 은 지금 가장 널리 쓰이는 <strong>분산</strong> 버전 관리 시스템이다. &quot;분산&quot;이란 모든 사람의 컴퓨터에 <strong>전체 기록을 담은 저장소 사본</strong>이 있다는 뜻이다. 서버(GitHub 등)는 사본들을 주고받는 약속 장소일 뿐이라, 네트워크 없이도 커밋·기록 보기·브랜치 만들기가 모두 된다.</p>
+<h2>세 구역: 작업 트리·스테이징·저장소</h2>
+<p>Git 을 이해하는 첫 열쇠는 파일이 머무는 <strong>세 구역</strong>이다.</p>
+<table>
+<thead>
+<tr>
+<th>구역</th>
+<th>뜻</th>
+<th>들어가는 명령</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>작업 트리(working tree)</td>
+<td>지금 편집기로 보고 고치는 실제 파일들</td>
+<td>파일 편집</td>
+</tr>
+<tr>
+<td>스테이징 영역(index)</td>
+<td>다음 커밋에 넣을 변경을 골라 모아 두는 곳</td>
+<td><code>git add</code></td>
+</tr>
+<tr>
+<td>저장소(repository, <code>.git</code> 폴더)</td>
+<td>커밋으로 확정된 기록 전체</td>
+<td><code>git commit</code></td>
+</tr>
+</tbody></table>
+<pre><code class="language-mermaid">graph LR
+  W[작업 트리] --&gt;|git add| I[스테이징 영역]
+  I --&gt;|git commit| R[저장소 .git]
+  R --&gt;|git restore / checkout| W
+  I --&gt;|git restore --staged| W
+</code></pre>
+<p>스테이징 영역이 따로 있는 이유는 <strong>커밋을 고르기 위해서</strong>다. 버그 수정과 새 기능을 같이 고쳤더라도 <code>git add</code> 로 버그 수정 파일만 올려 먼저 커밋하고, 기능은 다음 커밋으로 나눌 수 있다. <code>git add -p</code> 를 쓰면 한 파일 안에서도 변경 덩어리(hunk)를 하나씩 골라 올린다.</p>
+<p>실습처럼 한 바퀴 돌려 보자.</p>
+<pre><code class="language-bash">$ git init memo-app &amp;&amp; cd memo-app        ## 새 저장소(.git 폴더) 생성
+$ echo &quot;hello&quot; &gt; a.txt
+$ git status
+Untracked files:  a.txt                   ## Git 이 아직 추적하지 않는 파일
+$ git add a.txt
+$ git status
+Changes to be committed:  new file: a.txt ## 스테이징됨
+$ git commit -m &quot;Add greeting file&quot;
+$ echo &quot;world&quot; &gt;&gt; a.txt
+$ git diff                                 ## 작업 트리 vs 스테이징
+$ git diff --staged                        ## 스테이징 vs 마지막 커밋 (지금은 비어 있음)
+$ git add a.txt &amp;&amp; git diff --staged       ## 이제 world 줄이 보인다
+</code></pre>
+<p><code>git diff</code> 는 아직 올리지 않은 변경을, <code>git diff --staged</code> 는 다음 커밋에 들어갈 변경을 보여 준다. 커밋 직전에 <code>--staged</code> 로 한 번 훑어보는 습관이 엉뚱한 파일이 섞이는 것을 막는다.</p>
+<h2>커밋은 무엇으로 되어 있나</h2>
+<p>Git 저장소는 내부적으로 <strong>내용 주소 저장소</strong>다. 모든 것을 <strong>객체</strong>로 저장하고, 객체의 내용으로 계산한 해시(SHA-1, 40자리 16진수)를 이름으로 쓴다. 내용이 같으면 이름도 같고, 한 글자만 달라도 이름이 완전히 달라진다.</p>
+<table>
+<thead>
+<tr>
+<th>객체</th>
+<th>담는 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>blob</td>
+<td>파일 하나의 내용(이름은 없음)</td>
+</tr>
+<tr>
+<td>tree</td>
+<td>폴더 하나 — 이름과 그에 해당하는 blob·tree 해시 목록</td>
+</tr>
+<tr>
+<td>commit</td>
+<td>최상위 tree 해시, 부모 커밋 해시, 작성자·시각, 메시지</td>
+</tr>
+<tr>
+<td>tag(주석 태그)</td>
+<td>특정 커밋을 가리키는 이름과 설명</td>
+</tr>
+</tbody></table>
+<pre><code class="language-bash">$ git cat-file -p HEAD
+tree 9f3c...                    ## 이 커밋 시점의 전체 폴더 모습
+parent 1a2b...                  ## 바로 앞 커밋
+author comma &lt;...&gt; 1761100000 +0900
+committer comma &lt;...&gt; 1761100000 +0900
+
+Add world line
+</code></pre>
+<p>여기서 중요한 사실 두 가지가 나온다. 첫째, 커밋은 &quot;바뀐 줄&quot;이 아니라 <strong>그 시점 전체 파일의 스냅숏</strong>을 가리킨다. 바뀌지 않은 파일은 같은 blob 을 다시 가리킬 뿐이라 공간 낭비는 없다. diff 는 두 스냅숏을 비교해 그때그때 계산하는 것이다. 둘째, 커밋은 <strong>부모의 해시를 품고 있으므로</strong>, 과거 커밋 하나를 바꾸면 그 뒤 모든 커밋의 해시가 바뀐다. 기록을 조용히 고칠 수 없는 이유이자, 이미 공유한 기록을 고치면 다른 사람과 어긋나는 이유다(04 의 rebase 주의로 이어진다).</p>
+<h2>HEAD 와 브랜치는 이름표다</h2>
+<p>커밋은 부모를 가리키는 화살표로 이어진 사슬이다. <strong>브랜치</strong>는 그 사슬의 한 커밋을 가리키는 <strong>움직이는 이름표</strong>일 뿐이다(<code>.git/refs/heads/main</code> 파일 안에 커밋 해시 한 줄). <strong>HEAD</strong> 는 &quot;지금 내가 서 있는 곳&quot;을 가리키며, 보통은 브랜치 이름을 가리킨다.</p>
+<pre><code class="language-mermaid">graph RL
+  C3((C3)) --&gt; C2((C2)) --&gt; C1((C1))
+  main[main] -.-&gt; C3
+  HEAD[HEAD] -.-&gt; main
+</code></pre>
+<p>새로 커밋하면 C4 가 C3 를 부모로 만들어지고, HEAD 가 가리키는 브랜치(main)가 C4 로 <strong>한 칸 앞으로 옮겨진다</strong>. 브랜치를 만드는 비용이 거의 없는 이유다 — 파일 하나에 해시 한 줄 쓰는 것이 전부다.</p>
+<p><code>git switch --detach C2</code> 처럼 브랜치가 아닌 커밋을 직접 가리키면 <strong>detached HEAD</strong> 상태가 된다. 이 상태에서 커밋하면 어떤 브랜치도 그 커밋을 가리키지 않아, 다른 곳으로 옮기는 순간 찾기 어려워진다. 살릴 커밋이 있으면 <code>git switch -c 새이름</code> 으로 이름표를 붙인다(놓쳤다면 05 의 reflog 로 찾는다).</p>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>git log --oneline --graph</code></td>
+<td>커밋 사슬을 한 줄씩 그림으로</td>
+</tr>
+<tr>
+<td><code>git show 해시</code></td>
+<td>그 커밋의 메시지와 변경</td>
+</tr>
+<tr>
+<td><code>git restore 파일</code></td>
+<td>작업 트리 변경 버리기(스테이징 상태로)</td>
+</tr>
+<tr>
+<td><code>git restore --staged 파일</code></td>
+<td>스테이징에서 내리기(작업 트리 변경은 유지)</td>
+</tr>
+<tr>
+<td><code>git commit --amend</code></td>
+<td>마지막 커밋을 고쳐 새 커밋으로 바꿈(아직 공유 전일 때만)</td>
+</tr>
+</tbody></table>
+<h2>무엇을 추적하지 않을까</h2>
+<p><code>.gitignore</code> 에 적은 패턴의 파일은 Git 이 추적하지 않는다. 빌드 결과(<code>build/</code>, <code>.next/</code>), 의존성(<code>node_modules/</code>), 로그, 편집기 설정, 그리고 무엇보다 <strong>비밀 값이 든 파일</strong>(<code>.env</code>, 개인 키)이 대상이다.</p>
+<pre><code class="language-text">node_modules/
+build/
+.next/
+*.log
+.env
+</code></pre>
+<p>주의할 점은 <code>.gitignore</code> 가 <strong>이미 추적 중인 파일에는 효과가 없다</strong>는 것이다. 한 번 커밋된 <code>.env</code> 는 ignore 에 추가해도 계속 추적되며, <code>git rm --cached .env</code> 로 추적을 끊어야 한다. 게다가 기록에는 여전히 남아 있으므로 그 안의 비밀은 <strong>이미 새었다고 보고 교체</strong>해야 한다. 큰 데이터 파일(학습용 이미지·음성·모델)도 저장소에 넣지 않는다. Git 은 모든 버전을 영원히 보관하므로, 큰 파일을 몇 번 바꿔 커밋하면 저장소가 금방 몇 GB 가 된다. 그런 파일은 저장소 밖 폴더에 두고 경로만 설정으로 연결한다.</p>
+<h2>좋은 커밋</h2>
+<p>커밋은 나중에 기록을 읽을 사람(대개 미래의 자기 자신)을 위한 것이다.</p>
+<table>
+<thead>
+<tr>
+<th>좋은 습관</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>하나의 논리적 변경</strong>만 담는다</td>
+<td>되돌리기·리뷰·원인 찾기가 쉽다</td>
+</tr>
+<tr>
+<td>커밋마다 빌드·테스트가 통과한다</td>
+<td>05 의 bisect 로 범인을 찾을 수 있다</td>
+</tr>
+<tr>
+<td>제목은 50자 안팎, 명령형으로 무엇을</td>
+<td><code>Fix login redirect loop</code></td>
+</tr>
+<tr>
+<td>본문에 <strong>왜</strong>를 적는다</td>
+<td>무엇은 diff 가 말해 주지만 왜는 메시지만 말한다</td>
+</tr>
+<tr>
+<td>서식 정리와 동작 변경은 나눈다</td>
+<td>동작 변경이 서식 변경에 묻히지 않는다</td>
+</tr>
+</tbody></table>
+<pre><code class="language-text">Limit image uploads to 5MB per file
+
+Large phone photos were filling the disk. The browser already
+resizes to 1600px, so 5MB is enough for normal use.
+</code></pre>
+<p>&quot;수정&quot;, &quot;wip&quot;, &quot;asdf&quot; 같은 메시지는 몇 주 뒤 아무 정보도 주지 않는다. 커밋 크기에 정답은 없지만, 메시지 제목을 &quot;그리고(and)&quot; 없이 한 문장으로 쓸 수 없다면 나눌 때가 되었다는 신호다.</p>

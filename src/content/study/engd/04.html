@@ -1,0 +1,225 @@
+<h2>이슈의 뼈대</h2>
+<p>깃허브 이슈(issue)는 <strong>모르는 사람이 내 화면을 보지 않고도 문제를 다시 일으킬 수 있게</strong> 쓰는 글이다. 관리자(maintainer)는 하루에 수십 개의 이슈를 읽으므로, 정해진 칸을 채운 이슈가 먼저 처리된다. 많은 저장소가 이슈 양식(issue template)을 두는데, 칸 이름은 거의 같다.</p>
+<table>
+<thead>
+<tr>
+<th>칸</th>
+<th>무엇을 쓰나</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Title</td>
+<td>증상 + 위치 + 조건을 한 줄로</td>
+<td>Date picker shows wrong month in Safari 17</td>
+</tr>
+<tr>
+<td>Description</td>
+<td>무슨 일인지 한두 문장</td>
+<td>When I select a date, the picker jumps to the previous month.</td>
+</tr>
+<tr>
+<td>Steps to reproduce</td>
+<td>다시 일으키는 순서(번호 목록)</td>
+<td>1. Open /settings 2. Click &quot;Birthday&quot; …</td>
+</tr>
+<tr>
+<td>Expected behavior</td>
+<td>원래 일어나야 하는 일</td>
+<td>The picker should stay on October.</td>
+</tr>
+<tr>
+<td>Actual behavior</td>
+<td>실제로 일어난 일</td>
+<td>The picker shows September.</td>
+</tr>
+<tr>
+<td>Environment</td>
+<td>버전·운영체제·브라우저</td>
+<td>v3.2.0, macOS 15, Safari 17.4</td>
+</tr>
+<tr>
+<td>Logs / Screenshots</td>
+<td>에러 메시지·화면</td>
+<td>코드 블록으로 붙인 콘솔 에러</td>
+</tr>
+<tr>
+<td>Additional context</td>
+<td>그 밖에 알게 된 것</td>
+<td>It works in Chrome. It started after v3.1.</td>
+</tr>
+</tbody></table>
+<p>기능 요청(feature request)은 칸이 조금 다르다. <strong>Problem</strong>(지금 무엇이 불편한가) → <strong>Proposed solution</strong>(어떻게 되면 좋겠나) → <strong>Alternatives considered</strong>(생각해 본 다른 방법) 순서다. 해결책보다 문제를 먼저 쓰면 관리자가 더 나은 방법을 고를 수 있다.</p>
+<h2>원문으로 보기 — 버그 보고</h2>
+<blockquote>
+<p><strong>Title:</strong> CSV export drops rows with non-ASCII names</p>
+<p><strong>Description</strong>
+Exporting the member list to CSV skips every member whose name contains Korean characters. No error message is shown.</p>
+<p><strong>Steps to reproduce</strong></p>
+<ol>
+<li>Create two members: &quot;Alice&quot; and &quot;김민수&quot;.</li>
+<li>Go to Members and click <strong>Export → CSV</strong>.</li>
+<li>Open the downloaded file.</li>
+</ol>
+<p><strong>Expected behavior</strong>
+The file contains both members.</p>
+<p><strong>Actual behavior</strong>
+The file contains only &quot;Alice&quot;.</p>
+<p><strong>Environment</strong></p>
+<ul>
+<li>App version: 2.8.1 (self-hosted, Docker)</li>
+<li>Browser: Chrome 129 on Windows 11</li>
+</ul>
+<p><strong>Additional context</strong>
+This is a regression: the same steps work on 2.7.4. I suspect the new streaming exporter, since it was introduced in 2.8.0. I&#39;m happy to test a fix.</p>
+</blockquote>
+<p>좋은 점을 짚어 보면 이렇다. 제목만 읽어도 <strong>무엇이(CSV export) 어떤 조건에서(non-ASCII names) 어떻게 되는지(drops rows)</strong> 보인다. 재현 단계는 누구나 따라 할 수 있는 최소 순서다. 기대와 실제를 나란히 두어 차이가 분명하다. regression(전에는 되던 것이 깨짐 — vocad 04)과 마지막으로 되던 버전을 적어 범위를 좁혔다. 추측은 &#39;I suspect …&#39; 로 사실과 구별했다.</p>
+<h2>제목 쓰기</h2>
+<p>제목은 목록에서 이슈를 고르는 유일한 단서다. 증상을 <strong>구체적인 명사·동사</strong>로 쓰고, 어디서·언제 나는지 붙인다. &#39;Bug&#39;, &#39;Help&#39;, &#39;Not working&#39; 처럼 정보가 없는 제목은 뒤로 밀린다.</p>
+<table>
+<thead>
+<tr>
+<th>나쁜 제목</th>
+<th>좋은 제목</th>
+<th>나아진 점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Bug!!!</td>
+<td>Login button does nothing on mobile Safari</td>
+<td>무엇이 · 어디서</td>
+</tr>
+<tr>
+<td>It doesn&#39;t work</td>
+<td><code>build</code> fails with &quot;out of memory&quot; on projects over 500 files</td>
+<td>명령 · 에러 · 조건</td>
+</tr>
+<tr>
+<td>Question</td>
+<td>How to set a custom timeout for the HTTP client?</td>
+<td>질문 내용 자체</td>
+</tr>
+<tr>
+<td>Please add dark mode ASAP</td>
+<td>Feature request: support dark mode in the dashboard</td>
+<td>재촉 없이 요청 내용</td>
+</tr>
+<tr>
+<td>Error in v2</td>
+<td>Crash when uploading files larger than 2 GB (v2.1.0)</td>
+<td>조건 · 버전</td>
+</tr>
+</tbody></table>
+<p>제목은 문장 끝 마침표 없이, 첫 글자만 대문자로 쓰는 경우가 많다. 기능 요청은 &#39;Feature request:&#39; 나 &#39;Add support for …&#39;, &#39;Allow … to …&#39; 꼴로 시작하기도 한다.</p>
+<h2>이슈 댓글과 관리 표현</h2>
+<p>이슈는 댓글로 이어진다. 자주 쓰는 말은 정해져 있다.</p>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>표현</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>나도 같은 문제</td>
+<td>I can reproduce this on v2.8.1 with Firefox.</td>
+<td>재현 정보를 덧붙이기</td>
+</tr>
+<tr>
+<td>정보 요청</td>
+<td>Could you share the full error log and your config file?</td>
+<td>더 필요한 자료를 정중히</td>
+</tr>
+<tr>
+<td>맡겠다고 할 때</td>
+<td>I&#39;d like to work on this. Could you assign it to me?</td>
+<td>작업 의사 밝히기</td>
+</tr>
+<tr>
+<td>진행 확인</td>
+<td>Is anyone working on this?</td>
+<td>맡은 사람이 있는지</td>
+</tr>
+<tr>
+<td>중복</td>
+<td>Closing as a duplicate of #412.</td>
+<td>같은 이슈로 닫기</td>
+</tr>
+<tr>
+<td>해결</td>
+<td>Fixed in #530. Please reopen if you still see it.</td>
+<td>고친 PR 연결</td>
+</tr>
+<tr>
+<td>의도된 동작</td>
+<td>This is working as intended, because …</td>
+<td>버그가 아님을 설명</td>
+</tr>
+<tr>
+<td>오래된 이슈</td>
+<td>Is this still an issue in the latest version?</td>
+<td>아직 문제인지 묻기</td>
+</tr>
+</tbody></table>
+<p>&#39;+1&#39; 이나 &#39;Same here&#39; 만 적는 댓글은 구독자 모두에게 알림이 가므로 피하고, 이모지 반응(👍)으로 대신한다. 덧붙일 정보(다른 환경에서의 재현)가 있을 때만 댓글을 쓴다. 관리자가 붙이는 라벨(bug · enhancement · needs reproduction · good first issue · wontfix)도 이슈의 상태를 알려 준다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[이슈 열림] --&gt; B{정보 충분?}
+  B -- 아니오 --&gt; C[needs more info&lt;br/&gt;정보 요청 댓글]
+  C --&gt; B
+  B -- 예 --&gt; D[triage&lt;br/&gt;라벨·우선순위]
+  D --&gt; E[담당자 배정]
+  E --&gt; F[PR로 수정]
+  F --&gt; G[closed&lt;br/&gt;Fixed in #PR]
+</code></pre>
+<h2>자주 하는 실수</h2>
+<table>
+<thead>
+<tr>
+<th>직역체·무례하게 들리는 말</th>
+<th>자연스러운 말</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>&#39;Please fix this ASAP.&#39;</td>
+<td>&#39;This blocks our release on Friday. Is there a workaround?&#39;</td>
+<td>재촉 대신 영향과 질문으로</td>
+</tr>
+<tr>
+<td>&#39;It is not working.&#39;</td>
+<td>&#39;The upload fails with a 413 error.&#39;</td>
+<td>무엇이 어떻게 안 되는지</td>
+</tr>
+<tr>
+<td>&#39;Why did you make this bug?&#39;</td>
+<td>&#39;It looks like this started in v2.8.0.&#39;</td>
+<td>사람이 아니라 변경을 짚는다</td>
+</tr>
+<tr>
+<td>&#39;Please answer me.&#39;</td>
+<td>&#39;Any pointers would be appreciated.&#39;</td>
+<td>요구 대신 부탁</td>
+</tr>
+<tr>
+<td>&#39;I have a question.&#39; (제목)</td>
+<td>&#39;How do I disable telemetry?&#39;</td>
+<td>질문을 제목에</td>
+</tr>
+<tr>
+<td>&#39;Error is occurred when I click.&#39;</td>
+<td>&#39;An error occurs when I click Save.&#39;</td>
+<td>occur 는 수동태 불가</td>
+</tr>
+<tr>
+<td>&#39;Expected: work well.&#39;</td>
+<td>&#39;Expected: the file contains both members.&#39;</td>
+<td>확인할 수 있는 결과로</td>
+</tr>
+<tr>
+<td>사과 &#39;Sorry for my bad English.&#39; 로 시작</td>
+<td>바로 본론</td>
+<td>사과가 없어도 충분히 읽힌다</td>
+</tr>
+</tbody></table>
+<p>오픈소스 관리자는 대개 자원봉사자다. 고마움을 짧게 표현하고(&#39;Thanks for maintaining this project.&#39;), 요구가 아니라 정보를 주는 글이 가장 빨리 해결된다.</p>

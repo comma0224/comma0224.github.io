@@ -1,0 +1,127 @@
+<h2>컨테이너가 객체를 만든다 — IoC 와 DI</h2>
+<p>스프링의 중심은 <strong>스프링 컨테이너</strong>(<code>ApplicationContext</code>)다. 개발자가 <code>new</code> 로 객체를 만들어 서로 이어 붙이는 대신, 컨테이너가 시작할 때 필요한 객체를 만들고 서로 연결해 둔다. 이렇게 객체를 만들고 잇는 주도권이 개발자 코드에서 프레임워크로 넘어간 것을 <strong>제어의 역전</strong>(IoC, Inversion of Control)이라 하고, 필요한 객체를 밖에서 넣어 주는 방식을 <strong>의존성 주입</strong>(DI, Dependency Injection)이라 한다. 컨테이너가 관리하는 객체를 <strong>빈</strong>(bean)이라 부른다.</p>
+<pre><code class="language-java">@Service
+public class PostService {
+    private final PostStore store;          // 필요한 것을 생성자로 받는다
+    private final Clock clock;
+
+    public PostService(PostStore store, Clock clock) {
+        this.store = store;
+        this.clock = clock;
+    }
+}
+</code></pre>
+<p>생성자가 하나뿐이면 <code>@Autowired</code> 를 붙이지 않아도 스프링이 그 생성자로 주입한다. 필드 주입(<code>@Autowired private PostStore store;</code>)보다 생성자 주입을 쓰는 까닭은 web 10 목차에서 다뤘다 — 요약하면 <code>final</code> 로 바뀌지 않게 할 수 있고, 테스트에서 <code>new PostService(가짜, 고정 시계)</code> 처럼 스프링 없이 만들 수 있으며, 빠진 의존성이 시작할 때 바로 드러난다.</p>
+<p>DI 가 주는 실제 이득은 <strong>바꿔 끼우기</strong>다. <code>Clock</code> 을 주입받으면 테스트에서 고정 시각을 넣을 수 있고, 메일 발송을 <code>MailSender</code> 인터페이스로 받으면 개발 환경에서는 로그만 찍는 구현을 넣을 수 있다. 코드 안에서 <code>LocalDateTime.now()</code> 나 <code>new BrevoMailSender()</code> 를 직접 부르면 이런 교체가 막힌다.</p>
+<h2>빈은 어떻게 등록되나 — 스캔과 @Bean</h2>
+<p>빈을 등록하는 길은 둘이다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>쓰는 곳</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>컴포넌트 스캔</td>
+<td>내가 만든 클래스</td>
+<td><code>@Component</code>·<code>@Service</code>·<code>@Repository</code>·<code>@RestController</code>·<code>@Configuration</code></td>
+</tr>
+<tr>
+<td><code>@Bean</code> 메서드</td>
+<td>남이 만든 클래스, 만들 때 설정이 필요한 것</td>
+<td><code>RestClient</code>·<code>Clock</code>·<code>ObjectMapper</code> 설정</td>
+</tr>
+</tbody></table>
+<p>컴포넌트 스캔은 <code>@SpringBootApplication</code> 이 붙은 클래스의 <strong>패키지와 그 아래</strong>만 훑는다. <code>com.example.app.Application</code> 이라면 <code>com.example.app.post</code> 는 스캔되지만 <code>com.example.shared</code> 는 되지 않는다. 새로 만든 클래스가 &quot;빈을 찾을 수 없다&quot; 오류를 내면 먼저 패키지 위치를 본다.</p>
+<pre><code class="language-java">@Configuration
+public class AppConfig {
+    @Bean
+    Clock clock() { return Clock.system(ZoneId.of(&quot;Asia/Seoul&quot;)); }
+
+    @Bean
+    RestClient nexonClient(RestClient.Builder builder) {   // 다른 빈을 매개변수로 받는다
+        return builder.baseUrl(&quot;https://api.example.com&quot;).build();
+    }
+}
+</code></pre>
+<p><code>@Configuration</code> 클래스는 스프링이 CGLIB 로 <strong>하위 클래스 프록시</strong>를 만들어 감싼다. 그래서 <code>@Bean</code> 메서드 안에서 다른 <code>@Bean</code> 메서드를 직접 불러도 새 객체가 아니라 컨테이너에 있는 같은 빈을 돌려준다. <code>@Component</code> 클래스 안의 <code>@Bean</code> 메서드(라이트 모드)나 <code>@Configuration(proxyBeanMethods = false)</code> 에서는 이 가로채기가 없어서 직접 부르면 <strong>매번 새 객체</strong>가 생긴다. 매개변수로 받는 방식은 어느 쪽에서도 안전하다.</p>
+<h2>같은 타입이 여럿일 때</h2>
+<p>인터페이스 하나에 구현이 둘 이상이면 스프링은 무엇을 넣을지 몰라 시작할 때 <code>NoUniqueBeanDefinitionException</code> 을 낸다. 고르는 방법은 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>효과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>@Primary</code></td>
+<td>따로 말이 없으면 이 빈을 넣는다</td>
+</tr>
+<tr>
+<td><code>@Qualifier(&quot;이름&quot;)</code></td>
+<td>받는 자리에서 이름으로 콕 집는다 (<code>@Primary</code> 보다 우선)</td>
+</tr>
+<tr>
+<td><code>List&lt;MailSender&gt;</code> 로 받기</td>
+<td>그 타입 빈을 <strong>전부</strong> 받는다 (<code>@Order</code> 순서)</td>
+</tr>
+<tr>
+<td><code>Map&lt;String, MailSender&gt;</code> 로 받기</td>
+<td>빈 이름 → 빈 지도로 받는다</td>
+</tr>
+</tbody></table>
+<p><code>List</code>·<code>Map</code> 주입은 &quot;알림 채널마다 하나씩 보내기&quot;, &quot;결제 수단 이름으로 처리기 고르기&quot; 처럼 <strong>전략 패턴</strong>을 if 없이 짜게 해 준다. 새 구현 클래스를 하나 추가하면 목록에 저절로 들어온다.</p>
+<h2>범위(scope)와 싱글턴의 함정</h2>
+<p>빈의 기본 범위는 <strong>싱글턴</strong>이다 — 컨테이너에 하나만 만들어 모든 요청이 같이 쓴다. 요청은 여러 스레드가 동시에 처리하므로, 싱글턴 빈의 <strong>필드에 요청마다 다른 값을 담으면</strong> 사용자끼리 값이 섞인다.</p>
+<pre><code class="language-java">@Service
+public class PriceService {
+    private int lastTotal;                 // 위험: 모든 요청이 같은 칸을 쓴다
+    public int total(List&lt;Item&gt; items) {
+        lastTotal = 0;
+        for (Item i : items) lastTotal += i.price();
+        return lastTotal;
+    }
+}
+</code></pre>
+<p>두 요청이 동시에 들어오면 서로의 합계를 덮어써 엉뚱한 값을 돌려줄 수 있다. 계산 중간값은 <strong>지역 변수</strong>에 두고, 빈의 필드는 주입받은 다른 빈·설정값처럼 바뀌지 않는 것만 둔다. 꼭 공유 상태가 필요하면 <code>AtomicLong</code>·<code>ConcurrentHashMap</code> 같은 스레드 안전한 타입을 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>범위</th>
+<th>만들어지는 때</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>singleton (기본)</td>
+<td>컨테이너에 하나</td>
+<td>서비스·저장소 거의 전부</td>
+</tr>
+<tr>
+<td>prototype</td>
+<td>요청할(꺼낼) 때마다 새로</td>
+<td>상태를 가진 작업 객체</td>
+</tr>
+<tr>
+<td>request·session</td>
+<td>HTTP 요청·세션마다</td>
+<td>웹 환경 한정</td>
+</tr>
+</tbody></table>
+<p>싱글턴 빈이 prototype 빈을 <strong>생성자로 주입받으면</strong>, 싱글턴이 만들어질 때 한 번만 받으므로 prototype 이 사실상 하나로 굳는다. 쓸 때마다 새것이 필요하면 <code>ObjectProvider&lt;T&gt;</code> 를 주입받아 <code>getObject()</code> 로 그때그때 꺼낸다.</p>
+<h2>생애 주기와 프록시</h2>
+<p>빈은 &quot;만들기 → 의존성 주입 → 초기화 콜백 → 사용 → 소멸 콜백&quot; 순서를 거친다. 생성자 안에서는 아직 주입이 끝나지 않은 다른 설정이 있을 수 있으므로, 주입이 끝난 뒤 할 일(캐시 미리 채우기, 파일 폴더 만들기)은 <code>@PostConstruct</code> 메서드에, 종료 때 할 일(스레드 풀 닫기)은 <code>@PreDestroy</code> 에 둔다. 애플리케이션이 다 뜬 뒤에 할 일이면 <code>ApplicationReadyEvent</code> 를 받는 쪽이 더 알맞다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[빈 정의 읽기] --&gt; B[객체 생성] --&gt; C[의존성 주입] --&gt; D[&quot;@PostConstruct&quot;] --&gt; E[프록시로 감싸기] --&gt; F[사용] --&gt; G[&quot;@PreDestroy&quot;]
+</code></pre>
+<p><code>@Transactional</code>·<code>@Async</code>·<code>@Cacheable</code> 같은 기능은 <strong>프록시</strong>로 동작한다. 스프링은 원래 빈 대신 그 빈을 감싼 대리 객체를 다른 빈에 넣어 주고, 대리 객체가 메서드 호출을 가로채 트랜잭션 시작·캐시 확인 같은 일을 앞뒤에 끼운다. 이 구조에서 세 가지 함정이 나온다.</p>
+<ul>
+<li><strong>같은 클래스 안 호출</strong>(self-invocation): <code>this.save()</code> 는 프록시를 거치지 않으므로 <code>save()</code> 에 붙은 <code>@Transactional</code> 이 무시된다 (06 목차에서 자세히)</li>
+<li><strong>final·private 메서드</strong>: CGLIB 프록시는 하위 클래스로 덮어써서 가로채므로 덮어쓸 수 없는 메서드는 가로채지 못한다</li>
+<li><strong>생성 중 호출</strong>: <code>@PostConstruct</code> 안에서 자기 메서드를 부르면 아직 프록시가 아닌 원본이라 트랜잭션이 걸리지 않는다</li>
+</ul>
+<h2>순환 참조</h2>
+<p>A 가 B 를, B 가 A 를 생성자로 받으면 어느 쪽도 먼저 만들 수 없어 원래부터 시작할 때 오류가 난다. 필드·setter 주입끼리의 순환은 예전에는 스프링이 풀어 주었지만, Spring Boot 2.6 부터는 이것도 기본으로 막혀 오류가 난다. <code>@Lazy</code> 로 우회할 수는 있지만, 대개는 설계 신호다 — 두 서비스가 함께 쓰는 부분을 세 번째 빈으로 빼거나, 한쪽이 이벤트를 발행하고 다른 쪽이 받게 해 방향을 한쪽으로 만든다.</p>

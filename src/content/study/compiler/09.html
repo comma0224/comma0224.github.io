@@ -1,0 +1,112 @@
+<h2>최적화의 첫 규칙 — 뜻을 바꾸지 않는다</h2>
+<p><strong>최적화</strong>(optimization)는 프로그램의 <strong>관찰 가능한 동작</strong>(출력, 부수 효과, 던지는 오류)을 그대로 두면서 더 빠르거나 작은 코드로 바꾸는 일이다. &quot;최적&quot;이라는 이름과 달리 가장 좋은 코드를 찾는 것은 아니고, 알려진 변환 규칙을 안전한 곳에만 적용한다. 안전한지 판단하는 것이 최적화의 대부분이다.</p>
+<table>
+<thead>
+<tr>
+<th>바꿔도 되나</th>
+<th>판단</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>x * 2</code> → <code>x + x</code></td>
+<td>정수라면 같다</td>
+</tr>
+<tr>
+<td><code>f() * 0</code> → <code>0</code></td>
+<td>f 가 출력·변경 같은 부수 효과가 있으면 안 된다</td>
+</tr>
+<tr>
+<td><code>(a + b) + c</code> → <code>a + (b + c)</code></td>
+<td>정수는 같지만 부동소수점은 반올림 때문에 결과가 달라질 수 있다</td>
+</tr>
+<tr>
+<td><code>1 / 0</code> 을 미리 계산</td>
+<td>언어가 오류로 정했다면 실행 때 그 오류가 나야 한다</td>
+</tr>
+</tbody></table>
+<p>이 목차는 정적 컴파일러가 IR 위에서 하는 기본 최적화를 먼저 보고, 실행 중 정보를 쓰는 <strong>JIT 최적화</strong>로 넘어간다. 웹 성능 측정·프로파일링은 perf 과목에서 다룬다. 최적화 전에는 늘 측정이 먼저다.</p>
+<h2>값을 미리 계산하기 — 상수 접기·전파, 죽은 코드 제거</h2>
+<p><strong>상수 접기</strong>(constant folding)는 값이 컴파일 때 정해지는 연산을 미리 계산한다. <strong>상수 전파</strong>(constant propagation)는 상수가 대입된 변수를 쓰는 자리에 그 상수를 넣는다. 둘은 서로를 부른다.</p>
+<pre><code class="language-text">변환 전              전파 후              접기 후
+x = 4                x = 4                x = 4
+y = x * 2            y = 4 * 2            y = 8
+z = y + 1            z = y + 1            z = 9
+</code></pre>
+<p><strong>죽은 코드 제거</strong>(DCE, Dead Code Elimination)는 결과가 어디에도 쓰이지 않는 계산과 절대 실행되지 않는 코드를 지운다. 위 예에서 <code>x</code>·<code>y</code> 를 아무도 읽지 않으면 그 대입도 지운다. 조건이 상수로 접히면 <code>if (false) { … }</code> 블록 전체가 사라진다.</p>
+<pre><code class="language-ts">const DEBUG = false;
+if (DEBUG) console.log(&#39;상세 로그&#39;);   // 접기 → if (false) → 블록째 제거
+</code></pre>
+<p>번들러가 <code>process.env.NODE_ENV</code> 를 <code>&quot;production&quot;</code> 문자열로 바꿔 넣고 개발용 코드를 통째로 지우는 것이 바로 이 조합이다. <strong>트리 셰이킹</strong>(tree shaking)은 같은 생각을 모듈 단위로 넓혀, <code>import</code> 했지만 어디서도 쓰지 않는 함수를 번들에서 뺀다. 다만 모듈이 불러오기만 해도 전역을 바꾸는 등 <strong>부수 효과</strong>가 있을지 모르면 지울 수 없어서, <code>package.json</code> 의 <code>&quot;sideEffects&quot;: false</code> 같은 표시로 도구에 알려 준다.</p>
+<h2>같은 일을 줄이기 — 공통 부분식, 루프 불변식, 강도 줄이기</h2>
+<p><strong>공통 부분식 제거</strong>(CSE)는 같은 계산이 두 번 나오면 한 번만 하고 결과를 재사용한다.</p>
+<pre><code class="language-text">a = b * c + d          t = b * c
+e = b * c - f    →     a = t + d
+                       e = t - f
+</code></pre>
+<p><code>b</code>·<code>c</code> 가 두 계산 사이에 바뀌지 않아야 한다. SSA 형식이면 이름이 곧 값이라 이 판단이 쉽다.</p>
+<p><strong>루프 불변 코드 이동</strong>(LICM)은 반복마다 같은 값이 나오는 계산을 반복문 밖으로 꺼낸다.</p>
+<pre><code class="language-ts">for (let i = 0; i &lt; arr.length; i++) {
+  out[i] = arr[i] * Math.sqrt(scale);       // scale 이 반복 중 바뀌지 않음
+}
+// ↓
+const k = Math.sqrt(scale);
+for (let i = 0; i &lt; arr.length; i++) out[i] = arr[i] * k;
+</code></pre>
+<p><strong>강도 줄이기</strong>(strength reduction)는 비싼 연산을 싼 연산으로 바꾼다. 곱셈을 시프트로, 반복 안의 <code>i * 4</code> 를 매번 4씩 더하는 변수로 바꾸는 것이 예다.</p>
+<p><strong>루프 펼치기</strong>(loop unrolling)는 반복 본문을 몇 번 복사해 반복 검사·점프 횟수를 줄인다. 코드가 커지는 맞바꿈이 있어, 작은 본문에만 쓴다.</p>
+<h2>인라이닝 — 다른 최적화의 문을 여는 열쇠</h2>
+<p><strong>인라이닝</strong>(inlining)은 함수 호출 자리에 그 함수 본문을 펼쳐 넣는다.</p>
+<pre><code class="language-ts">function sq(n: number) { return n * n; }
+const area = sq(5) + sq(w);
+// 인라이닝 →  const area = 5 * 5 + w * w;
+// 접기     →  const area = 25 + w * w;
+</code></pre>
+<p>호출 비용(인자 옮기기·프레임·점프)이 없어지는 것도 좋지만, 더 큰 효과는 <strong>본문이 호출한 쪽 문맥과 합쳐져</strong> 상수 접기·CSE·DCE 가 새로 가능해진다는 점이다. 그래서 인라이닝은 가장 중요한 최적화로 꼽힌다. 대신 큰 함수를 여기저기 펼치면 코드가 커져 CPU 명령 캐시를 해칠 수 있어, 컴파일러는 작은 함수와 자주 불리는 호출을 골라 펼친다. 재귀 함수는 끝없이 펼칠 수 없으므로 깊이를 제한한다.</p>
+<p>함수의 마지막 동작이 다른 함수 호출이면 새 프레임을 쌓지 않고 지금 프레임을 다시 쓰는 <strong>꼬리 호출 최적화</strong>(TCO)도 있다. 재귀가 반복문처럼 돌아 스택이 넘치지 않는다. 다만 JavaScript 는 규격에 있어도 대부분 엔진이 구현하지 않았고, JVM 도 하지 않는다(글 쓴 때 기준). 그래서 이 두 환경에서는 깊은 재귀를 반복문으로 직접 바꾸는 편이 안전하다.</p>
+<h2>JIT — 실행해 보고 최적화한다</h2>
+<p>정적 컴파일러는 실행 전에 모든 경우를 대비해야 한다. JavaScript 의 <code>a + b</code> 는 숫자 덧셈일 수도, 문자열 연결일 수도, 객체의 <code>valueOf</code> 호출일 수도 있어서, 정적으로는 느린 일반 코드밖에 만들 수 없다. <strong>JIT</strong> 컴파일러는 다르게 접근한다. 먼저 인터프리터로 돌리며 <strong>실제로 어떤 타입이 오는지 기록</strong>(프로파일)하고, 자주 도는 함수만 그 기록에 맞춘 빠른 기계어로 컴파일한다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[바이트코드&lt;br/&gt;인터프리터] --&gt;|자주 불림| B[기본 JIT&lt;br/&gt;빠르게 컴파일]
+  B --&gt;|더 뜨거움 + 타입 기록| C[최적화 JIT&lt;br/&gt;추측 최적화]
+  C --&gt;|가정이 깨짐| D[탈최적화]
+  D --&gt; A
+</code></pre>
+<p>V8 은 Ignition(인터프리터) → Sparkplug(기본 JIT) → Maglev(중간 단계) → TurboFan(최적화 JIT) 의 여러 단계를, HotSpot JVM 은 인터프리터 → C1 → C2 의 <strong>단계별 컴파일</strong>(tiered compilation)을 쓴다(단계 이름은 글 쓴 때 기준). 한 번만 도는 코드는 컴파일 비용이 아까우므로 해석하고, 뜨거운 코드일수록 시간을 더 들여 좋은 코드를 만든다. 오래 도는 반복문 하나가 뜨거워지면 함수가 끝나기를 기다리지 않고 반복 중간에 최적화 코드로 갈아타는 <strong>OSR</strong>(On-Stack Replacement)도 한다. 서버 JVM 이 켜진 직후 느리다가 점점 빨라지는 <strong>웜업</strong>(warm-up) 현상이 여기서 나온다.</p>
+<p><strong>추측 최적화</strong>(speculative optimization)가 JIT 의 핵심이다. &quot;지금까지 <code>add(a, b)</code> 에는 늘 정수만 왔다&quot;는 기록을 보고, 정수 덧셈 명령 하나와 &quot;정말 정수인가&quot; 하는 싼 <strong>검사</strong>(guard)만 넣은 코드를 만든다. 어느 날 문자열이 오면 검사가 실패하고, 엔진은 최적화 코드를 버리고 인터프리터로 돌아가는 <strong>탈최적화</strong>(deoptimization)를 한다. 정확성은 지키되, 자주 일어나면 느려진다.</p>
+<h2>히든 클래스와 인라인 캐시 — JS 코드를 빠르게 쓰는 법</h2>
+<p>JavaScript 객체는 칸을 아무 때나 더할 수 있어서, <code>p.x</code> 를 읽을 때마다 이름으로 찾으면 느리다. V8 은 <strong>같은 순서로 같은 칸을 가진 객체</strong>에 같은 <strong>히든 클래스</strong>(V8 용어로 map, shape)를 붙이고, 칸의 위치(몇 번째 칸)를 히든 클래스에 적어 둔다. 그리고 <code>p.x</code> 를 읽는 코드 자리마다 &quot;지난번 본 히든 클래스와 칸 위치&quot;를 기억하는 <strong>인라인 캐시</strong>(IC)를 둔다. 다음에 같은 히든 클래스가 오면 이름 찾기 없이 그 위치를 바로 읽는다.</p>
+<table>
+<thead>
+<tr>
+<th>그 자리에 온 히든 클래스 종류</th>
+<th>이름</th>
+<th>속도</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1가지</td>
+<td>단형(monomorphic)</td>
+<td>가장 빠름, 인라이닝도 쉬움</td>
+</tr>
+<tr>
+<td>2…4가지 정도</td>
+<td>다형(polymorphic)</td>
+<td>몇 개 비교</td>
+</tr>
+<tr>
+<td>아주 많음</td>
+<td>거대형(megamorphic)</td>
+<td>일반 찾기로 돌아감</td>
+</tr>
+</tbody></table>
+<p>그래서 다음 습관이 성능에 도움이 된다.</p>
+<pre><code class="language-ts">// 좋음: 같은 칸을 같은 순서로 — 히든 클래스가 하나
+function point(x: number, y: number) { return { x, y }; }
+
+// 나쁨: 칸 순서·유무가 객체마다 다름 — 히든 클래스가 여럿
+const a = { x: 1, y: 2 };
+const b = { y: 2, x: 1 };
+const c = { x: 1 }; c.y = 2;
+delete a.x;                       // 칸 지우기는 느린 사전 모드로 바꿀 수 있다
+</code></pre>
+<p>한 함수에 늘 같은 모양의 객체와 같은 타입의 값을 넘기면 JIT 의 추측이 맞아 빠른 코드가 오래 유지된다. TypeScript 로 객체 모양을 정해 두는 습관이 타입 안정성뿐 아니라 실행 속도에도 도움이 되는 까닭이다. 다만 이런 미세 조정은 측정으로 병목이 확인된 곳에만 한다. 대부분의 웹 화면 속도는 네트워크·렌더링에서 정해진다.</p>

@@ -1,0 +1,181 @@
+<h2>왜 막는가, 무엇으로 세는가</h2>
+<p>API 는 문만 열어 두면 누구든 원하는 만큼 부른다. 속도 제한(rate limit)은 세 가지를 지킨다. <strong>서버</strong>(한 사람의 폭주가 모두를 느리게 하지 않게), <strong>돈</strong>(외부 메일·게임 데이터 API 의 한도와 요금), <strong>사람</strong>(비밀번호 무차별 대입·스팸 글).</p>
+<p>먼저 &quot;누구의 요청인가&quot; 를 무엇으로 셀지 정한다.</p>
+<table>
+<thead>
+<tr>
+<th>세는 열쇠</th>
+<th>알맞은 곳</th>
+<th>조심할 점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>IP</td>
+<td>로그인 전 요청(로그인·가입·검색)</td>
+<td>학교·회사·휴대폰 망은 여러 사람이 IP 하나를 쓴다</td>
+</tr>
+<tr>
+<td>회원 id</td>
+<td>로그인한 뒤의 쓰기(글·댓글·그림 올리기)</td>
+<td>계정을 여러 개 만들면 나뉜다 — 가입 자체에도 한도</td>
+</tr>
+<tr>
+<td>API 키</td>
+<td>공개 API</td>
+<td>키마다 등급(무료·유료)을 둘 수 있다</td>
+</tr>
+<tr>
+<td>대상</td>
+<td>로그인 시도는 <strong>계정마다</strong>도</td>
+<td>IP 를 바꿔 가며 한 계정을 두드리는 공격</td>
+</tr>
+</tbody></table>
+<p>IP 로 셀 때는 <strong>진짜 IP</strong> 를 알아야 한다. Cloudflare·nginx 같은 앞단을 지나면 Spring 이 보는 접속 주소는 앞단의 주소다. 앞단이 넣어 주는 <code>X-Forwarded-For</code>·<code>CF-Connecting-IP</code> 헤더를 읽되, <strong>믿을 수 있는 앞단이 넣은 값만</strong> 쓴다. 쓰는 쪽이 직접 <code>X-Forwarded-For: 1.2.3.4</code> 를 보내면 그 값은 거짓일 수 있으므로, 맨 앞에 붙은 값을 그대로 믿으면 한도를 마음대로 피한다.</p>
+<h2>세는 방법</h2>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>동작</th>
+<th>장점</th>
+<th>단점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>고정 창</td>
+<td>1분마다 카운터를 0 으로</td>
+<td>가장 단순, 키 하나</td>
+<td>창 경계에서 두 배까지 몰림</td>
+</tr>
+<tr>
+<td>미끄러지는 창</td>
+<td>지금부터 거꾸로 1분 동안 센다</td>
+<td>경계 몰림 없음</td>
+<td>기록이 더 필요</td>
+</tr>
+<tr>
+<td>토큰 버킷</td>
+<td>통에 토큰이 일정 속도로 차고, 요청마다 하나 꺼냄</td>
+<td>잠깐 몰리는 것(버스트)을 통 크기만큼 허용</td>
+<td>값 두 개(남은 수·마지막 시각)</td>
+</tr>
+<tr>
+<td>새는 버킷</td>
+<td>줄에 넣고 일정 속도로만 내보냄</td>
+<td>내보내는 속도가 고름</td>
+<td>기다림이 생긴다</td>
+</tr>
+</tbody></table>
+<p>고정 창의 경계 문제는 이렇다. &#39;1분에 60번&#39; 일 때 0:59 에 60번, 1:00 에 60번을 보내면 2초 사이에 120번이 통과한다. 대부분의 사이트는 이 정도를 감수하고 고정 창을 쓴다. 더 고르게 하고 싶으면 토큰 버킷을 쓴다.</p>
+<pre><code class="language-text">토큰 버킷: 통 크기 10, 1초에 1개씩 참
+  처음 통이 가득(10) → 한꺼번에 10번 보내면 모두 통과, 통 0
+  11번째는 바로 거절 → 1초 뒤 1개 차서 1번 통과
+  오래 기다리면 다시 10 까지 찬다(넘치지 않음)
+</code></pre>
+<p>Redis 로 고정 창을 만들 때는 <strong>늘리기와 만료 걸기를 한 번에</strong> 한다. <code>INCR</code> 다음 줄에서 <code>EXPIRE</code> 를 따로 보내다 그 사이 서버가 멈추면 만료 없는 카운터가 영원히 남아 그 사람은 영영 막힌다. Lua 스크립트 하나로 묶거나, 첫 증가일 때만 만료를 거는 것을 원자적으로 한다.</p>
+<pre><code class="language-lua">-- KEYS[1] = rl:login:203.0.113.7   ARGV[1] = 창 길이(초)
+local n = redis.call(&#39;INCR&#39;, KEYS[1])
+if n == 1 then redis.call(&#39;EXPIRE&#39;, KEYS[1], ARGV[1]) end
+return n
+</code></pre>
+<h2>넘었을 때 알려 주기</h2>
+<table>
+<thead>
+<tr>
+<th>알려 줄 것</th>
+<th>모양</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>넘었다</td>
+<td>429 Too Many Requests + 이유 코드(<code>RATE_LIMITED</code>)</td>
+</tr>
+<tr>
+<td>언제 다시</td>
+<td><code>Retry-After: 30</code>(초)</td>
+</tr>
+<tr>
+<td>남은 양(선택)</td>
+<td><code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code>, <code>RateLimit-Reset</code> 같은 헤더 — 이름은 표준화가 진행 중이라 글 쓴 때(2026) 기준으로 서비스마다 조금씩 다르다(IETF 초안은 <code>RateLimit-Policy</code>·<code>RateLimit</code> 두 헤더로 묶는 쪽으로 바뀌었다)</td>
+</tr>
+</tbody></table>
+<p>남은 양을 알려 주면 착한 쓰는 쪽은 스스로 속도를 맞춘다. 다만 로그인처럼 공격 대상인 곳은 남은 횟수를 굳이 알려 주지 않아도 된다.</p>
+<p>한도는 <strong>경로마다 다르게</strong> 둔다. 모든 API 에 같은 한도 하나를 걸면 비싼 곳에는 너무 느슨하고 싼 곳에는 너무 빡빡하다.</p>
+<table>
+<thead>
+<tr>
+<th>경로</th>
+<th>흔한 한도의 모양</th>
+<th>까닭</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>로그인</td>
+<td>IP 마다 + 계정마다 짧은 창</td>
+<td>무차별 대입</td>
+</tr>
+<tr>
+<td>가입·메일 인증 보내기</td>
+<td>IP 마다·이메일마다 하루</td>
+<td>외부 메일 한도·요금, 남의 메일함 폭격</td>
+</tr>
+<tr>
+<td>검색(LIKE)</td>
+<td>IP 마다 1분</td>
+<td>색인 못 타는 비싼 쿼리</td>
+</tr>
+<tr>
+<td>글·댓글 쓰기</td>
+<td>회원마다</td>
+<td>스팸</td>
+</tr>
+<tr>
+<td>그림 올리기</td>
+<td>회원마다 시간당 장 수 + 파일 크기</td>
+<td>저장 공간</td>
+</tr>
+<tr>
+<td>외부 API 를 부르는 조회</td>
+<td>IP 마다</td>
+<td>내 서버 키의 한도를 남이 다 써 버림</td>
+</tr>
+</tbody></table>
+<h2>한도 말고도 막을 것</h2>
+<p>속도만 막아서는 부족하다. 요청 하나가 너무 클 수도 있다.</p>
+<ul>
+<li><strong>크기</strong>: 본문 크기(nginx <code>client_max_body_size</code>), 칸마다 길이, 목록 쪽 크기 최대값(05 목차), 범위 길이</li>
+<li><strong>동시 실행 수</strong>: 오래 걸리는 작업(내보내기·내려받기)은 한 사람이 동시에 하나만, 나머지는 줄(202)</li>
+<li><strong>사람 확인</strong>: 가입·비로그인 글쓰기처럼 자동화가 쉬운 곳에는 캡차나 메일 확인</li>
+<li><strong>비용 상한</strong>: 외부 메일 발송처럼 돈이 드는 것은 사이트 전체의 하루 상한을 두고, 다 쓰면 중요한 메일(비밀번호 재설정)만 보낸다</li>
+</ul>
+<h2>외부 API 한도를 지키는 쪽</h2>
+<p>내가 외부 API 를 쓰는 쪽일 때는 거꾸로 <strong>내가 한도를 넘지 않게</strong> 한다(web 12 의 호출 한도 지키기를 설계로 옮긴 것).</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>저장해 두고 다시 쓰기</td>
+<td>한 번 받은 값은 DB 에 두고 일정 시간 안에는 외부를 부르지 않는다</td>
+</tr>
+<tr>
+<td>같은 요청 합치기</td>
+<td>같은 캐릭터를 동시에 열 명이 조회해도 외부는 한 번만 부른다</td>
+</tr>
+<tr>
+<td>내 쪽 속도 맞추기</td>
+<td>외부 한도(초당 N 번)보다 낮게 토큰 버킷으로 내 호출을 고르게</td>
+</tr>
+<tr>
+<td>429 존중</td>
+<td>외부의 <code>Retry-After</code> 만큼 그 키로 부르지 않는다</td>
+</tr>
+<tr>
+<td>키 나누기</td>
+<td>회원이 맡긴 개인 키로 그 회원의 조회를 하면 서버 키 한도를 나눠 쓴다(07 목차)</td>
+</tr>
+</tbody></table>
+<p>내 사용자에게 거는 한도와 외부 한도는 이어져 있다. 외부 한도가 하루 1000번인데 내 API 를 아무나 무제한 부를 수 있다면, 한 사람이 1000번을 다 써 버려 나머지 모두가 그날 조회를 못 한다.</p>

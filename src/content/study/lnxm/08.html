@@ -1,0 +1,295 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 KAIT(한국정보통신진흥협회) 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>작업 예약 — cron 과 at</h2>
+<p><strong>cron</strong> 은 정해진 시각마다 되풀이할 작업을 실행한다(데몬 <code>crond</code>, 데비안 계열 <code>cron</code>). 사용자마다 <code>crontab</code> 으로 편집한다.</p>
+<pre><code class="language-bash">$ crontab -e            # 내 작업 편집
+$ crontab -l            # 내 작업 보기
+$ crontab -r            # 내 작업 모두 지우기
+$ crontab -u kim -l     # (root) kim 의 작업 보기
+</code></pre>
+<p>한 줄은 다섯 칸의 시각과 명령이다.</p>
+<pre><code class="language-text">분(0-59) 시(0-23) 일(1-31) 월(1-12) 요일(0-7, 0과 7은 일요일) 명령
+30 2 * * *        /backup/daily.sh      매일 02:30
+0 9 * * 1-5       /bin/report           월–금 09:00
+*/10 * * * *      /bin/check            10분마다
+0 0 1 * *         /bin/monthly          매월 1일 00:00
+0 12 * * 0,6      /bin/weekend          토·일 12:00
+</code></pre>
+<p><code>*</code> 는 모든 값, <code>,</code> 는 목록, <code>-</code> 는 범위, <code>/n</code> 은 n 간격이다. 사용자 crontab 은 <code>/var/spool/cron/사용자</code>(데비안 계열 <code>/var/spool/cron/crontabs/</code>)에 저장된다. 시스템 전체 작업은 <code>/etc/crontab</code> 과 <code>/etc/cron.d/</code> 에 적으며 <strong>여섯째 칸에 실행할 사용자</strong>를 더 적는다. <code>/etc/cron.daily</code>·<code>cron.weekly</code>·<code>cron.monthly</code> 디렉터리에 스크립트를 넣으면 그 주기로 실행된다. 쓸 수 있는 사용자는 <code>/etc/cron.allow</code>(있으면 여기 적힌 사람만), 막을 사용자는 <code>/etc/cron.deny</code> 로 정한다.</p>
+<p><strong>at</strong> 은 한 번만 실행할 작업을 예약한다(데몬 <code>atd</code>).</p>
+<pre><code class="language-bash">$ at 23:00              # 입력 후 Ctrl+D 로 끝냄
+$ at now + 30 minutes
+$ atq                   # 예약 목록 (at -l)
+$ atrm 3                # 3번 작업 취소 (at -d)
+</code></pre>
+<p><code>/etc/at.allow</code>·<code>/etc/at.deny</code> 로 사용 권한을 정한다. 꺼져 있던 시간에 놓친 주기 작업을 켠 뒤 실행해 주는 것은 <code>anacron</code> 이다.</p>
+<h2>로그 — rsyslog·journald·logrotate</h2>
+<table>
+<thead>
+<tr>
+<th>파일</th>
+<th>내용 (레드햇 계열 기준)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/var/log/messages</code></td>
+<td>일반 시스템 메시지 (데비안 계열은 <code>/var/log/syslog</code>)</td>
+</tr>
+<tr>
+<td><code>/var/log/secure</code></td>
+<td>인증·로그인·sudo (데비안 계열 <code>/var/log/auth.log</code>)</td>
+</tr>
+<tr>
+<td><code>/var/log/maillog</code></td>
+<td>메일</td>
+</tr>
+<tr>
+<td><code>/var/log/cron</code></td>
+<td>cron 실행 기록</td>
+</tr>
+<tr>
+<td><code>/var/log/boot.log</code></td>
+<td>부팅 중 서비스 시작</td>
+</tr>
+<tr>
+<td><code>/var/log/dmesg</code></td>
+<td>부팅 때 커널 메시지</td>
+</tr>
+<tr>
+<td><code>/var/log/wtmp</code>·<code>btmp</code>·<code>lastlog</code></td>
+<td>로그인·실패·마지막 로그인 (이진 — last·lastb·lastlog)</td>
+</tr>
+<tr>
+<td><code>/var/log/xferlog</code></td>
+<td>FTP 전송</td>
+</tr>
+<tr>
+<td><code>/var/log/httpd/</code></td>
+<td>Apache 접속·오류 로그</td>
+</tr>
+</tbody></table>
+<p><strong>rsyslog</strong>(<code>rsyslogd</code>, 옛 <code>syslogd</code>)는 프로그램이 보낸 로그를 규칙에 따라 파일로 나눈다. 설정 <code>/etc/rsyslog.conf</code> 의 한 줄은 <code>분류(facility).등급(priority)  보낼 곳</code> 이다.</p>
+<pre><code class="language-text">*.info;mail.none;authpriv.none;cron.none    /var/log/messages
+authpriv.*                                  /var/log/secure
+mail.*                                      -/var/log/maillog
+cron.*                                      /var/log/cron
+*.emerg                                     :omusrmsg:*
+local7.*                                    /var/log/boot.log
+kern.crit                                   @192.168.0.50
+</code></pre>
+<p>분류는 <code>kern</code>·<code>user</code>·<code>mail</code>·<code>daemon</code>·<code>auth</code>·<code>authpriv</code>·<code>cron</code>·<code>lpr</code>·<code>news</code>·<code>local0</code>–<code>local7</code> 등이다. 등급은 심각한 것부터 <code>emerg</code> &gt; <code>alert</code> &gt; <code>crit</code> &gt; <code>err</code> &gt; <code>warning</code> &gt; <code>notice</code> &gt; <code>info</code> &gt; <code>debug</code> 이고, <code>mail.info</code> 처럼 쓰면 <strong>그 등급 이상</strong>을 모두 뜻한다. <code>.none</code> 은 그 분류를 빼고, <code>.=info</code> 는 그 등급만, <code>*</code> 는 모두다. 보낼 곳 앞의 <code>-</code> 는 쓸 때마다 디스크에 바로 쓰지 않는 것, <code>@</code> 는 UDP, <code>@@</code> 는 TCP 로 원격 로그 서버에 보내는 것이다. 로그를 직접 남길 때는 <code>logger -p local0.notice &quot;메시지&quot;</code> 를 쓴다.</p>
+<p>systemd 의 <strong>journald</strong> 는 모든 로그를 이진 저널로 모으고 <code>journalctl</code> 로 본다.</p>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>journalctl -u sshd</code></td>
+<td>그 유닛 로그만</td>
+</tr>
+<tr>
+<td><code>journalctl -f</code></td>
+<td>새 로그 계속 보기 (tail -f 처럼)</td>
+</tr>
+<tr>
+<td><code>journalctl -b</code></td>
+<td>이번 부팅 이후 (<code>-b -1</code> 지난 부팅)</td>
+</tr>
+<tr>
+<td><code>journalctl -p err</code></td>
+<td>err 이상 등급만</td>
+</tr>
+<tr>
+<td><code>journalctl --since &quot;1 hour ago&quot;</code></td>
+<td>시각으로 거르기</td>
+</tr>
+<tr>
+<td><code>journalctl --disk-usage</code></td>
+<td>저널이 쓰는 용량</td>
+</tr>
+</tbody></table>
+<p>저널은 기본으로 <code>/run/log/journal</code>(재부팅하면 사라짐)에 두며, <code>/var/log/journal</code> 디렉터리가 있거나 <code>/etc/systemd/journald.conf</code> 에 <code>Storage=persistent</code> 를 두면 디스크에 영구 저장된다.</p>
+<p>로그가 끝없이 커지지 않게 <strong>logrotate</strong> 가 주기적으로 파일을 돌린다(보통 cron.daily 에서 실행). 설정은 <code>/etc/logrotate.conf</code> 와 <code>/etc/logrotate.d/서비스</code> 이다.</p>
+<pre><code class="language-text">/var/log/httpd/*log {
+    weekly
+    rotate 4
+    compress
+    missingok
+    notifempty
+    create 0640 root root
+    postrotate
+        systemctl reload httpd
+    endscript
+}
+</code></pre>
+<p><code>weekly</code>(주기 — <code>daily</code>·<code>monthly</code> 도 있음)는 돌리는 간격, <code>rotate 4</code> 는 옛 파일 4개 보관, <code>compress</code> 는 옛 파일 gzip 압축, <code>missingok</code> 는 파일이 없어도 오류로 보지 않음, <code>notifempty</code> 는 빈 파일은 돌리지 않음, <code>create</code> 는 새 로그 파일의 권한·소유자, <code>postrotate … endscript</code> 는 돌린 뒤 실행할 명령(서비스가 새 파일에 쓰게 reload)이다.</p>
+<h2>백업</h2>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>대상</th>
+<th>복원할 때 필요한 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>전체(Full)</td>
+<td>모든 자료</td>
+<td>전체 백업 하나</td>
+</tr>
+<tr>
+<td>증분(Incremental)</td>
+<td>직전 백업(종류 무관) 뒤 바뀐 것</td>
+<td>전체 + 그 뒤 모든 증분을 차례로</td>
+</tr>
+<tr>
+<td>차등(Differential)</td>
+<td>직전 <strong>전체</strong> 백업 뒤 바뀐 것</td>
+<td>전체 + 마지막 차등 하나</td>
+</tr>
+</tbody></table>
+<p>증분은 백업이 빠르고 작지만 복원이 길고, 차등은 날이 갈수록 백업이 커지지만 복원이 간단하다.</p>
+<table>
+<thead>
+<tr>
+<th>도구</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>tar</code></td>
+<td>파일 단위 묶음. <code>-g 기록파일</code> 로 증분 백업 (<code>tar -cg snap.snar -f full.tar /home</code>)</td>
+</tr>
+<tr>
+<td><code>dump</code>·<code>restore</code></td>
+<td>ext 파일 시스템 단위 백업. 레벨 0 은 전체, 1–9 는 더 낮은 레벨 이후 바뀐 것 (<code>dump -0uf /dev/st0 /home</code>, <code>restore -rf</code>, 대화형 <code>restore -if</code>)</td>
+</tr>
+<tr>
+<td><code>cpio</code></td>
+<td>표준 입력으로 받은 파일 목록을 묶음 (<code>find . | cpio -ov &gt; a.cpio</code>, 풀기 <code>cpio -idv &lt; a.cpio</code>)</td>
+</tr>
+<tr>
+<td><code>dd</code></td>
+<td>블록 단위 그대로 복사 — 디스크·파티션 복제, 이미지 만들기 (<code>dd if=/dev/sda of=/backup/sda.img bs=4M</code>)</td>
+</tr>
+<tr>
+<td><code>rsync</code></td>
+<td>바뀐 부분만 전송하는 동기화. <code>-a</code> 보관 모드, <code>-v</code>, <code>-z</code> 압축, <code>--delete</code> 원본에 없는 것 지우기, <code>-e ssh</code> 원격</td>
+</tr>
+</tbody></table>
+<p><code>rsync -av /src/ /dst/</code> 는 src <strong>안의 내용</strong>을, 끝 슬래시 없는 <code>rsync -av /src /dst/</code> 는 <strong>src 디렉터리째</strong> dst 안에 복사한다. 백업 파일은 원본과 다른 디스크·다른 장소에도 두어야 디스크 고장·재해에 대비된다.</p>
+<h2>시스템 정보·장치·커널 모듈</h2>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>보여 주는 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>uptime</code></td>
+<td>켜진 지 얼마나·사용자 수·load average</td>
+</tr>
+<tr>
+<td><code>free -h</code></td>
+<td>메모리·스왑 사용량</td>
+</tr>
+<tr>
+<td><code>vmstat 1</code></td>
+<td>메모리·스왑·입출력·CPU 를 1초마다</td>
+</tr>
+<tr>
+<td><code>lscpu</code>·<code>/proc/cpuinfo</code></td>
+<td>CPU 정보</td>
+</tr>
+<tr>
+<td><code>/proc/meminfo</code></td>
+<td>메모리 자세히</td>
+</tr>
+<tr>
+<td><code>lspci</code>·<code>lsusb</code>·<code>lsblk</code></td>
+<td>PCI 장치·USB 장치·블록 장치</td>
+</tr>
+<tr>
+<td><code>dmidecode</code></td>
+<td>BIOS·메인보드·메모리 슬롯 (root)</td>
+</tr>
+<tr>
+<td><code>date</code> / <code>hwclock</code></td>
+<td>시스템 시각 / 하드웨어(BIOS) 시계 (<code>hwclock --systohc</code> 시스템 → 하드웨어)</td>
+</tr>
+<tr>
+<td><code>timedatectl</code></td>
+<td>시간대·NTP 동기화 상태 (<code>set-timezone Asia/Seoul</code>)</td>
+</tr>
+<tr>
+<td><code>chronyc sources</code></td>
+<td>chrony 의 시간 서버 상태 (예전 <code>ntpq -p</code>)</td>
+</tr>
+</tbody></table>
+<p>장치 파일은 <strong>udev</strong> 가 장치를 인식할 때 <code>/dev</code> 에 만든다. 커널 모듈은 다음 명령으로 다룬다.</p>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>lsmod</code></td>
+<td>올라온 모듈 목록 (<code>/proc/modules</code>)</td>
+</tr>
+<tr>
+<td><code>modinfo 모듈</code></td>
+<td>모듈 정보·매개변수</td>
+</tr>
+<tr>
+<td><code>modprobe 모듈</code></td>
+<td>의존 모듈까지 함께 올리기</td>
+</tr>
+<tr>
+<td><code>modprobe -r 모듈</code></td>
+<td>의존까지 함께 내리기</td>
+</tr>
+<tr>
+<td><code>insmod 경로.ko</code> / <code>rmmod 모듈</code></td>
+<td>의존성 처리 없이 하나만 올리기 / 내리기</td>
+</tr>
+<tr>
+<td><code>depmod</code></td>
+<td>모듈 의존 관계 파일(<code>modules.dep</code>) 다시 만들기</td>
+</tr>
+</tbody></table>
+<p>모듈 설정·막기는 <code>/etc/modprobe.d/*.conf</code>(<code>blacklist 모듈</code>) 에 둔다.</p>
+<p>커널을 직접 컴파일하는 순서는 대략 kernel.org 소스 풀기 → <code>make mrproper</code>(이전 설정·결과 모두 정리) → 설정(<code>make menuconfig</code> 글자 메뉴, <code>make xconfig</code>·<code>gconfig</code> 그래픽, <code>make oldconfig</code> 기존 <code>.config</code> 바탕) → <code>make</code>(<code>bzImage</code> 와 모듈) → <code>make modules_install</code> → <code>make install</code> 이다. 설정은 소스 맨 위의 <code>.config</code> 에 저장되고, 각 기능을 커널에 넣기(<code>y</code>)·모듈로(<code>m</code>)·빼기(<code>n</code>) 중에서 고른다.</p>
+<h2>인쇄와 시스템 점검</h2>
+<p>리눅스 인쇄는 <strong>CUPS</strong>(데몬 <code>cupsd</code>, 설정 <code>/etc/cups/</code>, 웹 관리 <code>http://localhost:631</code>)가 맡는다. BSD 계열 명령 <code>lpr</code>(인쇄)·<code>lpq</code>(대기열)·<code>lprm</code>(취소)과 System V 계열 <code>lp</code>·<code>lpstat</code>·<code>cancel</code> 을 함께 쓸 수 있다.</p>
+<table>
+<thead>
+<tr>
+<th>할 일</th>
+<th>BSD 계열</th>
+<th>System V 계열</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>인쇄</td>
+<td><code>lpr -P 프린터 파일</code></td>
+<td><code>lp -d 프린터 파일</code></td>
+</tr>
+<tr>
+<td>대기열 보기</td>
+<td><code>lpq</code></td>
+<td><code>lpstat</code></td>
+</tr>
+<tr>
+<td>작업 취소</td>
+<td><code>lprm 번호</code></td>
+<td><code>cancel 번호</code></td>
+</tr>
+</tbody></table>
+<p>평소 점검으로는 <code>df -h</code> 로 디스크가 차지 않았는지, <code>free</code> 로 스왑을 많이 쓰지 않는지, <code>journalctl -p err -b</code> 로 이번 부팅의 오류를, <code>/var/log/secure</code>(또는 <code>lastb</code>)로 무차별 로그인 시도를 본다.</p>

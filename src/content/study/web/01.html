@@ -1,0 +1,145 @@
+<h2>주소를 넣은 뒤 화면이 나오기까지</h2>
+<p>브라우저 주소창에 주소를 넣으면 네트워크 쪽 일(DNS 조회·연결·HTTP 요청, net 과목에서 다룸)이 끝난 뒤 <strong>HTML 문서</strong>가 바이트로 도착한다. 브라우저는 이 바이트를 화면의 픽셀로 바꾸는데, 이 과정을 <strong>렌더링 파이프라인</strong>이라 한다. 단계마다 무엇을 만드는지 알아야 &quot;왜 이 페이지는 처음에 하얗게 오래 있나&quot;, &quot;왜 스크롤이 뚝뚝 끊기나&quot; 같은 문제를 고칠 수 있다.</p>
+<pre><code class="language-mermaid">graph LR
+  H[&quot;HTML&quot;] --&gt; D[&quot;DOM 트리&quot;]
+  C[&quot;CSS&quot;] --&gt; O[&quot;CSSOM&quot;]
+  D --&gt; R[&quot;렌더 트리&quot;]
+  O --&gt; R
+  R --&gt; L[&quot;레이아웃(위치·크기)&quot;]
+  L --&gt; P[&quot;페인트(픽셀 그리기)&quot;]
+  P --&gt; CO[&quot;합성(레이어 겹치기)&quot;]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>만드는 것</th>
+<th>한 줄 설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>파싱</td>
+<td>DOM</td>
+<td>HTML 태그를 부모·자식 관계의 나무(Document Object Model)로 만든다</td>
+</tr>
+<tr>
+<td>스타일 계산</td>
+<td>CSSOM · 계산된 스타일</td>
+<td>CSS 규칙을 모아 요소마다 최종 스타일을 정한다</td>
+</tr>
+<tr>
+<td>렌더 트리</td>
+<td>보이는 요소 목록</td>
+<td><code>display: none</code> 인 요소와 <code>&lt;head&gt;</code> 처럼 안 보이는 것은 빠진다</td>
+</tr>
+<tr>
+<td>레이아웃</td>
+<td>상자 위치·크기</td>
+<td>화면 폭에 맞춰 각 상자의 x·y·너비·높이를 계산한다(리플로우라고도 한다)</td>
+</tr>
+<tr>
+<td>페인트</td>
+<td>그리기 명령</td>
+<td>글자·색·테두리·그림자를 어떤 순서로 그릴지 정한다</td>
+</tr>
+<tr>
+<td>합성</td>
+<td>최종 화면</td>
+<td>여러 레이어를 GPU 가 겹쳐 한 장으로 만든다</td>
+</tr>
+</tbody></table>
+<p><code>visibility: hidden</code> 은 자리는 차지한 채 보이지만 않으므로 렌더 트리와 레이아웃에는 남는다. <code>display: none</code> 과의 차이가 바로 이것이다.</p>
+<h2>렌더링을 막는 자원</h2>
+<p>HTML 파서는 위에서 아래로 읽다가 <code>&lt;script src&gt;</code> 를 만나면 <strong>멈춘다</strong>. 스크립트가 <code>document.write</code> 로 HTML 을 바꿀 수도 있기 때문이다. 스크립트를 내려받고 실행할 때까지 그 아래 HTML 은 DOM 이 되지 못한다. CSS 는 파싱을 막지는 않지만 <strong>렌더링을 막는다</strong>. 스타일 없이 그렸다가 다시 그리면 화면이 번쩍이기(FOUC, 스타일 없는 내용이 잠깐 보임) 때문에 브라우저는 CSSOM 이 완성될 때까지 첫 페인트를 미룬다.</p>
+<pre><code class="language-html">&lt;head&gt;
+  &lt;link rel=&quot;stylesheet&quot; href=&quot;/app.css&quot;&gt;        &lt;!-- 렌더링 차단 --&gt;
+  &lt;script src=&quot;/legacy.js&quot;&gt;&lt;/script&gt;              &lt;!-- 파싱 차단 --&gt;
+  &lt;script src=&quot;/app.js&quot; defer&gt;&lt;/script&gt;           &lt;!-- 받기는 동시에, 실행은 파싱 끝난 뒤 순서대로 --&gt;
+  &lt;script src=&quot;/analytics.js&quot; async&gt;&lt;/script&gt;     &lt;!-- 받는 대로 바로 실행, 순서 보장 없음 --&gt;
+&lt;/head&gt;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>속성</th>
+<th>내려받기</th>
+<th>실행 시점</th>
+<th>순서</th>
+<th>알맞은 곳</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>없음</td>
+<td>파싱 멈추고</td>
+<td>받자마자</td>
+<td>문서 순서</td>
+<td>거의 쓰지 않는다</td>
+</tr>
+<tr>
+<td><code>defer</code></td>
+<td>파싱과 동시에</td>
+<td>DOM 완성 뒤(DOMContentLoaded 직전)</td>
+<td>문서 순서</td>
+<td>DOM 을 다루는 앱 코드</td>
+</tr>
+<tr>
+<td><code>async</code></td>
+<td>파싱과 동시에</td>
+<td>받는 즉시</td>
+<td>보장 없음</td>
+<td>다른 코드와 무관한 분석·광고 스크립트</td>
+</tr>
+<tr>
+<td><code>type=&quot;module&quot;</code></td>
+<td>파싱과 동시에</td>
+<td><code>defer</code> 처럼</td>
+<td>문서 순서</td>
+<td>최신 번들</td>
+</tr>
+</tbody></table>
+<p>Next.js 같은 프레임워크는 스크립트를 알아서 <code>defer</code>·<code>async</code> 로 넣어 주지만, 직접 <code>&lt;script&gt;</code> 를 붙일 때는 이 차이를 알아야 첫 화면이 늦지 않다.</p>
+<h2>리플로우와 리페인트</h2>
+<p>화면이 한 번 그려진 뒤에도 JS 가 DOM 이나 스타일을 바꾸면 파이프라인의 일부가 다시 돈다. 무엇을 바꿨느냐에 따라 다시 도는 범위가 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>바꾼 속성</th>
+<th>다시 하는 일</th>
+<th>비용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>width</code>·<code>height</code>·<code>top</code>·<code>font-size</code>·요소 추가</td>
+<td>레이아웃 → 페인트 → 합성</td>
+<td>크다(주변 요소까지 다시 계산)</td>
+</tr>
+<tr>
+<td><code>color</code>·<code>background</code>·<code>box-shadow</code></td>
+<td>페인트 → 합성</td>
+<td>중간</td>
+</tr>
+<tr>
+<td><code>transform</code>·<code>opacity</code></td>
+<td>합성만</td>
+<td>작다(GPU 가 레이어만 움직임)</td>
+</tr>
+</tbody></table>
+<p>그래서 애니메이션은 <code>left</code> 를 바꾸지 말고 <code>transform: translateX()</code> 로 하라는 말이 나온다. 레이아웃을 건드리지 않으면 메인 스레드가 바빠도 GPU 가 부드럽게 움직일 수 있다.</p>
+<p>흔한 실수는 <strong>강제 동기 레이아웃</strong>(레이아웃 스래싱)이다. 스타일을 바꾼 직후 <code>offsetHeight</code>·<code>getBoundingClientRect()</code> 처럼 레이아웃 값을 읽으면, 브라우저는 정확한 값을 주려고 그 자리에서 레이아웃을 계산한다. 이것을 반복문 안에서 쓰기·읽기 번갈아 하면 매번 레이아웃이 돈다.</p>
+<pre><code class="language-ts">// 나쁨: 쓰고 읽기를 번갈아 → 요소 수만큼 레이아웃
+for (const el of items) {
+  el.style.width = box.offsetWidth + &#39;px&#39;;
+}
+// 좋음: 먼저 다 읽고, 그다음 다 쓴다
+const w = box.offsetWidth;
+for (const el of items) el.style.width = w + &#39;px&#39;;
+</code></pre>
+<h2>메인 스레드와 프레임</h2>
+<p>브라우저 탭의 JS 실행·스타일 계산·레이아웃·페인트는 대부분 <strong>메인 스레드</strong> 하나에서 돈다. 화면이 부드럽게 보이려면 초당 60번, 즉 한 프레임에 약 <strong>16.7ms</strong> 안에 이 일을 끝내야 한다. JS 함수 하나가 200ms 걸리면 그동안 클릭·스크롤·애니메이션이 모두 멈춘다. 50ms 가 넘는 작업을 <strong>긴 작업(long task)</strong> 이라 부르고, 성능 측정 도구가 따로 표시한다.</p>
+<ul>
+<li>무거운 계산(그림 분석·큰 JSON 처리)은 <strong>웹 워커</strong>로 옮긴다(05 브라우저 API).</li>
+<li>화면을 바꾸는 코드는 <code>requestAnimationFrame(콜백)</code> 안에서 하면 다음 프레임 직전에 한 번에 처리된다.</li>
+<li>긴 반복은 잘게 나눠 중간중간 메인 스레드를 양보한다.</li>
+</ul>
+<h2>개발자 도구로 확인하기</h2>
+<p>Chrome 개발자 도구의 <strong>Performance</strong> 탭에서 기록을 누르고 페이지를 조작하면 메인 스레드 줄에 Scripting(노랑)·Rendering(보라, 스타일·레이아웃)·Painting(초록)이 막대로 나온다. 빨간 삼각형이 붙은 막대가 긴 작업이다. 보라색 막대가 반복해서 촘촘히 나오면 레이아웃 스래싱을 의심한다. <strong>Rendering</strong> 패널의 &quot;Paint flashing&quot; 을 켜면 다시 그려지는 영역이 초록으로 번쩍여, 작은 변화가 화면 전체를 다시 그리게 하는지 바로 보인다.</p>

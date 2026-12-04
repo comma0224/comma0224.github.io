@@ -1,0 +1,325 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 KAIT(한국정보통신진흥협회) 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>TCP/IP 기초와 IP 주소</h2>
+<table>
+<thead>
+<tr>
+<th>TCP/IP 계층</th>
+<th>하는 일</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>응용</td>
+<td>서비스 규약</td>
+<td>HTTP, FTP, SSH, DNS, SMTP</td>
+</tr>
+<tr>
+<td>전송</td>
+<td>프로그램 사이 전달, 포트 번호</td>
+<td>TCP(연결형·신뢰), UDP(비연결·빠름)</td>
+</tr>
+<tr>
+<td>인터넷</td>
+<td>주소 지정·경로 찾기</td>
+<td>IP, ICMP(ping), ARP</td>
+</tr>
+<tr>
+<td>네트워크 접근</td>
+<td>실제 전송 매체</td>
+<td>이더넷, 와이파이</td>
+</tr>
+</tbody></table>
+<p>IPv4 주소는 32비트를 점으로 나눈 넷 칸(예 <code>192.168.10.70</code>)이다. 앞부분이 <strong>네트워크</strong>, 뒷부분이 <strong>호스트</strong>이고, 어디까지가 네트워크인지를 <strong>서브넷 마스크</strong>(<code>255.255.255.0</code>) 또는 CIDR 표기(<code>/24</code>)로 나타낸다.</p>
+<table>
+<thead>
+<tr>
+<th>클래스</th>
+<th>첫 바이트</th>
+<th>기본 마스크</th>
+<th>사설 주소 대역</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>1–126</td>
+<td>/8</td>
+<td>10.0.0.0/8</td>
+</tr>
+<tr>
+<td>B</td>
+<td>128–191</td>
+<td>/16</td>
+<td>172.16.0.0/12 (172.16–172.31)</td>
+</tr>
+<tr>
+<td>C</td>
+<td>192–223</td>
+<td>/24</td>
+<td>192.168.0.0/16</td>
+</tr>
+<tr>
+<td>D</td>
+<td>224–239</td>
+<td>—</td>
+<td>멀티캐스트</td>
+</tr>
+<tr>
+<td>E</td>
+<td>240–255</td>
+<td>—</td>
+<td>실험용</td>
+</tr>
+</tbody></table>
+<p>127.0.0.0/8 은 자기 자신(루프백, <code>localhost</code> = 127.0.0.1)이다. 서브넷 하나에서 호스트 부분이 모두 0 이면 <strong>네트워크 주소</strong>, 모두 1 이면 <strong>브로드캐스트 주소</strong>라 장비에 줄 수 없다. 그래서 호스트 비트가 h 개면 쓸 수 있는 주소는 2^h − 2 개다.</p>
+<table>
+<thead>
+<tr>
+<th>CIDR</th>
+<th>마스크</th>
+<th>쓸 수 있는 호스트</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>/24</td>
+<td>255.255.255.0</td>
+<td>254</td>
+</tr>
+<tr>
+<td>/25</td>
+<td>255.255.255.128</td>
+<td>126</td>
+</tr>
+<tr>
+<td>/26</td>
+<td>255.255.255.192</td>
+<td>62</td>
+</tr>
+<tr>
+<td>/27</td>
+<td>255.255.255.224</td>
+<td>30</td>
+</tr>
+<tr>
+<td>/22</td>
+<td>255.255.252.0</td>
+<td>1022</td>
+</tr>
+</tbody></table>
+<p>예를 들어 <code>192.168.10.70/26</code> 은 마지막 바이트를 64 단위로 나누므로 네트워크 주소 192.168.10.64, 브로드캐스트 192.168.10.127 이다. IPv6 는 128비트를 16진수 여덟 묶음으로 쓰고(<code>2001:db8::1</code>), 이어지는 0 묶음은 <code>::</code> 로 한 번만 줄인다.</p>
+<h2>포트와 주요 네트워크 서비스</h2>
+<table>
+<thead>
+<tr>
+<th>포트</th>
+<th>서비스</th>
+<th>리눅스 서버 프로그램</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>20·21</td>
+<td>FTP (자료·제어)</td>
+<td>vsftpd, proftpd</td>
+</tr>
+<tr>
+<td>22</td>
+<td>SSH (원격 접속·scp·sftp)</td>
+<td>sshd (OpenSSH)</td>
+</tr>
+<tr>
+<td>23</td>
+<td>Telnet (평문 원격 접속)</td>
+<td>telnetd</td>
+</tr>
+<tr>
+<td>25</td>
+<td>SMTP (메일 보내기)</td>
+<td>sendmail, postfix</td>
+</tr>
+<tr>
+<td>53</td>
+<td>DNS</td>
+<td>named (BIND)</td>
+</tr>
+<tr>
+<td>67·68</td>
+<td>DHCP (서버·클라이언트, UDP)</td>
+<td>dhcpd</td>
+</tr>
+<tr>
+<td>80 / 443</td>
+<td>HTTP / HTTPS</td>
+<td>httpd(Apache), nginx</td>
+</tr>
+<tr>
+<td>110 / 143</td>
+<td>POP3 / IMAP (메일 받기)</td>
+<td>dovecot</td>
+</tr>
+<tr>
+<td>123</td>
+<td>NTP (시간 동기화, UDP)</td>
+<td>chronyd, ntpd</td>
+</tr>
+<tr>
+<td>139·445</td>
+<td>SMB (윈도 파일 공유)</td>
+<td>Samba (smbd)</td>
+</tr>
+<tr>
+<td>2049</td>
+<td>NFS (유닉스 파일 공유)</td>
+<td>nfsd</td>
+</tr>
+<tr>
+<td>3306</td>
+<td>MySQL·MariaDB</td>
+<td>mysqld</td>
+</tr>
+</tbody></table>
+<p>포트 번호와 서비스 이름의 짝은 <code>/etc/services</code> 에 적혀 있다. 0–1023 은 잘 알려진 포트라 root 권한이 있어야 열 수 있다. <strong>Samba</strong> 는 리눅스와 윈도가 파일·프린터를 나누게 하며 설정은 <code>/etc/samba/smb.conf</code>, 사용자 비밀번호는 <code>smbpasswd -a</code> 로 따로 만든다. <strong>NFS</strong> 는 리눅스끼리 디렉터리를 나누며 공유 목록은 <code>/etc/exports</code>(예 <code>/data 192.168.0.0/24(rw,sync)</code>), 적용은 <code>exportfs -ra</code>, 클라이언트는 <code>mount -t nfs 서버:/data /mnt</code> 이다. Apache 설정은 <code>/etc/httpd/conf/httpd.conf</code>(레드햇 계열)·<code>/etc/apache2/</code>(데비안 계열), 웹 문서 기본 위치는 <code>/var/www/html</code> 이다.</p>
+<p>SSH 는 통신을 암호화해 Telnet·rlogin·FTP 를 대신한다. 서버 설정은 <code>/etc/ssh/sshd_config</code>(<code>PermitRootLogin no</code>, <code>Port 2222</code> 등), 비밀번호 대신 쓰는 열쇠는 <code>ssh-keygen</code> 으로 만들고 <code>ssh-copy-id</code> 로 서버의 <code>~/.ssh/authorized_keys</code> 에 넣는다.</p>
+<h2>네트워크 설정 파일</h2>
+<table>
+<thead>
+<tr>
+<th>파일</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/etc/hostname</code></td>
+<td>호스트 이름 (<code>hostnamectl set-hostname web01</code> 로 바꿈)</td>
+</tr>
+<tr>
+<td><code>/etc/hosts</code></td>
+<td>이름 ↔ IP 를 직접 적은 표 (DNS 보다 먼저 보는 것이 기본)</td>
+</tr>
+<tr>
+<td><code>/etc/resolv.conf</code></td>
+<td>쓸 DNS 서버 <code>nameserver 8.8.8.8</code>, 기본 도메인 <code>search</code></td>
+</tr>
+<tr>
+<td><code>/etc/nsswitch.conf</code></td>
+<td>이름을 어디서 찾을지 순서 — <code>hosts: files dns</code></td>
+</tr>
+<tr>
+<td><code>/etc/services</code></td>
+<td>서비스 이름 ↔ 포트 번호</td>
+</tr>
+<tr>
+<td><code>/etc/protocols</code></td>
+<td>프로토콜 이름 ↔ 번호</td>
+</tr>
+<tr>
+<td><code>/etc/sysconfig/network-scripts/ifcfg-eth0</code></td>
+<td>(예전 레드햇 계열) 인터페이스 설정 — <code>BOOTPROTO=static</code>·<code>IPADDR=</code>·<code>NETMASK=</code>(<code>PREFIX=</code>)·<code>GATEWAY=</code>·<code>ONBOOT=yes</code></td>
+</tr>
+<tr>
+<td><code>/etc/NetworkManager/system-connections/</code></td>
+<td>(RHEL 9 등) NetworkManager 연결 파일</td>
+</tr>
+<tr>
+<td><code>/etc/network/interfaces</code></td>
+<td>(예전 데비안 계열) 인터페이스 설정</td>
+</tr>
+<tr>
+<td><code>/etc/netplan/*.yaml</code></td>
+<td>(우분투) netplan 설정, <code>netplan apply</code> 로 적용</td>
+</tr>
+</tbody></table>
+<p>요즘 레드햇 계열은 <strong>NetworkManager</strong> 가 네트워크를 맡고, 명령줄 도구 <code>nmcli</code>, 글자 화면 도구 <code>nmtui</code> 로 설정한다.</p>
+<pre><code class="language-bash">$ nmcli device status                       # 장치 상태
+$ nmcli connection show                     # 연결 목록
+$ nmcli con mod eth0 ipv4.method manual ipv4.addresses 192.168.0.10/24 \
+        ipv4.gateway 192.168.0.1 ipv4.dns 8.8.8.8
+$ nmcli con up eth0                         # 적용
+</code></pre>
+<h2>네트워크 명령</h2>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ip addr</code> (<code>ip a</code>)</td>
+<td>인터페이스와 IP 주소 (예전 <code>ifconfig</code>)</td>
+</tr>
+<tr>
+<td><code>ip addr add 192.168.0.10/24 dev eth0</code></td>
+<td>주소 붙이기 (재부팅하면 사라짐)</td>
+</tr>
+<tr>
+<td><code>ip link set eth0 up</code> / <code>down</code></td>
+<td>인터페이스 켜기·끄기 (예전 <code>ifup</code>·<code>ifdown</code>)</td>
+</tr>
+<tr>
+<td><code>ip route</code></td>
+<td>라우팅 표 (예전 <code>route -n</code>) — <code>default via</code> 가 기본 게이트웨이</td>
+</tr>
+<tr>
+<td><code>ip route add default via 192.168.0.1</code></td>
+<td>기본 게이트웨이 추가</td>
+</tr>
+<tr>
+<td><code>ip neigh</code></td>
+<td>ARP 표 (예전 <code>arp -a</code>)</td>
+</tr>
+<tr>
+<td><code>ping -c 4 호스트</code></td>
+<td>ICMP 로 도달 확인, <code>-c</code> 횟수</td>
+</tr>
+<tr>
+<td><code>traceroute 호스트</code></td>
+<td>거쳐 가는 라우터 경로 (<code>tracepath</code>, <code>mtr</code>)</td>
+</tr>
+<tr>
+<td><code>ss -tlnp</code></td>
+<td>열린 TCP 대기 포트와 프로그램 (예전 <code>netstat -tlnp</code>)</td>
+</tr>
+<tr>
+<td><code>nslookup</code>·<code>dig</code>·<code>host</code></td>
+<td>DNS 질의</td>
+</tr>
+<tr>
+<td><code>ethtool eth0</code></td>
+<td>랜 카드 속도·연결 상태</td>
+</tr>
+<tr>
+<td><code>hostname -I</code></td>
+<td>내 IP 주소들</td>
+</tr>
+<tr>
+<td><code>curl</code>·<code>wget</code></td>
+<td>웹에서 내용 받기</td>
+</tr>
+</tbody></table>
+<p><code>ss</code>·<code>netstat</code> 옵션: <code>-t</code> TCP, <code>-u</code> UDP, <code>-l</code> 대기(LISTEN) 중인 것만, <code>-n</code> 이름 대신 숫자, <code>-p</code> 프로그램, <code>-a</code> 모두, <code>-r</code>(netstat) 라우팅 표. <code>dig</code> 는 <code>dig example.com MX</code> 처럼 레코드 종류를, <code>dig @8.8.8.8 example.com</code> 처럼 물어볼 서버를 지정한다.</p>
+<h2>서비스 관리 — systemd 와 방화벽</h2>
+<pre><code class="language-bash">$ systemctl start httpd          # 지금 켜기
+$ systemctl stop httpd
+$ systemctl restart httpd        # 껐다 켜기
+$ systemctl reload httpd         # 설정만 다시 읽기 (지원할 때)
+$ systemctl status httpd         # 상태와 최근 로그
+$ systemctl enable httpd         # 부팅 때 자동 시작 (--now 면 지금도 켬)
+$ systemctl disable httpd
+$ systemctl is-active httpd / is-enabled httpd
+$ systemctl list-units --type=service
+$ systemctl mask httpd           # 아예 켤 수 없게 막기
+$ systemctl daemon-reload        # 유닛 파일을 고친 뒤 다시 읽기
+</code></pre>
+<p><code>start</code> 는 지금만, <code>enable</code> 은 다음 부팅부터라는 차이가 자주 나온다. 유닛 파일은 패키지가 <code>/usr/lib/systemd/system/</code> 에 두고, 관리자가 고칠 것은 <code>/etc/systemd/system/</code> 에 둔다(이쪽이 우선). SysV 시절에는 <code>/etc/init.d/httpd start</code>, <code>service httpd start</code>, 부팅 자동 시작은 <code>chkconfig httpd on</code>(레드햇)·<code>update-rc.d</code>(데비안)였다.</p>
+<p>자주 쓰이지 않는 서비스를 요청이 올 때만 띄워 주는 <strong>슈퍼 데몬</strong>으로 예전에는 <code>inetd</code>, 뒤에는 <code>xinetd</code>(설정 <code>/etc/xinetd.d/서비스</code>, <code>disable = no</code>)가 쓰였다. 지금은 systemd 의 소켓 활성화가 이 일을 한다.</p>
+<p>방화벽은 커널의 <strong>netfilter</strong> 에 규칙을 넣는 것이고 도구로 <code>iptables</code>(뒤를 잇는 <code>nftables</code>)와 레드햇 계열 기본 <code>firewalld</code> 가 있다.</p>
+<pre><code class="language-bash">$ firewall-cmd --state
+$ firewall-cmd --list-all
+$ firewall-cmd --permanent --add-service=http   # 영구 규칙
+$ firewall-cmd --permanent --add-port=8080/tcp
+$ firewall-cmd --reload                         # 영구 규칙 적용
+$ iptables -L -n                                # iptables 규칙 보기
+$ iptables -A INPUT -p tcp --dport 22 -j ACCEPT # INPUT 체인 끝에 허용 규칙
+</code></pre>
+<p>firewalld 는 <code>--permanent</code> 없이 넣은 규칙은 지금만 적용되어 재시작하면 사라지고, <code>--permanent</code> 로 넣은 규칙은 <code>--reload</code> 해야 지금 적용된다. iptables 의 기본 체인은 들어오는 <code>INPUT</code>, 나가는 <code>OUTPUT</code>, 거쳐 가는 <code>FORWARD</code> 이고 처리 동작은 <code>ACCEPT</code>·<code>DROP</code>(조용히 버림)·<code>REJECT</code>(거부 응답) 다. 우분투는 간단한 방화벽 도구 <code>ufw</code>(<code>ufw allow 22</code>)를 둔다.</p>

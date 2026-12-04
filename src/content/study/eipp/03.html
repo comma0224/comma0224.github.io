@@ -1,0 +1,226 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 Q-Net 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>연계 시스템의 구성</h2>
+<p>통합 구현은 서로 다른 시스템이 데이터를 주고받도록 <strong>연계</strong>하는 일이다. 예를 들어 사이트 백엔드가 메일 발송 서비스에 &quot;인증 메일 보내 줘&quot;를 요청하거나, 게임사의 공개 API 에서 캐릭터 정보를 받아 DB 에 저장하는 것도 연계다.</p>
+<p>연계 시스템은 세 부분으로 나눈다.</p>
+<table>
+<thead>
+<tr>
+<th>구성</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>송신 시스템</td>
+<td>보낼 데이터를 DB·파일에서 꺼내 <strong>연계 데이터로 변환</strong>하고 보낸다</td>
+</tr>
+<tr>
+<td>중계 시스템</td>
+<td>송신과 수신 사이에서 데이터 <strong>형식 변환·라우팅·보안</strong>을 맡는다(선택)</td>
+</tr>
+<tr>
+<td>수신 시스템</td>
+<td>받은 데이터를 자기 형식으로 <strong>변환해 저장</strong>한다</td>
+</tr>
+</tbody></table>
+<pre><code class="language-mermaid">flowchart LR
+  A[송신 시스템&lt;br/&gt;추출·변환·송신] --&gt; B[중계 시스템&lt;br/&gt;변환·라우팅·암호화]
+  B --&gt; C[수신 시스템&lt;br/&gt;수신·변환·저장]
+</code></pre>
+<p>설계할 때는 어느 시스템의 어떤 칸이 상대의 어떤 칸으로 가는지 적은 <strong>연계 매핑 정의서</strong>(코드 값 변환 규칙 포함)와, 주고받는 범위·주기·방식을 정한 <strong>인터페이스 정의서</strong>를 만든다. 연계 테스트는 <strong>테스트 케이스 작성 → 테스트 환경 구축 → 테스트 수행 → 결과 검증</strong> 순서로 진행한다. 실패하면 송신·수신 양쪽의 <strong>오류 로그</strong>와 오류 코드로 원인을 찾는다.</p>
+<h2>연계 방식: 직접과 간접</h2>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>방식</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>직접 연계</td>
+<td>DB Link, DB Connection, API/Open API, JDBC, 화면 링크(Hyper Link), 소켓(Socket)</td>
+<td>중간 장치 없이 바로 붙어 빠르고 단순하지만 결합도가 높고 보안·변환을 각자 처리</td>
+</tr>
+<tr>
+<td>간접 연계</td>
+<td>EAI, ESB, 웹 서비스(SOAP·WSDL·UDDI)</td>
+<td>중간 장치를 두어 여러 시스템을 유연하게 잇지만 구성이 복잡하고 성능 부담</td>
+</tr>
+</tbody></table>
+<p>직접 연계의 예를 보자. <strong>DB Link</strong> 는 한 DB 에서 다른 DB 를 링크 객체로 바로 조회한다(<code>SELECT … FROM 표@링크</code>). <strong>DB Connection</strong> 은 수신 쪽이 연결 풀로 송신 DB 에 직접 접속한다. <strong>소켓</strong>은 포트를 열고 TCP 로 통신한다. <strong>API</strong> 는 송신 쪽이 제공하는 프로그램 인터페이스를 호출하는 방식으로, 오늘날 가장 흔한 HTTP REST API 가 여기 속한다.</p>
+<h2>EAI 와 ESB</h2>
+<p><strong>EAI(Enterprise Application Integration)</strong> 는 기업 안의 여러 애플리케이션을 통합하는 솔루션이다. 구축 유형이 실기 단골이다.</p>
+<table>
+<thead>
+<tr>
+<th>유형</th>
+<th>모양</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Point-to-Point</td>
+<td>시스템끼리 1:1 로 직접 연결</td>
+<td>가장 단순하지만 시스템이 늘면 연결 수가 n(n−1)/2 로 폭증, 재사용 어려움</td>
+</tr>
+<tr>
+<td>Hub &amp; Spoke</td>
+<td>가운데 허브가 모든 연결을 중개</td>
+<td>관리·확장이 쉽지만 허브가 고장 나면 전체가 멈춤</td>
+</tr>
+<tr>
+<td>Message Bus</td>
+<td>애플리케이션 사이에 미들웨어(버스)를 둠</td>
+<td>확장성이 좋고 대용량 처리에 유리</td>
+</tr>
+<tr>
+<td>Hybrid</td>
+<td>그룹 안은 Hub &amp; Spoke, 그룹 사이는 Message Bus</td>
+<td>유연하지만 구성이 복잡</td>
+</tr>
+</tbody></table>
+<pre><code class="language-mermaid">flowchart TB
+  subgraph Hub[Hub &amp; Spoke]
+    H((허브)) --- A1[앱1]
+    H --- A2[앱2]
+    H --- A3[앱3]
+  end
+</code></pre>
+<p><strong>ESB(Enterprise Service Bus)</strong> 는 애플리케이션이 아니라 <strong>서비스</strong> 중심으로, 표준 버스 위에서 서비스끼리 느슨하게 결합하게 한다. EAI 보다 표준(웹 서비스·XML) 기반이라 SOA(서비스 지향 아키텍처) 구현에 쓰인다. 한 줄로 정리하면 &quot;EAI 는 애플리케이션 통합, ESB 는 서비스 통합 + 느슨한 결합&quot;이다.</p>
+<h2>웹 서비스와 데이터 형식</h2>
+<p><strong>웹 서비스</strong>는 HTTP 같은 표준 프로토콜로 서로 다른 플랫폼의 서비스를 호출하는 방식이다. 구성 요소는 셋이다.</p>
+<table>
+<thead>
+<tr>
+<th>요소</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>SOAP</td>
+<td>XML 기반의 메시지 교환 프로토콜(봉투 Envelope·헤더·바디)</td>
+</tr>
+<tr>
+<td>WSDL</td>
+<td>웹 서비스의 이름·위치·호출 방법을 XML 로 기술한 설명서</td>
+</tr>
+<tr>
+<td>UDDI</td>
+<td>웹 서비스 정보(WSDL)를 등록하고 검색하는 저장소</td>
+</tr>
+</tbody></table>
+<p><strong>REST</strong> 는 자원(Resource)을 URI 로 나타내고 HTTP 메서드(GET 조회·POST 생성·PUT 수정·DELETE 삭제)로 다루는 아키텍처 스타일이다. SOAP 보다 가볍고, 응답 형식으로 주로 JSON 을 쓴다.</p>
+<p>데이터 형식은 다음을 구분해 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>형식</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>XML</td>
+<td>태그로 구조를 표현, 스키마 검증 가능, 장황함</td>
+</tr>
+<tr>
+<td>JSON</td>
+<td>이름:값 쌍과 배열, 가볍고 JavaScript 와 잘 맞음</td>
+</tr>
+<tr>
+<td>YAML</td>
+<td>들여쓰기로 구조를 표현, 사람이 읽기 쉬움(설정 파일, docker-compose)</td>
+</tr>
+<tr>
+<td>CSV</td>
+<td>쉼표로 구분한 표 데이터</td>
+</tr>
+</tbody></table>
+<p>비동기로 서버와 데이터를 주고받아 페이지 전체를 새로 그리지 않고 일부만 바꾸는 기술을 <strong>AJAX</strong> 라 한다.</p>
+<h2>제품 소프트웨어 패키징과 배포</h2>
+<p><strong>패키징</strong>은 개발이 끝난 소프트웨어를 사용자에게 전달할 형태로 묶는 일이다. 원칙은 <strong>사용자 중심</strong>(사용자 환경·편의 고려), <strong>모듈 단위</strong>로 묶기, 다양한 실행 환경 고려, 변경·관리의 용이성이다. 함께 내는 문서로 <strong>설치 매뉴얼</strong>(설치 순서·환경·삭제 방법)과 <strong>사용자 매뉴얼</strong>(사용법·예외 상황), 그리고 <strong>릴리스 노트</strong>가 있다.</p>
+<p>릴리스 노트는 이번 판에서 바뀐 점을 사용자에게 알리는 문서다. 구성 항목은 헤더(문서 이름·제품 이름·버전·날짜), 개요, 목적, 이슈 요약, 재현 항목, 수정·개선 내용, 사용자 영향도, SW 지원 영향도, 노트, 면책 조항, 연락처다. 작성 순서는 <strong>모듈 식별 → 릴리스 정보 확인 → 릴리스 노트 개요 작성 → 영향도 체크 → 정식 릴리스 노트 작성 → 추가 개선 항목 식별</strong>이다.</p>
+<p>유료 콘텐츠·소프트웨어를 보호하는 <strong>DRM(디지털 저작권 관리)</strong> 의 구성은 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>구성</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>콘텐츠 제공자</td>
+<td>저작권을 가진 쪽</td>
+</tr>
+<tr>
+<td>콘텐츠 분배자</td>
+<td>쇼핑몰처럼 콘텐츠를 유통</td>
+</tr>
+<tr>
+<td>패키저</td>
+<td>콘텐츠를 메타데이터와 함께 보안 단위로 묶음</td>
+</tr>
+<tr>
+<td>보안 컨테이너</td>
+<td>원본을 안전하게 담은 보안 장치</td>
+</tr>
+<tr>
+<td>DRM 컨트롤러</td>
+<td>배포된 콘텐츠의 이용 권한을 통제</td>
+</tr>
+<tr>
+<td>클리어링 하우스</td>
+<td>키 관리·라이선스 발급·사용량 기반 정산</td>
+</tr>
+<tr>
+<td>콘텐츠 소비자</td>
+<td>콘텐츠를 사서 쓰는 사람</td>
+</tr>
+</tbody></table>
+<p>DRM 기술 요소로는 암호화, 키 관리, 암호화 파일 생성, 식별 기술, 저작권 표현, 정책 관리, 크랙 방지(코드 난독화 등), 인증이 있다.</p>
+<h2>형상 관리와 빌드</h2>
+<p><strong>형상 관리(SCM)</strong> 는 소프트웨어의 변경 사항을 추적·통제하는 활동이다. 절차는 <strong>형상 식별 → 형상 통제 → 형상 감사 → 형상 기록</strong>이다. 통제 단계에서 변경 요청을 승인하는 기구가 <strong>형상 통제 위원회(CCB)</strong> 이고, 정식으로 승인된 기준선을 <strong>베이스라인</strong>이라 한다.</p>
+<p>버전 관리 용어:</p>
+<table>
+<thead>
+<tr>
+<th>용어</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>저장소(Repository)</td>
+<td>파일과 변경 이력이 모인 곳</td>
+</tr>
+<tr>
+<td>체크아웃(Checkout)</td>
+<td>저장소에서 파일을 받아 오기</td>
+</tr>
+<tr>
+<td>커밋·체크인(Commit)</td>
+<td>바꾼 내용을 저장소에 반영</td>
+</tr>
+<tr>
+<td>트렁크(Trunk)</td>
+<td>주 개발 줄기(Git 의 main)</td>
+</tr>
+<tr>
+<td>브랜치(Branch)</td>
+<td>주 줄기에서 갈라진 작업 줄기</td>
+</tr>
+<tr>
+<td>태그(Tag)</td>
+<td>특정 시점에 붙인 이름(릴리스 버전)</td>
+</tr>
+<tr>
+<td>병합(Merge)</td>
+<td>갈라진 변경을 합치기</td>
+</tr>
+<tr>
+<td>충돌(Conflict)</td>
+<td>같은 곳을 서로 다르게 고쳐 자동 병합이 안 되는 상태</td>
+</tr>
+</tbody></table>
+<p>도구는 방식으로 나눈다. <strong>공유 폴더 방식</strong>(RCS·SCCS), <strong>클라이언트/서버 방식</strong>(CVS·SVN — 중앙 저장소 하나), <strong>분산 방식</strong>(Git — 각자 로컬 저장소를 가짐)이다. Git 은 <code>add</code>(스테이징) → <code>commit</code>(로컬 저장소) → <code>push</code>(원격 저장소)로 반영하고, <code>pull</code> 은 원격 변경을 받아 합치며(<code>fetch</code> + <code>merge</code>), <code>clone</code> 은 원격 저장소 전체를 복제한다.</p>
+<p><strong>빌드 자동화 도구</strong>는 컴파일·테스트·패키징을 자동으로 수행한다. <strong>Ant</strong>(XML 빌드 스크립트, 오래됨), <strong>Maven</strong>(pom.xml 로 의존성 관리), <strong>Gradle</strong>(Groovy·Kotlin DSL, 증분 빌드로 빠름 — Spring Boot·안드로이드에서 많이 씀), <strong>Jenkins</strong>(지속적 통합 CI 서버, 커밋마다 빌드·테스트)가 대표적이다.</p>

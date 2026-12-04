@@ -1,0 +1,292 @@
+<h2>이 목차의 단어</h2>
+<p>이 목차는 개발 영단어 451번부터 500번까지 50개를 다룬다. 코드를 서버에 내보내고, 장애를 감시하고 대응하고, 성능과 규모를 다룰 때 쓰는 말을 모았다. 배포 도구의 화면, 장애 알림 메시지, 장애 뒤에 쓰는 보고서에서 자주 만나는 말이다.</p>
+<p>단어와 예문 옆의 🔊 버튼을 누르면 미국식 발음으로 읽어 준다(기기마다 목소리는 조금 다르다). 단어만 외우기보다 예문을 소리 내어 따라 읽으면 쓰임까지 함께 기억된다. 뜻 칸의 쉼표는 뜻이 여러 개라는 표시이고, 괄호는 어떤 뜻인지 덧붙인 설명이다.</p>
+<h2>배포</h2>
+<table>
+<thead>
+<tr>
+<th>단어</th>
+<th>뜻</th>
+<th>예문</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="say" lang="en">deploy</span></td>
+<td>배포하다(서버에 내보내다)</td>
+<td><span class="say" lang="en">We deploy to production every Tuesday.</span><br>우리는 화요일마다 운영 서버에 배포한다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">deployment</span></td>
+<td>배포(배포한 일·판)</td>
+<td><span class="say" lang="en">The last deployment broke the search page.</span><br>지난번 배포가 검색 화면을 깨뜨렸다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">rollout</span></td>
+<td>단계적 배포, 출시 확대</td>
+<td><span class="say" lang="en">We paused the rollout at ten percent of users.</span><br>사용자 10퍼센트에서 단계적 배포를 멈췄다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">staging</span></td>
+<td>스테이징(운영과 똑같이 꾸민 시험 서버)</td>
+<td><span class="say" lang="en">Test the change on staging first.</span><br>변경은 먼저 스테이징에서 시험하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">production server</span></td>
+<td>운영 서버(실제 사용자가 쓰는 서버)</td>
+<td><span class="say" lang="en">Do not run test scripts on the production server.</span><br>운영 서버에서 시험 스크립트를 돌리지 마라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">hotfix</span></td>
+<td>긴급 수정</td>
+<td><span class="say" lang="en">We shipped a hotfix for the payment bug an hour later.</span><br>한 시간 뒤 결제 버그 긴급 수정을 내보냈다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">patch</span></td>
+<td>(버그를) 고쳐 덧대다, 패치하다</td>
+<td><span class="say" lang="en">We will patch the security hole tonight.</span><br>오늘 밤에 보안 구멍을 패치할 것이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">roll back</span></td>
+<td>(배포를) 되돌리다</td>
+<td><span class="say" lang="en">Roll back to the previous version if the error rate rises.</span><br>에러 비율이 오르면 이전 버전으로 되돌려라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">canary release</span></td>
+<td>카나리 배포(일부 사용자에게만 먼저 내보냄)</td>
+<td><span class="say" lang="en">A canary release sends the new version to five percent of users.</span><br>카나리 배포는 새 버전을 사용자 5퍼센트에게만 먼저 보낸다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">feature flag</span></td>
+<td>기능 플래그(코드는 두고 기능만 켜고 끄는 스위치)</td>
+<td><span class="say" lang="en">Hide the new editor behind a feature flag.</span><br>새 편집기를 기능 플래그 뒤에 숨겨 둬라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">CI</span></td>
+<td>지속적 통합(올릴 때마다 자동 빌드·테스트)</td>
+<td><span class="say" lang="en">CI runs all the tests on every push.</span><br>CI 는 푸시할 때마다 모든 테스트를 돌린다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">pipeline</span></td>
+<td>파이프라인(빌드·테스트·배포가 이어진 자동 과정)</td>
+<td><span class="say" lang="en">The pipeline failed at the test stage.</span><br>파이프라인이 테스트 단계에서 실패했다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">container</span></td>
+<td>컨테이너(앱과 실행 환경을 묶어 따로 돌리는 단위)</td>
+<td><span class="say" lang="en">Each service runs in its own container.</span><br>서비스마다 자기 컨테이너에서 돈다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">container image</span></td>
+<td>컨테이너 이미지(컨테이너를 만드는 틀)</td>
+<td><span class="say" lang="en">Build the container image and push it to the registry.</span><br>컨테이너 이미지를 빌드해서 저장소에 올려라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">release candidate</span></td>
+<td>출시 후보판(RC)</td>
+<td><span class="say" lang="en">Please test the release candidate before Friday.</span><br>금요일 전에 출시 후보판을 시험해 주세요.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">go live</span></td>
+<td>운영을 시작하다, 공개되다</td>
+<td><span class="say" lang="en">The new checkout page will go live on Monday.</span><br>새 결제 화면은 월요일에 공개된다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">smoke test</span></td>
+<td>기본 동작 점검(배포 직후 핵심만 빠르게 확인)</td>
+<td><span class="say" lang="en">Run a smoke test right after each deployment.</span><br>배포 직후마다 기본 동작 점검을 하라.</td>
+</tr>
+</tbody></table>
+<h2>장애와 감시</h2>
+<table>
+<thead>
+<tr>
+<th>단어</th>
+<th>뜻</th>
+<th>예문</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="say" lang="en">downtime</span></td>
+<td>중단 시간(서비스가 멈춘 시간)</td>
+<td><span class="say" lang="en">The upgrade needs ten minutes of downtime.</span><br>업그레이드에는 10분의 중단 시간이 필요하다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">uptime</span></td>
+<td>가동 시간, 가동률</td>
+<td><span class="say" lang="en">Our uptime last month was 99.9 percent.</span><br>지난달 가동률은 99.9퍼센트였다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">outage</span></td>
+<td>장애, 서비스 중단</td>
+<td><span class="say" lang="en">The outage lasted two hours and affected every user.</span><br>장애가 두 시간 이어져 모든 사용자가 영향을 받았다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">incident</span></td>
+<td>장애 사건, 사고</td>
+<td><span class="say" lang="en">Open an incident and tell the support team.</span><br>장애 건을 열고 지원 팀에 알려라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">postmortem</span></td>
+<td>사후 분석 보고(장애 뒤 원인·대책 정리)</td>
+<td><span class="say" lang="en">We write a postmortem after every big outage.</span><br>큰 장애가 날 때마다 사후 분석 보고를 쓴다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">on call</span></td>
+<td>당번인(장애가 나면 바로 대응하는)</td>
+<td><span class="say" lang="en">I am on call this weekend, so my phone stays on.</span><br>이번 주말에 내가 당번이라 전화를 켜 둔다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">monitoring</span></td>
+<td>모니터링, 감시</td>
+<td><span class="say" lang="en">Set up monitoring before you go live.</span><br>공개하기 전에 감시 체계를 갖춰라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">health check</span></td>
+<td>상태 확인(서버가 살아 있는지 주기적으로 묻기)</td>
+<td><span class="say" lang="en">The load balancer removes a server that fails the health check.</span><br>상태 확인에 실패한 서버는 부하 분산기가 빼 버린다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">dashboard</span></td>
+<td>대시보드(지표를 한눈에 보는 화면)</td>
+<td><span class="say" lang="en">The dashboard shows the request count per minute.</span><br>대시보드에 분당 요청 수가 나온다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">metric</span></td>
+<td>지표, 측정값</td>
+<td><span class="say" lang="en">Response time is our most important metric.</span><br>응답 시간이 우리에게 가장 중요한 지표이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">degraded</span></td>
+<td>성능이 떨어진(일부만 되는)</td>
+<td><span class="say" lang="en">The service is degraded, but users can still log in.</span><br>서비스 성능이 떨어졌지만 로그인은 아직 된다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">mitigate</span></td>
+<td>(피해를) 줄이다, 완화하다</td>
+<td><span class="say" lang="en">We added a cache to mitigate the slow responses.</span><br>느린 응답을 완화하려고 캐시를 넣었다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">failover</span></td>
+<td>장애 조치(고장 나면 예비로 넘어감)</td>
+<td><span class="say" lang="en">The failover to the second database took ten seconds.</span><br>두 번째 데이터베이스로 넘어가는 데 10초가 걸렸다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">SLA</span></td>
+<td>서비스 수준 약속(가동률 등을 보장)</td>
+<td><span class="say" lang="en">The SLA promises 99.95 percent uptime.</span><br>SLA 는 99.95퍼센트 가동률을 약속한다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">observability</span></td>
+<td>관측 가능성(로그·지표·추적으로 속을 들여다볼 수 있음)</td>
+<td><span class="say" lang="en">Good observability helps us find problems before users do.</span><br>관측 가능성이 좋으면 사용자보다 먼저 문제를 찾는다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">heartbeat</span></td>
+<td>하트비트(살아 있다고 주기적으로 보내는 신호)</td>
+<td><span class="say" lang="en">The worker sends a heartbeat every ten seconds.</span><br>작업자는 10초마다 살아 있다는 신호를 보낸다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">error rate</span></td>
+<td>에러 비율</td>
+<td><span class="say" lang="en">The error rate jumped to five percent after the deploy.</span><br>배포 뒤 에러 비율이 5퍼센트로 뛰었다.</td>
+</tr>
+</tbody></table>
+<h2>성능과 규모</h2>
+<table>
+<thead>
+<tr>
+<th>단어</th>
+<th>뜻</th>
+<th>예문</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="say" lang="en">scalable</span></td>
+<td>확장할 수 있는(규모가 커져도 버티는)</td>
+<td><span class="say" lang="en">We need a scalable design for a million users.</span><br>백만 사용자를 위한 확장 가능한 설계가 필요하다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">scale out</span></td>
+<td>수평 확장하다(서버 대수를 늘리다)</td>
+<td><span class="say" lang="en">We scale out by adding more servers at night.</span><br>밤에는 서버를 더 붙여 수평 확장한다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">load balancer</span></td>
+<td>부하 분산기, 로드 밸런서</td>
+<td><span class="say" lang="en">The load balancer spreads requests across four servers.</span><br>부하 분산기가 요청을 서버 네 대에 나눠 준다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">throughput</span></td>
+<td>처리량(단위 시간에 처리하는 양)</td>
+<td><span class="say" lang="en">The new queue doubled our throughput.</span><br>새 큐가 처리량을 두 배로 늘렸다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">overhead</span></td>
+<td>부가 비용, 추가 부담(일 자체 말고 드는 비용)</td>
+<td><span class="say" lang="en">Logging every request adds too much overhead.</span><br>요청마다 로그를 남기면 추가 부담이 너무 크다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">optimize</span></td>
+<td>최적화하다</td>
+<td><span class="say" lang="en">Optimize the images before you upload them.</span><br>올리기 전에 그림을 최적화하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">benchmark</span></td>
+<td>성능 측정, 벤치마크</td>
+<td><span class="say" lang="en">Run the benchmark again after the change.</span><br>변경한 뒤 성능 측정을 다시 돌려라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">profile</span></td>
+<td>프로파일링하다(어디서 시간이 드는지 재다)</td>
+<td><span class="say" lang="en">Profile the page to see which function is slow.</span><br>어느 함수가 느린지 보려면 화면을 프로파일링하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">concurrency</span></td>
+<td>동시성(여러 일을 겹쳐 처리함)</td>
+<td><span class="say" lang="en">Go makes concurrency easy with goroutines.</span><br>Go 는 고루틴으로 동시성을 쉽게 다룬다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">thread</span></td>
+<td>스레드(프로그램 안의 실행 흐름 하나)</td>
+<td><span class="say" lang="en">Do not block the main thread with heavy work.</span><br>무거운 일로 메인 스레드를 막지 마라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">worker</span></td>
+<td>작업자(뒤에서 일을 꺼내 처리하는 프로그램)</td>
+<td><span class="say" lang="en">A worker picks up jobs from the queue.</span><br>작업자가 큐에서 일을 꺼내 처리한다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">message queue</span></td>
+<td>메시지 큐(일을 줄 세워 전달하는 장치)</td>
+<td><span class="say" lang="en">Put the email jobs into a message queue.</span><br>메일 보내는 일을 메시지 큐에 넣어라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">load test</span></td>
+<td>부하 시험(많은 요청을 보내 버티는지 봄)</td>
+<td><span class="say" lang="en">The load test showed errors at two thousand users.</span><br>부하 시험에서 사용자 2천 명일 때 에러가 났다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">cold start</span></td>
+<td>콜드 스타트(처음 켜질 때의 느린 시작)</td>
+<td><span class="say" lang="en">The first call is slow because of a cold start.</span><br>처음 호출은 콜드 스타트 때문에 느리다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">lazy loading</span></td>
+<td>지연 로딩(필요할 때 불러오기)</td>
+<td><span class="say" lang="en">Use lazy loading for images below the fold.</span><br>화면 아래쪽 그림은 지연 로딩을 써라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">garbage collection</span></td>
+<td>가비지 컬렉션(안 쓰는 메모리를 자동으로 치움)</td>
+<td><span class="say" lang="en">Long garbage collection pauses freeze the game.</span><br>가비지 컬렉션이 길게 멈추면 게임이 굳는다.</td>
+</tr>
+</tbody></table>
+<h2>헷갈리는 단어와 쓰임</h2>
+<ul>
+<li><strong>deploy 와 deployment</strong>: 동사 deploy(배포하다), 명사 deployment(배포)이다. 말로는 명사 자리에도 deploy 를 쓴다(<span class="say" lang="en">after the deploy</span>).</li>
+<li><strong>rollback 과 roll back</strong>: 붙여 쓴 rollback 은 명사(되돌리기), 띄어 쓴 roll back 은 동사(되돌리다)이다. setup/set up, login/log in 도 같은 규칙이다.</li>
+<li><strong>downtime 과 outage</strong>: downtime 은 &#39;멈춰 있는 시간&#39;으로 계획된 점검도 포함하고, outage 는 &#39;예상치 못한 장애&#39;이다. 반대말 uptime 은 가동 시간·가동률이다.</li>
+<li><strong>scale out 과 scale up</strong>: scale out 은 서버 &#39;대수&#39;를 늘리고(수평 확장), scale up 은 서버 한 대를 &#39;더 좋은 것&#39;으로 바꾼다(수직 확장).</li>
+<li><strong>latency 와 throughput</strong>: latency 는 요청 하나가 얼마나 빨리 끝나는지, throughput 은 일정 시간에 얼마나 많이 처리하는지이다. 하나를 올리면 다른 하나가 떨어지기도 한다.</li>
+<li><strong>on call</strong>: 장애가 나면 바로 대응하는 &#39;당번&#39;이다. 당번에게 알림이 울리는 것을 page 라고 한다(<span class="say" lang="en">The alert paged me at 3 a.m.</span>).</li>
+</ul>

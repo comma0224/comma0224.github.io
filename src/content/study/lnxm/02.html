@@ -1,0 +1,278 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 KAIT(한국정보통신진흥협회) 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>설치 준비와 설치 방식</h2>
+<p>설치 전에 CPU 구조(x86_64·ARM), 메모리, 디스크 크기, 네트워크 장치를 확인하고 디스크를 어떻게 나눌지 정한다. 설치 매체와 방식은 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>USB·DVD 이미지</td>
+<td>ISO 파일을 USB 에 써서 부팅한다. 가장 흔하다</td>
+</tr>
+<tr>
+<td>네트워크 설치</td>
+<td>작은 부팅 이미지로 시작해 패키지는 HTTP·FTP·NFS 로 받는다</td>
+</tr>
+<tr>
+<td>PXE 부팅</td>
+<td>디스크 없이 네트워크 카드가 DHCP·TFTP 로 설치 프로그램을 받는다</td>
+</tr>
+<tr>
+<td>자동 설치</td>
+<td>답을 미리 적은 파일로 질문 없이 설치 — 레드햇 계열 <strong>킥스타트(kickstart)</strong>, 데비안 계열 preseed, 우분투 autoinstall</td>
+</tr>
+</tbody></table>
+<p>레드햇 계열 설치 프로그램은 <strong>아나콘다(Anaconda)</strong> 이며, 설치가 끝나면 쓴 답을 <code>/root/anaconda-ks.cfg</code> 에 킥스타트 파일로 남긴다. 한 컴퓨터에 윈도와 리눅스를 함께 두는 것을 <strong>듀얼 부팅</strong>이라 하고, 부트 로더 메뉴에서 고른다.</p>
+<h2>디스크 장치 이름과 파티션</h2>
+<p>리눅스는 디스크를 <code>/dev</code> 아래 파일로 다룬다.</p>
+<table>
+<thead>
+<tr>
+<th>장치</th>
+<th>이름 예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>SATA·SCSI·USB 디스크</td>
+<td><code>/dev/sda</code>, <code>/dev/sdb</code> … 파티션은 <code>/dev/sda1</code></td>
+</tr>
+<tr>
+<td>NVMe SSD</td>
+<td><code>/dev/nvme0n1</code>, 파티션은 <code>/dev/nvme0n1p1</code></td>
+</tr>
+<tr>
+<td>가상 머신 virtio 디스크</td>
+<td><code>/dev/vda</code>, <code>/dev/vda1</code></td>
+</tr>
+<tr>
+<td>예전 IDE 디스크</td>
+<td><code>/dev/hda</code>(1번 채널 마스터), <code>/dev/hdb</code>(1번 슬레이브), <code>/dev/hdc</code></td>
+</tr>
+<tr>
+<td>CD·DVD</td>
+<td><code>/dev/sr0</code>(<code>/dev/cdrom</code> 링크)</td>
+</tr>
+</tbody></table>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>MBR</th>
+<th>GPT</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>파티션 수</td>
+<td>주 파티션 최대 4개(또는 주 3 + 확장 1, 확장 안에 논리 파티션)</td>
+<td>기본 128개</td>
+</tr>
+<tr>
+<td>디스크 크기</td>
+<td>최대 2TiB</td>
+<td>사실상 제한 없음</td>
+</tr>
+<tr>
+<td>펌웨어</td>
+<td>BIOS</td>
+<td>UEFI (보호용 MBR 도 둔다)</td>
+</tr>
+</tbody></table>
+<p>MBR 디스크에서 번호 1–4 는 주·확장 파티션 몫이라 <strong>논리 파티션은 5번부터</strong> 붙는다(<code>/dev/sda5</code>). 파티션 도구는 <code>fdisk</code>(MBR, 최근엔 GPT 도), <code>gdisk</code>(GPT), <code>parted</code>, 설치 화면의 그래픽 도구가 있다. 커널이 인식한 디스크·파티션은 <code>lsblk</code>, <code>fdisk -l</code>, <code>cat /proc/partitions</code> 로 본다.</p>
+<p>설치 때 흔한 나누기는 <code>/boot</code>(부팅 파일, UEFI 면 <code>/boot/efi</code> 도), <code>/</code>(루트), 스왑, 필요하면 <code>/home</code>·<code>/var</code> 를 따로 둔다. <code>/var</code> 를 나누면 로그가 넘쳐도 <code>/</code> 가 차지 않고, <code>/home</code> 을 나누면 재설치 때 사용자 자료를 지킬 수 있다. <strong>스왑</strong>은 메모리가 모자랄 때 쓰는 디스크 공간으로, 예전 관례는 메모리의 2배였으나 지금은 메모리 크기와 최대 절전 사용 여부를 보고 정한다.</p>
+<h2>파일 시스템 종류</h2>
+<table>
+<thead>
+<tr>
+<th>이름</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ext2</td>
+<td>저널 없음, 오래된 기본</td>
+</tr>
+<tr>
+<td>ext3</td>
+<td>ext2 + 저널링</td>
+</tr>
+<tr>
+<td>ext4</td>
+<td>큰 파일·볼륨, extent, 지연 할당 — 데비안·우분투 기본</td>
+</tr>
+<tr>
+<td>XFS</td>
+<td>큰 파일·병렬 처리에 강함 — RHEL 7 이후 기본. 크기는 늘리기만 된다</td>
+</tr>
+<tr>
+<td>Btrfs</td>
+<td>스냅숏·체크섬·하위 볼륨 — openSUSE·Fedora 기본</td>
+</tr>
+<tr>
+<td>vfat / exFAT / NTFS</td>
+<td>윈도와 함께 쓰는 USB·디스크</td>
+</tr>
+<tr>
+<td>iso9660</td>
+<td>CD·DVD</td>
+</tr>
+<tr>
+<td>swap</td>
+<td>스왑 공간 (<code>mkswap</code> 으로 만들고 <code>swapon</code> 으로 켬)</td>
+</tr>
+<tr>
+<td>tmpfs</td>
+<td>메모리 위의 임시 파일 시스템 (<code>/run</code>, <code>/dev/shm</code>)</td>
+</tr>
+</tbody></table>
+<p><strong>저널링</strong>은 쓰기 전에 할 일을 저널에 먼저 적어, 갑자기 꺼져도 짧은 검사로 일관성을 되찾게 한다.</p>
+<p><strong>LVM</strong> 은 디스크를 유연하게 묶는 방법이다. 물리 파티션을 PV(물리 볼륨)로 만들고, 여러 PV 를 VG(볼륨 그룹)로 묶고, 그 안에서 LV(논리 볼륨)를 떼어 파일 시스템을 만든다. 디스크를 더 붙여 VG 를 늘리고 LV 를 키울 수 있다(<code>pvcreate</code> → <code>vgcreate</code> → <code>lvcreate</code>).</p>
+<p><strong>RAID</strong> 는 여러 디스크를 묶어 속도나 안정성을 얻는다.</p>
+<table>
+<thead>
+<tr>
+<th>레벨</th>
+<th>방식</th>
+<th>최소 디스크</th>
+<th>쓸 수 있는 용량 (n개, 같은 크기)</th>
+<th>디스크 고장</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>RAID 0</td>
+<td>스트라이핑</td>
+<td>2</td>
+<td>n</td>
+<td>하나만 고장 나도 전체 손실</td>
+</tr>
+<tr>
+<td>RAID 1</td>
+<td>미러링</td>
+<td>2</td>
+<td>1개분</td>
+<td>한 쪽이 살아 있으면 됨</td>
+</tr>
+<tr>
+<td>RAID 5</td>
+<td>스트라이핑 + 분산 패리티</td>
+<td>3</td>
+<td>n − 1</td>
+<td>1개까지</td>
+</tr>
+<tr>
+<td>RAID 6</td>
+<td>이중 분산 패리티</td>
+<td>4</td>
+<td>n − 2</td>
+<td>2개까지</td>
+</tr>
+<tr>
+<td>RAID 1+0</td>
+<td>미러 묶음을 스트라이핑</td>
+<td>4</td>
+<td>n / 2</td>
+<td>묶음마다 1개까지</td>
+</tr>
+</tbody></table>
+<p>리눅스 소프트웨어 RAID 는 <code>mdadm</code> 으로 만들고 <code>/proc/mdstat</code> 로 상태를 본다.</p>
+<h2>부팅 과정과 부트 로더</h2>
+<pre><code class="language-mermaid">flowchart LR
+  A[BIOS·UEFI 펌웨어&lt;br&gt;POST 검사] --&gt; B[부트 로더 GRUB2]
+  B --&gt; C[커널 + initramfs 적재]
+  C --&gt; D[systemd PID 1]
+  D --&gt; E[기본 타깃&lt;br&gt;multi-user·graphical]
+  E --&gt; F[로그인]
+</code></pre>
+<ol>
+<li>펌웨어가 하드웨어를 검사(POST)하고 부팅 장치를 고른다. BIOS 는 디스크 첫 섹터(MBR, 512바이트)의 부트 코드를, UEFI 는 EFI 시스템 파티션의 <code>.efi</code> 파일을 실행한다.</li>
+<li>부트 로더 <strong>GRUB2</strong> 가 메뉴를 보이고 커널(<code>/boot/vmlinuz-버전</code>)과 <strong>initramfs</strong>(루트 파일 시스템을 열 때 필요한 드라이버를 담은 임시 루트)를 메모리에 올린다. 예전 부트 로더로는 <strong>LILO</strong>(설정 <code>/etc/lilo.conf</code>, 바꾼 뒤 <code>lilo</code> 명령 실행)가 있다.</li>
+<li>커널이 장치를 초기화하고 진짜 루트를 마운트한 뒤 첫 프로세스(PID 1)를 띄운다. 예전엔 <strong>SysV init</strong>(<code>/etc/inittab</code>), 지금은 <strong>systemd</strong> 다.</li>
+</ol>
+<p>GRUB2 설정은 <code>/etc/default/grub</code>(대기 시간 <code>GRUB_TIMEOUT</code>, 커널 매개변수 <code>GRUB_CMDLINE_LINUX</code> 등)와 <code>/etc/grub.d/</code> 스크립트를 고친 뒤, <code>grub2-mkconfig -o /boot/grub2/grub.cfg</code>(레드햇 계열) 또는 <code>update-grub</code>(데비안 계열)으로 <code>grub.cfg</code> 를 만든다. <code>grub.cfg</code> 는 직접 고치지 않는다. 부팅 메뉴에서 <code>e</code> 를 누르면 그 한 번만 커널 줄을 고칠 수 있어, 끝에 <code>single</code>·<code>1</code>·<code>systemd.unit=rescue.target</code>(또는 <code>rd.break</code>)을 붙여 root 비밀번호를 잊었을 때 복구에 쓴다. 부팅 중 커널 메시지는 <code>dmesg</code> 로 다시 본다.</p>
+<h2>런레벨과 systemd 타깃, 종료</h2>
+<table>
+<thead>
+<tr>
+<th>런레벨</th>
+<th>뜻</th>
+<th>systemd 타깃</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>시스템 종료</td>
+<td>poweroff.target</td>
+</tr>
+<tr>
+<td>1</td>
+<td>단일 사용자(복구)</td>
+<td>rescue.target</td>
+</tr>
+<tr>
+<td>2</td>
+<td>다중 사용자, NFS 없음</td>
+<td>multi-user.target</td>
+</tr>
+<tr>
+<td>3</td>
+<td>텍스트 다중 사용자</td>
+<td>multi-user.target</td>
+</tr>
+<tr>
+<td>4</td>
+<td>정의되지 않음(사용자용)</td>
+<td>multi-user.target</td>
+</tr>
+<tr>
+<td>5</td>
+<td>그래픽 로그인</td>
+<td>graphical.target</td>
+</tr>
+<tr>
+<td>6</td>
+<td>재부팅</td>
+<td>reboot.target</td>
+</tr>
+</tbody></table>
+<pre><code class="language-bash">$ runlevel                                 # 이전·현재 런레벨 (N 5)
+$ systemctl get-default                    # 기본 타깃 보기
+$ systemctl set-default multi-user.target  # 다음 부팅부터 텍스트 모드
+$ systemctl isolate rescue.target          # 지금 바로 전환 (init 1 과 비슷)
+</code></pre>
+<p>SysV 시절 기본 런레벨은 <code>/etc/inittab</code> 의 <code>id:5:initdefault:</code> 줄에서 정했다. 종료·재부팅 명령은 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>shutdown -h now</code></td>
+<td>지금 끄기 (<code>-h +10</code> 10분 뒤, <code>-h 22:00</code> 그 시각)</td>
+</tr>
+<tr>
+<td><code>shutdown -r now</code></td>
+<td>지금 재부팅</td>
+</tr>
+<tr>
+<td><code>shutdown -c</code></td>
+<td>예약한 종료 취소</td>
+</tr>
+<tr>
+<td><code>shutdown -k +5</code></td>
+<td>실제로 끄지 않고 경고 메시지만 보냄</td>
+</tr>
+<tr>
+<td><code>poweroff</code>·<code>halt</code>·<code>reboot</code></td>
+<td>끄기·멈춤·재부팅</td>
+</tr>
+<tr>
+<td><code>init 0</code>·<code>init 6</code></td>
+<td>런레벨 0(끄기)·6(재부팅)으로</td>
+</tr>
+</tbody></table>

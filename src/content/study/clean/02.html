@@ -1,0 +1,106 @@
+<h2>함수는 한 가지 일을 한다</h2>
+<p>함수를 작게 나누는 목적은 줄 수를 줄이는 것이 아니라 <strong>한 번에 이해해야 하는 양</strong>을 줄이는 것이다. 잘 나눈 함수는 이름만 읽어도 무엇을 하는지 알 수 있어, 본문을 열어 볼 필요가 없다. &quot;몇 줄 이하&quot; 같은 숫자 기준은 팀마다 다르고 합의된 정답이 아니다. 널리 합의된 기준은 <strong>한 가지 일만 하고, 그 일을 이름이 말해 주는가</strong>이다.</p>
+<p>&#39;한 가지 일&#39;인지 판단하는 실용적인 방법은 다음과 같다.</p>
+<ul>
+<li>함수가 하는 일을 &quot;~하고 ~하고 ~한다&quot;가 아니라 한 문장으로 설명할 수 있는가</li>
+<li>본문 안에 빈 줄로 나뉜 &#39;구역&#39;이 여럿 있고, 구역마다 주석 제목이 붙어 있지 않은가(구역 하나가 함수 하나가 될 후보다)</li>
+<li>함수 안에서 의미 있는 이름을 가진 다른 함수를 뽑아낼 수 있는가</li>
+</ul>
+<pre><code class="language-java">// 한 메서드에 검사·계산·저장·알림이 섞여 있다
+public void order(OrderRequest req) {
+    // 검사
+    if (req.items().isEmpty()) throw new IllegalArgumentException(&quot;빈 주문&quot;);
+    // 합계
+    long total = 0;
+    for (Item i : req.items()) total += i.price() * i.quantity();
+    if (total &gt;= 50_000) total -= 3_000;
+    // 저장
+    long id = orderRepository.insert(req.memberId(), total);
+    // 알림
+    mailer.send(req.memberId(), &quot;주문 &quot; + id + &quot; 접수&quot;);
+}
+</code></pre>
+<pre><code class="language-java">// 나눈 뒤 — 맨 위 메서드가 목차처럼 읽힌다
+public void order(OrderRequest req) {
+    validate(req);
+    long total = totalWithDiscount(req.items());
+    long id = orderRepository.insert(req.memberId(), total);
+    notifyReceived(req.memberId(), id);
+}
+</code></pre>
+<h2>추상화 수준을 맞춘다</h2>
+<p>한 함수 안의 문장들은 <strong>같은 높이의 추상화</strong>에 있어야 읽기 쉽다. &quot;주문을 검사한다 → 합계를 낸다 → 저장한다&quot;처럼 큰 단계 사이에 <code>total += i.price() * i.quantity()</code> 같은 세부 계산이 끼면 읽는 사람이 높이를 계속 오르내려야 한다. 위에서 아래로 신문 기사처럼, 큰 그림을 먼저 보이고 세부는 아래 함수로 내린다.</p>
+<p>React 컴포넌트도 같다. 화면을 그리는 JSX 사이에 데이터 가져오기·정렬·형식 바꾸기가 섞이면 컴포넌트가 수백 줄이 된다. 로직은 <strong>커스텀 훅</strong>이나 순수 함수로, 화면의 반복되는 덩어리는 <strong>작은 컴포넌트</strong>로 뺀다.</p>
+<pre><code class="language-tsx">// 데이터 로직은 훅으로, 줄 하나는 작은 컴포넌트로
+function MemberPage() {
+  const { members, loading } = useMembers();
+  if (loading) return &lt;Spinner /&gt;;
+  return &lt;ul&gt;{members.map((m) =&gt; &lt;MemberRow key={m.id} member={m} /&gt;)}&lt;/ul&gt;;
+}
+</code></pre>
+<p>나누는 데도 비용이 있다. 한두 번 쓰고 이름이 본문보다 더 많은 것을 말해 주지 못하는 함수, 다른 파일로 계속 건너뛰어야 흐름이 보이는 함수는 오히려 읽기를 방해한다. 나누는 기준은 언제나 &quot;이름이 본문을 대신해 주는가&quot;이다.</p>
+<h2>매개변수는 적고 분명하게</h2>
+<p>매개변수가 많을수록 부르는 쪽이 순서를 틀리기 쉽고, 테스트할 조합이 늘어난다.</p>
+<table>
+<thead>
+<tr>
+<th>모양</th>
+<th>문제</th>
+<th>고치는 방법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>create(String, String, String, int, boolean)</code></td>
+<td>같은 타입이 이어져 순서를 바꿔도 컴파일된다</td>
+<td>매개변수 객체(record·타입)로 묶는다</td>
+</tr>
+<tr>
+<td><code>render(true)</code> 플래그 인자</td>
+<td>부르는 곳에서 true 의 뜻이 보이지 않고, 함수가 두 일을 한다는 신호</td>
+<td><code>renderCompact()</code>·<code>renderFull()</code> 로 나누거나 이름 있는 옵션 객체</td>
+</tr>
+<tr>
+<td>출력 매개변수 <code>fill(List out)</code></td>
+<td>인자가 바뀐다는 사실이 부르는 곳에서 안 보인다</td>
+<td>결과를 반환한다</td>
+</tr>
+<tr>
+<td><code>null</code> 을 넘겨 &#39;없음&#39;을 표현</td>
+<td>받는 쪽이 모든 인자를 검사해야 한다</td>
+<td>오버로드·기본값·Optional 반환(07 java)</td>
+</tr>
+</tbody></table>
+<p>TypeScript 에서는 객체 하나를 받아 구조 분해하면 부르는 곳에서 이름이 보인다. <code>createPost({ title, body, notice: true })</code> 는 <code>createPost(title, body, true)</code> 보다 훨씬 분명하다. Java 에서는 <code>record CreatePostCommand(String title, String body, boolean notice)</code> 처럼 매개변수 객체를 만든다.</p>
+<h2>부작용과 명령·조회 분리</h2>
+<p>함수는 <strong>값을 돌려주는 조회</strong>이거나 <strong>상태를 바꾸는 명령</strong> 중 하나인 편이 좋다(명령·조회 분리, CQS). <code>if (set(&quot;nickname&quot;, v))</code> 처럼 바꾸면서 결과를 돌려주면, 이 줄이 검사인지 변경인지 읽는 사람이 헷갈린다. 이름이 조회처럼 보이는데 몰래 상태를 바꾸는 함수(숨은 부작용)는 특히 위험하다. <code>checkPassword()</code> 안에서 세션을 초기화하면, 아무 생각 없이 비밀번호를 확인하려고 부른 코드가 로그아웃을 일으킨다.</p>
+<p>부작용이 없는 <strong>순수 함수</strong>는 같은 입력에 늘 같은 출력을 내므로 테스트하기 쉽고, 어디로 옮겨도 동작이 같다. 계산(합계·할인·형식 바꾸기)은 순수 함수로 빼고, DB 저장·메일·시각 읽기 같은 부작용은 바깥쪽의 얇은 함수에 모으는 구성이 흔하다.</p>
+<h2>함수 추출 뒤 동작이 같은가</h2>
+<p>함수 추출(Extract Function)은 가장 자주 쓰는 리팩터링이지만, 몇 가지 경우에는 동작이 조용히 바뀐다.</p>
+<table>
+<thead>
+<tr>
+<th>경우</th>
+<th>왜 바뀌나</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>추출한 함수 안에서 매개변수에 새 값을 대입</td>
+<td>Java·TS 모두 인자는 값(참조값) 복사라 부르는 쪽 변수는 그대로다</td>
+</tr>
+<tr>
+<td>추출하며 부작용이 있는 식의 호출 횟수·순서가 바뀜</td>
+<td><code>const now = Date.now()</code> 를 두 곳에 인라인하면 두 값이 다를 수 있다</td>
+</tr>
+<tr>
+<td>바깥 반복문의 <code>break</code>·<code>continue</code>·<code>return</code> 을 함수 안으로 옮김</td>
+<td>함수 안 <code>return</code> 은 바깥 반복을 끝내지 않는다 — 결과를 돌려받아 바깥에서 처리해야 한다</td>
+</tr>
+<tr>
+<td><code>this</code> 를 쓰는 코드를 일반 함수로 옮김(TS)</td>
+<td>화살표 함수가 아니면 <code>this</code> 가 달라진다</td>
+</tr>
+</tbody></table>
+<pre><code class="language-java">static void addBonus(int total) { total += 100; }   // 부르는 쪽 total 은 그대로
+static long withBonus(long total) { return total + 100; }   // 결과를 돌려받아야 한다
+</code></pre>
+<p>리팩터링은 <strong>작은 단계로, 단계마다 테스트를 돌리며</strong> 한다(10 리팩터링 기법). 테스트가 없는 코드라면 먼저 현재 동작을 고정하는 테스트를 붙인다(11 레거시 코드 다루기). 리팩터링의 일반 개념은 lang 12, 테스트 쓰는 법은 test 과목에서 다룬다.</p>

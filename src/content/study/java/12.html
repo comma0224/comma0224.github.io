@@ -1,0 +1,191 @@
+<h2>소스에서 실행 파일까지</h2>
+<p>빌드 도구가 하는 일은 결국 다음 흐름을 대신 해 주는 것이다. 손으로 해 보면 각 단계에서 나는 오류의 뜻을 알 수 있다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  S[&quot;.java 소스&quot;] --&gt;|javac + 클래스패스| C[&quot;.class 바이트코드&quot;]
+  C --&gt; T[&quot;테스트 실행&quot;]
+  C --&gt;|&quot;묶기 + 매니페스트&quot;| J[&quot;app.jar&quot;]
+  D[&quot;의존 라이브러리 JAR&quot;] --&gt; C
+  D --&gt; J
+  J --&gt;|&quot;java -jar&quot;| R[&quot;실행&quot;]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>손으로</th>
+<th>빠지면 나는 오류</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>컴파일</td>
+<td><code>javac -cp lib/* -d out src/…/*.java</code></td>
+<td><code>cannot find symbol</code>, <code>package … does not exist</code> — 컴파일 클래스패스에 라이브러리가 없다</td>
+</tr>
+<tr>
+<td>묶기</td>
+<td><code>jar --create --file app.jar --main-class com.example.App -C out .</code></td>
+<td><code>no main manifest attribute</code> — 실행할 클래스를 모른다</td>
+</tr>
+<tr>
+<td>실행</td>
+<td><code>java -cp app.jar:lib/* com.example.App</code></td>
+<td><code>NoClassDefFoundError</code>·<code>ClassNotFoundException</code> — <strong>실행</strong> 클래스패스에 라이브러리가 없다</td>
+</tr>
+</tbody></table>
+<p>Spring Boot 의 <code>bootJar</code> 는 내 코드와 모든 의존 JAR 을 한 파일 안에 넣은 <strong>실행 가능한 JAR</strong>(fat jar)을 만들어 <code>java -jar app.jar</code> 하나로 돈다. 같은 프로젝트에서 나오는 <code>-plain.jar</code> 은 내 코드만 든 보통 JAR 이라 그것만으로는 실행되지 않는다.</p>
+<h2>Gradle 프로젝트의 모양</h2>
+<pre><code class="language-text">backend/
+  settings.gradle            // 프로젝트 이름, 여러 모듈이면 include
+  build.gradle               // 플러그인·Java 판·의존성·태스크 설정 (Kotlin DSL 이면 build.gradle.kts)
+  gradlew, gradlew.bat       // 래퍼 실행 스크립트 — 저장소에 함께 올린다
+  gradle/wrapper/gradle-wrapper.properties   // 쓸 Gradle 판이 적힌 곳
+  src/main/java, src/main/resources
+  src/test/java
+  build/                     // 결과물 — 저장소에 올리지 않는다(.gitignore)
+</code></pre>
+<pre><code class="language-groovy">plugins {
+    id &#39;java&#39;
+    id &#39;org.springframework.boot&#39; version &#39;x.y.z&#39;          // 판 번호는 자리 표시 — 쓰는 판으로
+    id &#39;io.spring.dependency-management&#39; version &#39;x.y.z&#39;
+}
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }   // 이 판의 JDK 로 컴파일·테스트
+}
+repositories { mavenCentral() }
+dependencies {
+    implementation &#39;org.springframework.boot:spring-boot-starter-web&#39;     // 판 생략 — Boot 가 맞춘다
+    implementation &#39;org.springframework.boot:spring-boot-starter-jdbc&#39;
+    runtimeOnly &#39;org.mariadb.jdbc:mariadb-java-client&#39;
+    testImplementation &#39;org.springframework.boot:spring-boot-starter-test&#39;
+}
+</code></pre>
+<p><strong>래퍼</strong>(<code>./gradlew</code>)는 <code>gradle-wrapper.properties</code> 에 적힌 판의 Gradle 을 받아 실행한다. 사람마다·CI 마다 설치된 Gradle 판이 달라 생기는 차이를 없애므로, 늘 <code>gradle</code> 이 아니라 <code>./gradlew</code> 를 쓴다. 판을 올릴 때도 래퍼 설정을 바꾸고 그 파일을 커밋한다.</p>
+<p><strong>태스크</strong>는 Gradle 의 일 단위이고 서로 의존한다. <code>./gradlew build</code> 는 컴파일·테스트·JAR 만들기를 모두 하고, 이미 최신인 태스크는 <code>UP-TO-DATE</code> 로 건너뛴다(증분 빌드).</p>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>./gradlew compileJava</code></td>
+<td>컴파일만 — 가장 빠른 확인</td>
+</tr>
+<tr>
+<td><code>./gradlew test</code></td>
+<td>테스트 실행(실패하면 빌드 실패, 보고서는 <code>build/reports/tests</code>)</td>
+</tr>
+<tr>
+<td><code>./gradlew build</code></td>
+<td>컴파일 + 테스트 + JAR(<code>assemble</code> + <code>check</code>)</td>
+</tr>
+<tr>
+<td><code>./gradlew bootJar</code></td>
+<td>실행 가능한 JAR 만</td>
+</tr>
+<tr>
+<td><code>./gradlew clean</code></td>
+<td><code>build/</code> 지우기 — 이상한 캐시 문제를 의심할 때</td>
+</tr>
+<tr>
+<td><code>./gradlew dependencies --configuration runtimeClasspath</code></td>
+<td>실제로 들어가는 의존성 나무</td>
+</tr>
+<tr>
+<td><code>./gradlew tasks</code></td>
+<td>쓸 수 있는 태스크 목록</td>
+</tr>
+</tbody></table>
+<p>테스트가 실패한다고 습관처럼 <code>-x test</code> 로 건너뛰고 배포하면, 깨진 코드가 운영에 나간다. 건너뛰기는 원인을 안 뒤 잠깐만 쓴다.</p>
+<h2>의존성 구성 고르기</h2>
+<p>의존성 앞의 낱말(구성, configuration)은 <strong>어느 클래스패스에 들어가는가</strong>를 정한다.</p>
+<table>
+<thead>
+<tr>
+<th>구성</th>
+<th>컴파일 때</th>
+<th>실행 때</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>implementation</code></td>
+<td>보임</td>
+<td>들어감</td>
+<td>대부분의 라이브러리</td>
+</tr>
+<tr>
+<td><code>api</code>(java-library 플러그인)</td>
+<td>보임 + 나를 쓰는 모듈에도 보임</td>
+<td>들어감</td>
+<td>공개 API 에 그 타입이 나오는 라이브러리 모듈</td>
+</tr>
+<tr>
+<td><code>compileOnly</code></td>
+<td>보임</td>
+<td><strong>안 들어감</strong></td>
+<td>Lombok 같은 컴파일 때만 쓰는 것 — 실행 중에 쓰면 <code>NoClassDefFoundError</code></td>
+</tr>
+<tr>
+<td><code>runtimeOnly</code></td>
+<td>안 보임</td>
+<td>들어감</td>
+<td>JDBC 드라이버 — 코드는 인터페이스(<code>javax.sql.DataSource</code>)만 쓴다</td>
+</tr>
+<tr>
+<td><code>annotationProcessor</code></td>
+<td>처리기로 실행</td>
+<td>안 들어감</td>
+<td>Lombok·MapStruct 의 처리기</td>
+</tr>
+<tr>
+<td><code>testImplementation</code></td>
+<td>테스트에서만</td>
+<td>테스트에서만</td>
+<td>JUnit·AssertJ</td>
+</tr>
+</tbody></table>
+<p>의존성은 <strong>전이</strong>된다. <code>spring-boot-starter-web</code> 하나가 Spring MVC·Jackson·내장 Tomcat 을 데려온다. 두 라이브러리가 같은 라이브러리의 다른 판을 원하면 Gradle 은 기본으로 <strong>가장 높은 판</strong>을 고른다. 그래서 내가 적지 않은 판이 들어와 실행 중에 <code>NoSuchMethodError</code> 가 나기도 한다. 이때 <code>dependencies</code> 태스크(또는 <code>dependencyInsight --dependency jackson-databind</code>)로 누가 어떤 판을 데려왔는지 본다.</p>
+<p>Spring Boot 플러그인과 <code>io.spring.dependency-management</code> 는 서로 맞는 판 묶음(BOM)을 적용해, 스타터와 많은 라이브러리의 판을 생략하게 해 준다. 판을 직접 적으면 이 묶음과 어긋날 수 있으니 꼭 필요할 때만 적는다. <code>1.+</code>·<code>latest.release</code> 같은 움직이는 판이나 <code>-SNAPSHOT</code> 은 같은 소스가 날마다 다르게 빌드되게 하므로 운영 코드에서는 피한다.</p>
+<h2>Java 판 맞추기</h2>
+<table>
+<thead>
+<tr>
+<th>문제</th>
+<th>증상</th>
+<th>해결</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>더 새 판으로 컴파일한 클래스를 옛 JVM 에서 실행</td>
+<td><code>UnsupportedClassVersionError … class file version 65.0 … only recognizes up to 61.0</code></td>
+<td>실행 JVM 을 올리거나 낮은 판을 대상으로 컴파일</td>
+</tr>
+<tr>
+<td>컴파일 JDK 와 대상 판이 다름</td>
+<td>새 판 API 를 써도 컴파일되고 실행 중에 터짐</td>
+<td><code>--release 21</code> 또는 Gradle 툴체인</td>
+</tr>
+<tr>
+<td>Gradle 자체가 새 JDK 를 모름</td>
+<td>빌드 스크립트 단계에서 <code>Unsupported class file major version</code></td>
+<td>래퍼의 Gradle 판을 올린다</td>
+</tr>
+</tbody></table>
+<p>클래스 파일 판 번호는 Java 17 이 61, 21 이 65, 25 가 69 다(판마다 1씩 오른다). 툴체인을 쓰면 PC 에 깔린 기본 JDK 와 상관없이 정한 판으로 컴파일하고 테스트하므로, &quot;내 PC 에서는 되는데&quot; 를 줄인다. Docker 이미지의 실행 JRE 도 같은 판(또는 더 새 판)이어야 한다.</p>
+<h2>컨테이너와 작은 서버에서 빌드하기</h2>
+<p>Dockerfile 의 층 캐시와 멀티 스테이지 빌드는 devops 02 에서 다뤘다. Java 프로젝트에 맞춘 요점만 정리한다.</p>
+<pre><code class="language-dockerfile">FROM eclipse-temurin:21-jdk AS build
+WORKDIR /src
+COPY gradlew settings.gradle build.gradle ./
+COPY gradle gradle
+RUN ./gradlew dependencies --no-daemon &gt; /dev/null
+COPY src src
+RUN ./gradlew bootJar --no-daemon
+
+FROM eclipse-temurin:21-jre
+COPY --from=build /src/build/libs/*-SNAPSHOT.jar /app/app.jar
+ENTRYPOINT [&quot;java&quot;, &quot;-jar&quot;, &quot;/app/app.jar&quot;]
+</code></pre>
+<p>빌드 파일만 먼저 복사해 의존성을 받아 두면, 소스만 바뀐 빌드에서는 그 층이 캐시로 재사용된다. 둘째 단계는 실행에 필요한 JRE 와 JAR 만 담는다. Gradle 은 빌드를 빠르게 하려고 <strong>데몬</strong> 프로세스를 띄워 두는데, 데몬 하나가 수백 MB 를 쓴다. 메모리가 작은 서버에서는 운영 서비스와 빌드가 메모리를 다툰다(perf 12). 컨테이너·CI 처럼 한 번 쓰고 버리는 곳에서는 <code>--no-daemon</code> 을 주고, <code>gradle.properties</code> 의 <code>org.gradle.jvmargs=-Xmx…</code> 로 빌드 JVM 의 상한을 정하며, 무거운 빌드는 운영 서비스가 바쁘지 않은 때나 다른 기계에서 한다. 빌드가 끝난 이미지에는 Gradle·JDK·소스가 들어가지 않도록 실행 단계를 따로 두는 것이 멀티 스테이지의 목적이다.</p>

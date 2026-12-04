@@ -1,0 +1,250 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 KAIT(한국정보통신진흥협회) 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>리눅스의 탄생과 GNU</h2>
+<p>리눅스는 유닉스와 비슷하게 동작하는 운영체제 <strong>커널</strong>이다. 1991년 핀란드 헬싱키 대학의 학생 <strong>리누스 토르발스</strong>가 미닉스(Minix)를 참고해 인텔 386 PC용 커널을 만들어 공개한 것이 시작이다. 커널만으로는 쓸 수 없으므로 셸·컴파일러·기본 명령 같은 도구가 필요했는데, 이것을 채운 것이 <strong>GNU 프로젝트</strong>다.</p>
+<table>
+<thead>
+<tr>
+<th>해</th>
+<th>사건</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1969</td>
+<td>AT&amp;T 벨 연구소에서 켄 톰슨·데니스 리치가 유닉스 개발 (뒤에 C 언어로 다시 작성)</td>
+</tr>
+<tr>
+<td>1983–1984</td>
+<td>리처드 스톨먼이 GNU 프로젝트 시작 (&quot;GNU&#39;s Not Unix&quot;)</td>
+</tr>
+<tr>
+<td>1985</td>
+<td>자유 소프트웨어 재단(FSF) 설립</td>
+</tr>
+<tr>
+<td>1989</td>
+<td>GPL 1판 발표</td>
+</tr>
+<tr>
+<td>1991</td>
+<td>리누스 토르발스가 리눅스 커널 0.01 공개</td>
+</tr>
+<tr>
+<td>1992</td>
+<td>리눅스 커널이 GPL 로 바뀜</td>
+</tr>
+<tr>
+<td>1994</td>
+<td>커널 1.0</td>
+</tr>
+</tbody></table>
+<p>그래서 운영체제 전체를 &quot;GNU/리눅스&quot;라고 부르기도 한다. 유닉스는 이후 AT&amp;T 계열(System V)과 버클리 대학 계열(BSD)로 갈라졌고, 리눅스는 두 계열의 특징을 함께 받아들였다. 표준 인터페이스로는 <strong>POSIX</strong>(IEEE 가 정한 유닉스 호환 표준)를 따른다.</p>
+<h2>리눅스의 특징과 커널</h2>
+<table>
+<thead>
+<tr>
+<th>특징</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>다중 사용자</td>
+<td>여러 사용자가 동시에 접속해 쓴다</td>
+</tr>
+<tr>
+<td>다중 작업</td>
+<td>여러 프로세스를 번갈아 실행한다</td>
+</tr>
+<tr>
+<td>이식성</td>
+<td>대부분 C 로 작성되어 x86·ARM 등 여러 하드웨어로 옮기기 쉽다</td>
+</tr>
+<tr>
+<td>계층형 파일 시스템</td>
+<td><code>/</code> 아래 나무 구조, 장치도 파일처럼 다룬다</td>
+</tr>
+<tr>
+<td>가상 메모리</td>
+<td>스왑을 써서 실제 메모리보다 큰 공간을 쓴다</td>
+</tr>
+<tr>
+<td>공유 라이브러리</td>
+<td>여러 프로그램이 같은 라이브러리를 메모리에 한 벌만 올려 쓴다</td>
+</tr>
+<tr>
+<td>네트워크</td>
+<td>TCP/IP 를 커널이 기본으로 지원한다</td>
+</tr>
+</tbody></table>
+<p>리눅스 커널은 <strong>모놀리식(일체형)</strong> 커널이다. 파일 시스템·장치 드라이버·네트워크가 커널 공간에서 함께 돌지만, 필요한 기능을 <strong>모듈</strong>로 실행 중에 붙였다 뗄 수 있다. 커널 버전은 <code>uname -r</code> 로 보고 <code>주.부.수정</code> 꼴(예 <code>6.6.87</code>)이다. 2.6 시절까지는 부 번호가 짝수면 안정판·홀수면 개발판이었지만 3.0 이후로는 이 구분을 쓰지 않는다. 커널 원본은 kernel.org 에서 받는다.</p>
+<h2>오픈 소스와 라이선스</h2>
+<p>자유 소프트웨어는 실행·연구·재배포·개선의 네 가지 자유를 보장한다. 오픈 소스는 비슷한 생각을 OSI(Open Source Initiative)가 정의로 다듬은 이름이다. 공짜라는 뜻이 아니라 <strong>소스를 공개하고 고쳐 쓸 권리</strong>가 핵심이며, 판매도 허용된다.</p>
+<table>
+<thead>
+<tr>
+<th>라이선스</th>
+<th>고친 결과를 배포할 때</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GPL</td>
+<td>소스 공개 의무, 같은 GPL 로</td>
+<td>카피레프트. 리눅스 커널(GPLv2)</td>
+</tr>
+<tr>
+<td>LGPL</td>
+<td>라이브러리 자체를 고치면 공개, 링크만 하면 공개 의무 없음</td>
+<td>라이브러리용 (glibc)</td>
+</tr>
+<tr>
+<td>BSD</td>
+<td>공개 의무 없음, 저작권 표시만</td>
+<td>상업 제품에 넣기 쉽다</td>
+</tr>
+<tr>
+<td>MIT</td>
+<td>공개 의무 없음, 저작권·허가 문구만</td>
+<td>가장 짧고 자유롭다</td>
+</tr>
+<tr>
+<td>Apache 2.0</td>
+<td>공개 의무 없음, 특허 사용 허락·변경 고지</td>
+<td>특허 조항이 있다</td>
+</tr>
+<tr>
+<td>MPL</td>
+<td>고친 <strong>파일</strong> 단위로 공개</td>
+<td>GPL 과 BSD 의 중간</td>
+</tr>
+</tbody></table>
+<h2>배포판</h2>
+<p>배포판은 커널에 GNU 도구·패키지 관리자·설치 프로그램을 묶은 것이다.</p>
+<table>
+<thead>
+<tr>
+<th>계열</th>
+<th>배포판</th>
+<th>패키지 도구</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>레드햇</td>
+<td>RHEL, Fedora, CentOS(Stream), Rocky Linux, AlmaLinux, Oracle Linux</td>
+<td>rpm, yum/dnf</td>
+</tr>
+<tr>
+<td>데비안</td>
+<td>Debian, Ubuntu, Linux Mint, Kali</td>
+<td>dpkg, apt</td>
+</tr>
+<tr>
+<td>슬랙웨어</td>
+<td>Slackware, (초기) SUSE</td>
+<td>pkgtool, (SUSE 는 rpm·zypper)</td>
+</tr>
+<tr>
+<td>기타</td>
+<td>Arch(pacman), Gentoo(소스 빌드, emerge), Alpine(apk)</td>
+<td></td>
+</tr>
+</tbody></table>
+<p>슬랙웨어는 현재 남아 있는 가장 오래된 배포판 중 하나다. CentOS 는 RHEL 소스를 다시 빌드한 무료판이었으나 2021년 이후 CentOS Stream 으로 바뀌어, 그 자리를 Rocky·AlmaLinux 가 잇는다. 우분투는 데비안 기반이며 2년마다 4월에 LTS(장기 지원)판을 낸다.</p>
+<h2>셸과 X 윈도</h2>
+<p>셸은 사용자 명령을 해석해 커널에 넘기는 프로그램이다.</p>
+<table>
+<thead>
+<tr>
+<th>셸</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>sh (본 셸)</td>
+<td>스티븐 본, 유닉스 기본 셸</td>
+</tr>
+<tr>
+<td>csh / tcsh</td>
+<td>C 언어와 비슷한 문법, 히스토리·별칭</td>
+</tr>
+<tr>
+<td>ksh</td>
+<td>데이비드 콘, 본 셸 호환 + csh 기능</td>
+</tr>
+<tr>
+<td>bash</td>
+<td>GNU 의 본 셸 호환 셸, 대부분 배포판 기본</td>
+</tr>
+<tr>
+<td>zsh</td>
+<td>기능이 많은 대화형 셸</td>
+</tr>
+<tr>
+<td>dash</td>
+<td>가벼운 POSIX 셸, 데비안·우분투의 <code>/bin/sh</code></td>
+</tr>
+</tbody></table>
+<p>쓸 수 있는 셸 목록은 <code>/etc/shells</code>, 현재 로그인 셸은 <code>echo $SHELL</code>, 바꾸기는 <code>chsh -s /bin/zsh</code> 다.</p>
+<p><strong>X 윈도</strong>는 1984년 MIT 에서 시작한 그래픽 환경이며 지금 판은 X11(X.Org 서버)이다. 화면·키보드를 가진 쪽이 <strong>X 서버</strong>, 창을 띄우는 프로그램이 <strong>X 클라이언트</strong>인 서버-클라이언트 구조라서 네트워크 너머 프로그램의 창을 내 화면에 띄울 수 있다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[키보드·마우스·모니터] --- B[X 서버]
+  B &lt;--&gt;|X 프로토콜| C[X 클라이언트 xterm 등]
+  B --- D[윈도 매니저]
+  D --- E[데스크톱 환경 GNOME·KDE]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>구성</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>윈도 매니저</td>
+<td>창 테두리·이동·크기 담당 — Mutter, KWin, twm, Openbox</td>
+</tr>
+<tr>
+<td>데스크톱 환경</td>
+<td>GNOME(GTK 기반), KDE Plasma(Qt 기반), Xfce, LXDE</td>
+</tr>
+<tr>
+<td>디스플레이 매니저</td>
+<td>그래픽 로그인 화면 — GDM, SDDM, LightDM, XDM</td>
+</tr>
+</tbody></table>
+<p>원격 창을 띄우려면 <code>DISPLAY</code> 환경 변수(예 <code>192.168.0.5:0</code>)로 어느 X 서버에 그릴지 정하고, X 서버 쪽에서 <code>xhost +호스트</code> 로 접속을 허락한다. 콘솔에서 X 를 띄우는 명령은 <code>startx</code> 다. 최근 배포판은 X11 을 대신하는 <strong>Wayland</strong> 를 기본으로 쓰는 경우가 많다.</p>
+<h2>리눅스의 활용 분야</h2>
+<table>
+<thead>
+<tr>
+<th>분야</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>서버</td>
+<td>웹·DB·메일·파일 서버, 클라우드 가상 머신 대부분</td>
+</tr>
+<tr>
+<td>클러스터</td>
+<td>HPC(고성능 계산, 베어울프), HA(고가용성 — 한 대가 죽으면 다른 대가 이어받음), LB(부하 분산 — LVS)</td>
+</tr>
+<tr>
+<td>가상화</td>
+<td>KVM(커널 내장), Xen(하이퍼바이저), VirtualBox</td>
+</tr>
+<tr>
+<td>컨테이너</td>
+<td>Docker·Podman, 쿠버네티스로 묶어 운영</td>
+</tr>
+<tr>
+<td>임베디드</td>
+<td>안드로이드, 공유기·셋톱박스·자동차, 라즈베리 파이</td>
+</tr>
+<tr>
+<td>데스크톱</td>
+<td>개발용 PC, 교육용</td>
+</tr>
+</tbody></table>
+<p>클라우드는 서비스 범위에 따라 IaaS(가상 서버)·PaaS(실행 환경)·SaaS(완성된 서비스)로 나눈다. 리눅스는 위 모든 층에서 바닥 운영체제로 쓰인다.</p>

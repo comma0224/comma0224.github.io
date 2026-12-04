@@ -21,7 +21,7 @@ export function toolMetadata(slug: string): Metadata {
 export function ToolPage({ slug, children }: { slug: string; children: ReactNode }) {
   const tool = must(slug);
   return (
-    <div className="flex flex-col gap-section">
+    <div className="@container flex flex-col gap-section">
       <div className="flex items-center gap-tight">
         <h1 className="text-2xl font-bold">{tool.name}</h1>
         <HelpTip label={`${tool.name} 설명`}>{tool.description}</HelpTip>

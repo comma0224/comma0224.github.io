@@ -1,0 +1,172 @@
+<h2>Promise 의 상태와 then 사슬</h2>
+<p>Promise 는 &#39;나중에 올 값&#39; 을 담는 객체다. 상태는 셋이고 한 번 정해지면 바뀌지 않는다.</p>
+<table>
+<thead>
+<tr>
+<th>상태</th>
+<th>뜻</th>
+<th>바뀌는 계기</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>pending</td>
+<td>아직 기다리는 중</td>
+<td>처음 상태</td>
+</tr>
+<tr>
+<td>fulfilled(이행)</td>
+<td>값이 왔다</td>
+<td><code>resolve(값)</code></td>
+</tr>
+<tr>
+<td>rejected(거부)</td>
+<td>실패했다</td>
+<td><code>reject(이유)</code> 또는 executor 안에서 throw</td>
+</tr>
+</tbody></table>
+<p>이행·거부를 합쳐 <strong>settled</strong>(정해짐)라 한다. 정해진 뒤의 <code>resolve</code>·<code>reject</code>·throw 는 모두 무시된다. 그래서 <code>resolve(&#39;first&#39;); resolve(&#39;second&#39;)</code> 의 결과는 <code>&#39;first&#39;</code> 이고, 그 뒤 throw 도 아무 일을 하지 않는다.</p>
+<p><code>then(onFulfilled, onRejected)</code> 은 <strong>새 Promise</strong> 를 돌려준다. 이것이 사슬의 핵심이다. 새 Promise 의 결과는 콜백이 무엇을 하느냐로 정해진다.</p>
+<table>
+<thead>
+<tr>
+<th>then 콜백이</th>
+<th>다음 Promise 는</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>값을 return</td>
+<td>그 값으로 이행</td>
+</tr>
+<tr>
+<td>아무것도 return 안 함</td>
+<td><code>undefined</code> 로 이행</td>
+</tr>
+<tr>
+<td>throw</td>
+<td>그 오류로 거부</td>
+</tr>
+<tr>
+<td>Promise(또는 thenable)를 return</td>
+<td>그것이 정해질 때까지 기다려 같은 결과</td>
+</tr>
+<tr>
+<td>콜백이 함수가 아님(<code>then(2)</code>)</td>
+<td>앞 값을 그대로 통과</td>
+</tr>
+</tbody></table>
+<pre><code class="language-js">fetchUser()
+  .then((u) =&gt; u.id)                       // 값 → 다음으로
+  .then((id) =&gt; fetchPosts(id))            // Promise → 기다림
+  .then((posts) =&gt; { if (!posts.length) throw new Error(&#39;글 없음&#39;); return posts; })
+  .catch((e) =&gt; [])                        // 거부를 받아 [] 로 &#39;회복&#39;
+  .then((posts) =&gt; render(posts));         // catch 뒤에도 사슬은 이어진다
+</code></pre>
+<p><code>catch(f)</code> 는 <code>then(undefined, f)</code> 와 같다. catch 가 값을 돌려주면 사슬은 <strong>이행 상태로 되돌아온다</strong>. 오류를 기록만 하고 다시 실패로 보내려면 catch 안에서 다시 throw 한다. <code>finally(f)</code> 는 결과를 모르는 채 정리만 한다. f 의 반환값은 무시되어 앞 값·오류가 그대로 통과하지만, f 가 throw 하면 그 오류로 바뀐다.</p>
+<p><code>then(ok, fail)</code> 의 두 번째 인자와 뒤에 붙인 <code>catch</code> 는 다르다. 두 번째 인자는 <strong>같은 then 의 ok 가 던진 오류</strong>를 잡지 못한다. ok 안의 실수까지 잡으려면 catch 를 뒤에 붙인다.</p>
+<h2>타이밍 — 왜 then 은 늘 비동기인가</h2>
+<p>이미 이행된 Promise 에 then 을 걸어도 콜백은 바로 돌지 않고 마이크로태스크로 간다(05). 같은 코드가 어떤 때는 동기, 어떤 때는 비동기로 도는 혼란(Zalgo)을 막으려는 설계다.</p>
+<p>then 콜백이 Promise 를 돌려주면 다음 단계는 <strong>마이크로태스크 두 번</strong>을 더 거쳐 정해진다. 돌려받은 Promise 에 then 을 거는 일 자체가 한 번의 작업으로 미뤄지기 때문이다. 순서 문제에서 <code>return Promise.resolve(x)</code> 와 <code>return x</code> 가 다르게 나오는 이유가 이것이며, 실무 코드가 이 차이에 기대서는 안 된다.</p>
+<p><strong>thenable</strong>(<code>then</code> 메서드를 가진 아무 객체)도 Promise 처럼 받아 준다. <code>await { then(r) { r(42) } }</code> 는 42 다. 라이브러리마다 다른 Promise 구현을 섞어 쓸 수 있게 한 규칙이다.</p>
+<h2>여러 Promise 묶기</h2>
+<table>
+<thead>
+<tr>
+<th>함수</th>
+<th>이행 조건</th>
+<th>거부 조건</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Promise.all</code></td>
+<td>모두 이행</td>
+<td><strong>하나라도</strong> 거부(바로)</td>
+<td>값 배열(입력 순서)</td>
+</tr>
+<tr>
+<td><code>Promise.allSettled</code></td>
+<td>모두 정해지면 늘 이행</td>
+<td>없음</td>
+<td><code>{status, value/reason}</code> 배열</td>
+</tr>
+<tr>
+<td><code>Promise.race</code></td>
+<td>가장 먼저 정해진 것이 이행</td>
+<td>가장 먼저 정해진 것이 거부</td>
+<td>그 하나의 결과</td>
+</tr>
+<tr>
+<td><code>Promise.any</code></td>
+<td>하나라도 이행</td>
+<td><strong>모두</strong> 거부</td>
+<td>첫 이행 값 / <code>AggregateError</code></td>
+</tr>
+</tbody></table>
+<p><code>Promise.all</code> 은 하나가 실패하면 바로 거부하지만 <strong>나머지 작업을 멈추지는 않는다</strong>. 이미 보낸 요청은 계속 돌고 결과만 버려진다. 진짜로 멈추려면 <code>AbortController</code> 를 함께 쓴다. 결과 배열은 끝난 순서가 아니라 <strong>넣은 순서</strong>다. 빈 배열을 주면 바로 <code>[]</code> 로 이행한다.</p>
+<p><code>race</code> 는 시간 제한에 자주 쓴다. <code>Promise.race([fetch(url), timeout(3000)])</code> 은 3초 안에 안 오면 거부되지만, 이 경우에도 fetch 자체는 취소되지 않으므로 <code>fetch(url, { signal: AbortSignal.timeout(3000) })</code> 처럼 신호를 넘기는 쪽이 낫다.</p>
+<p>여러 회원 정보를 동시에 받는 화면처럼 &#39;일부 실패해도 나머지는 보여 줄&#39; 때는 <code>allSettled</code>, 하나라도 빠지면 의미가 없을 때는 <code>all</code> 을 쓴다.</p>
+<h2>async/await 가 하는 일</h2>
+<p><code>async</code> 함수는 <strong>언제나 Promise 를 돌려준다</strong>. return 값은 이행 값이 되고, 안에서 throw 하면(첫 await 전이라도) 함수가 오류를 던지는 게 아니라 <strong>거부된 Promise</strong> 가 된다. <code>await x</code> 는 x 를 Promise 로 감싸 기다리고, 그동안 함수는 멈춰 호출한 쪽으로 돌아간다. 이어 실행은 마이크로태스크다.</p>
+<pre><code class="language-js">async function load() {
+  console.log(&#39;A&#39;);          // 부르는 순간 동기로 실행
+  const r = await fetch(&#39;/api/me&#39;);
+  console.log(&#39;C&#39;);          // 응답 뒤 마이크로태스크로
+  return r.json();
+}
+load();
+console.log(&#39;B&#39;);            // A → B → (나중에) C
+</code></pre>
+<p><code>try/catch</code> 안의 <code>return promise</code> 와 <code>return await promise</code> 는 다르다.</p>
+<pre><code class="language-js">async function a() {
+  try { return Promise.reject(new Error(&#39;x&#39;)); }   // try 를 빠져나간 뒤 거부됨
+  catch { return &#39;잡음&#39;; }                         // 실행되지 않는다
+}
+async function b() {
+  try { return await Promise.reject(new Error(&#39;x&#39;)); }  // 여기서 기다리므로
+  catch { return &#39;잡음&#39;; }                               // 잡힌다
+}
+</code></pre>
+<p>try 블록 안에서는 <code>return await</code> 를 쓴다. 바깥이라면 둘의 결과가 같다.</p>
+<h2>순서대로 vs 동시에, 그리고 흔한 실수</h2>
+<p><code>await</code> 를 줄줄이 쓰면 <strong>앞이 끝나야 뒤가 시작</strong>한다. 서로 상관없는 요청이면 시간이 더해진다.</p>
+<pre><code class="language-js">const user = await getUser();        // 200ms
+const notice = await getNotice();    // 200ms → 합 400ms
+const [u, n] = await Promise.all([getUser(), getNotice()]);  // 약 200ms
+</code></pre>
+<p>자주 하는 실수를 정리한다.</p>
+<table>
+<thead>
+<tr>
+<th>실수</th>
+<th>증상</th>
+<th>고침</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>items.forEach(async (x) =&gt; await save(x))</code></td>
+<td>forEach 는 Promise 를 기다리지 않아 바로 다음 줄로 감</td>
+<td><code>for…of</code> + await(순서대로) 또는 <code>Promise.all(items.map(save))</code></td>
+</tr>
+<tr>
+<td><code>await</code> 빠뜨림</td>
+<td>값 대신 <code>Promise { &lt;pending&gt; }</code>, 오류가 밖에서 안 잡힘</td>
+<td>린트 규칙 no-floating-promises(TypeScript)</td>
+</tr>
+<tr>
+<td><code>new Promise(async (resolve) =&gt; …)</code></td>
+<td>executor 안 오류가 거부로 안 이어짐</td>
+<td>async 함수를 직접 쓴다</td>
+</tr>
+<tr>
+<td>이미 Promise 인 것을 <code>new Promise</code> 로 감쌈</td>
+<td>코드만 길고 오류 전달을 빠뜨리기 쉬움</td>
+<td>그 Promise 를 그대로 돌려준다</td>
+</tr>
+<tr>
+<td>catch 없는 거부</td>
+<td>node 는 기본적으로 프로세스를 끝냄</td>
+<td>마지막에 catch, <code>unhandledrejection</code> 기록</td>
+</tr>
+</tbody></table>
+<p>node 는 처리되지 않은 거부가 생기면 기본으로 오류를 찍고 <strong>프로세스를 끝낸다</strong>(node 15 부터, 글 쓴 때 기준 <code>--unhandled-rejections=throw</code> 가 기본). 브라우저는 콘솔에 &#39;Uncaught (in promise)&#39; 를 찍고 <code>unhandledrejection</code> 이벤트를 낸다. 사이트 오류 기록을 모은다면 이 이벤트도 함께 받아야 한다.</p>
+<p>ES 모듈 맨 바깥에서는 함수 없이 <code>await</code> 를 쓸 수 있다(<strong>top-level await</strong>). 편하지만 그 모듈을 import 하는 모든 모듈이 기다리게 되므로 설정 읽기처럼 꼭 필요한 곳에만 쓴다(07).</p>

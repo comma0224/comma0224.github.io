@@ -1,0 +1,142 @@
+<h2>동적 계획법이 필요한 순간</h2>
+<p>동적 계획법(dynamic programming, DP)은 <strong>같은 부분 문제가 여러 번 나올 때 그 답을 저장해 두고 다시 쓰는</strong> 방법이다. 두 조건이 맞을 때 쓴다.</p>
+<ul>
+<li><strong>겹치는 부분 문제</strong>: 큰 문제를 풀다 보면 같은 작은 문제가 반복해서 등장한다.</li>
+<li><strong>최적 부분 구조</strong>: 큰 문제의 최적해가 작은 문제들의 최적해로 만들어진다.</li>
+</ul>
+<p>피보나치를 단순 재귀로 구하면 fib(5) 가 fib(4) 와 fib(3) 을 부르고, fib(4) 가 다시 fib(3) 을 부른다. 같은 값을 계속 다시 계산해 호출 수가 약 1.6ⁿ 으로 불어난다. 한 번 구한 fib(k) 를 저장하면 각 k 를 한 번씩만 계산하므로 O(n) 이 된다.</p>
+<pre><code class="language-mermaid">graph TD
+  A[&quot;fib(5)&quot;] --&gt; B[&quot;fib(4)&quot;]
+  A --&gt; C[&quot;fib(3)&quot;]
+  B --&gt; D[&quot;fib(3) 다시&quot;]
+  B --&gt; E[&quot;fib(2)&quot;]
+  C --&gt; F[&quot;fib(2) 다시&quot;]
+  C --&gt; G[&quot;fib(1)&quot;]
+</code></pre>
+<p>DP 의 시간 복잡도는 대개 <strong>(상태의 수) × (상태 하나를 계산하는 비용)</strong> 이다. 상태를 어떻게 잡느냐가 DP 설계의 전부라고 해도 과장이 아니다.</p>
+<h2>메모이제이션과 테이블 채우기</h2>
+<p>같은 점화식을 두 방향으로 구현할 수 있다.</p>
+<p><strong>하향식(top-down, 메모이제이션)</strong> 은 재귀를 그대로 두고, 함수 결과를 캐시에 저장해 같은 인자가 다시 오면 꺼내 쓴다. 점화식을 옮겨 적기 쉽고, <strong>실제로 필요한 상태만</strong> 계산한다. 대신 재귀 깊이 한도와 함수 호출 비용이 있다.</p>
+<pre><code class="language-python">from functools import lru_cache
+
+@lru_cache(maxsize=None)
+def fib(n):
+    if n &lt; 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+</code></pre>
+<p><strong>상향식(bottom-up, 테이블)</strong> 은 작은 상태부터 표를 채운다. 재귀가 없어 스택 걱정이 없고 보통 더 빠르다. 대신 <strong>계산 순서</strong>를 직접 정해야 한다. 어떤 칸을 채울 때 그 칸이 기대는 칸들이 이미 채워져 있어야 한다.</p>
+<pre><code class="language-python">def fib(n):
+    dp = [0, 1] + [0] * (n - 1)
+    for i in range(2, n + 1):
+        dp[i] = dp[i - 1] + dp[i - 2]
+    return dp[n]
+</code></pre>
+<p>상향식에서는 <strong>공간을 줄이기</strong>도 쉽다. dp[i] 가 바로 앞 두 칸만 보므로 변수 두 개면 충분해 공간이 O(1) 이 된다. 2차원 표도 바로 윗줄만 본다면 한 줄(1차원)로 줄일 수 있다.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>하향식(메모이제이션)</th>
+<th>상향식(테이블)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>구현</td>
+<td>재귀 + 캐시</td>
+<td>반복문 + 배열</td>
+</tr>
+<tr>
+<td>계산하는 상태</td>
+<td>필요한 것만</td>
+<td>보통 전부</td>
+</tr>
+<tr>
+<td>순서</td>
+<td>재귀가 알아서</td>
+<td>직접 정해야 함</td>
+</tr>
+<tr>
+<td>위험</td>
+<td>재귀 깊이 초과</td>
+<td>순서 실수</td>
+</tr>
+<tr>
+<td>공간 최적화</td>
+<td>어렵다</td>
+<td>쉽다(이전 줄만 유지)</td>
+</tr>
+</tbody></table>
+<h2>DP 를 세우는 순서</h2>
+<ol>
+<li><strong>상태 정의</strong>: <code>dp[i]</code> 가 정확히 무엇을 뜻하는지 한 문장으로 쓴다. 예: &quot;i 번째 계단까지 오는 방법의 수&quot;, &quot;앞에서 i 개 물건으로 용량 w 를 채울 때 최대 가치&quot;.</li>
+<li><strong>점화식</strong>: 그 상태에 오기 직전의 선택을 모두 나열한다. 마지막 한 걸음을 어떻게 내디뎠는가를 생각하면 쉽다.</li>
+<li><strong>초기값</strong>: 점화식이 더 작은 상태를 참조하지 못하는 바닥 경우(dp[0] 등).</li>
+<li><strong>계산 순서와 답의 위치</strong>: 상향식이면 순서를 정하고, 답이 dp[n] 인지 max(dp) 인지 확인한다.</li>
+</ol>
+<p><strong>계단 오르기</strong>(한 번에 1칸 또는 2칸)는 마지막 걸음이 1칸이었거나 2칸이었으므로 <code>dp[i] = dp[i-1] + dp[i-2]</code> 다.</p>
+<p><strong>동전 거스름돈 최소 개수</strong>(12 단원에서 탐욕이 틀린 경우)는 마지막에 쓴 동전 c 에 따라 <code>dp[x] = min(dp[x - c] + 1)</code> 이다. 단위 {1, 3, 4} 에서 dp[6] = min(dp[5], dp[3], dp[2]) + 1 = 2 가 나온다. 시간은 O(금액 × 단위 수) 다.</p>
+<h2>대표 문제들</h2>
+<p><strong>0/1 배낭</strong>: <code>dp[i][w]</code> = 앞의 i 개 물건으로 용량 w 이하를 채울 때 최대 가치. i 번째 물건을 넣지 않으면 dp[i−1][w], 넣으면 dp[i−1][w − wᵢ] + vᵢ 이다.</p>
+<pre><code class="language-python">dp = [0] * (W + 1)
+for wt, val in items:
+    for w in range(W, wt - 1, -1):      # 뒤에서부터
+        dp[w] = max(dp[w], dp[w - wt] + val)
+</code></pre>
+<p>1차원으로 줄일 때 w 를 <strong>뒤에서부터</strong> 도는 것이 핵심이다. 앞에서부터 돌면 이번 물건으로 이미 갱신된 dp[w − wt] 를 다시 써서 같은 물건을 여러 번 넣게 된다. 반대로 물건을 무한히 쓸 수 있는 <strong>무한 배낭</strong>은 앞에서부터 돌면 된다. 시간은 O(n·W) 인데, W 는 입력 값의 크기라 비트 수로 보면 지수다. 그래서 배낭은 &quot;의사 다항 시간&quot; 이라 부른다.</p>
+<p><strong>최장 공통 부분 수열(LCS)</strong>: 두 문자열에서 순서를 지키며 공통으로 뽑을 수 있는 가장 긴 수열. <code>dp[i][j]</code> = A 의 앞 i 글자와 B 의 앞 j 글자의 LCS 길이.</p>
+<ul>
+<li>A[i] == B[j] 이면 <code>dp[i][j] = dp[i-1][j-1] + 1</code></li>
+<li>다르면 <code>dp[i][j] = max(dp[i-1][j], dp[i][j-1])</code></li>
+</ul>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>∅</th>
+<th>A</th>
+<th>C</th>
+<th>B</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>∅</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>A</td>
+<td>0</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+</tr>
+<tr>
+<td>B</td>
+<td>0</td>
+<td>1</td>
+<td>1</td>
+<td>2</td>
+</tr>
+<tr>
+<td>C</td>
+<td>0</td>
+<td>1</td>
+<td>2</td>
+<td>2</td>
+</tr>
+</tbody></table>
+<p>&quot;ABC&quot; 와 &quot;ACB&quot; 의 LCS 길이는 2(&quot;AB&quot; 또는 &quot;AC&quot;)다. 실제 수열은 표의 오른쪽 아래에서 어느 칸에서 왔는지 거꾸로 따라가며 복원한다. 시간·공간 O(n·m) 이다. diff 도구가 두 파일의 공통 줄을 찾는 원리가 이것이다.</p>
+<p><strong>편집 거리(레벤슈타인)</strong>: 삽입·삭제·교체 최소 횟수로 A 를 B 로 바꾼다. <code>dp[i][j] = min(dp[i-1][j] + 1, dp[i][j-1] + 1, dp[i-1][j-1] + (A[i] != B[j]))</code>. 맞춤법 교정·유사 문자열 검색에 쓴다.</p>
+<p><strong>최장 증가 부분 수열(LIS)</strong>: <code>dp[i]</code> = i 에서 끝나는 가장 긴 증가 수열의 길이, <code>dp[i] = max(dp[j] + 1)</code> (j &lt; i, a[j] &lt; a[i]) 로 O(n²) 이다. 길이별로 &quot;끝 값의 최솟값&quot; 을 담는 배열 tails 를 두고 각 원소를 lower_bound 자리에 넣으면 O(n log n) 이 된다. tails 는 항상 정렬 상태라 이분 탐색이 가능하다(tails 자체가 LIS 는 아니다).</p>
+<h2>상태 설계와 흔한 실수</h2>
+<ul>
+<li><strong>상태가 부족하면 틀린다.</strong> &quot;같은 색 연속 금지 칠하기&quot; 처럼 이전 선택이 다음 선택을 제한하면 <code>dp[i][마지막 색]</code> 처럼 상태에 그 정보를 넣어야 한다.</li>
+<li><strong>상태가 너무 많으면 느리다.</strong> 집합을 상태로 쓰는 외판원 문제(비트마스크 DP)는 O(2ⁿ · n²) 라 n ≈ 20 이 한계다.</li>
+<li><strong>초기값을 0 으로 둘지 무한대로 둘지</strong> 문제마다 다르다. 최솟값을 구하는데 0 으로 초기화하면 모든 답이 0 이 된다. 도달할 수 없는 상태는 무한대(또는 −무한대)로 둔다.</li>
+<li><strong>구간 DP</strong>(행렬 곱셈 순서, 팰린드롬 분할)는 <code>dp[i][j]</code> 를 구간 길이가 짧은 것부터 채운다. i 나 j 순서로 채우면 아직 안 채운 칸을 참조한다.</li>
+<li><strong>트리 DP</strong> 는 DFS 후위 순서로 자식 결과를 모아 부모를 계산한다. &quot;이 노드를 고르면 자식은 못 고른다&quot; 류(최대 독립 집합)는 <code>dp[v][고름/안 고름]</code> 두 칸을 둔다.</li>
+</ul>
+<p>DP 와 최단 경로는 같은 뿌리다. 상태를 정점, 점화식의 선택을 간선으로 보면 DP 는 <strong>상태 그래프(DAG) 위의 최단·최장 경로</strong>이고, 계산 순서는 그 DAG 의 위상 순서다. 상태 그래프에 사이클이 있으면 순서를 정할 수 없어 일반 DP 로는 풀 수 없고, 벨만-포드·다익스트라 같은 그래프 알고리즘이 필요하다.</p>

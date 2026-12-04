@@ -1,0 +1,204 @@
+<h2>왜 SQL 로 분석하는가</h2>
+<p>데이터가 DB 에 있다면 분석의 상당 부분을 SQL 로 끝낼 수 있다. 수백만 줄을 pandas 로 옮겨 집계하는 대신, DB 가 집계한 수십 줄만 받으면 빠르고 메모리도 적게 쓴다(02). SQL 문법 자체(SELECT·JOIN·윈도 함수의 규칙)는 db·sqld 과목에서 다루고, 여기서는 <strong>분석 질문을 쿼리로 옮기는 패턴</strong>을 본다.</p>
+<p>예시는 05 와 같은 도구 사용 기록을 DB 표로 둔 것이다.</p>
+<table>
+<thead>
+<tr>
+<th>id</th>
+<th>user_id</th>
+<th>tool</th>
+<th>used_at</th>
+<th>sec</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>a</td>
+<td>memo</td>
+<td>2026-10-01 09:10</td>
+<td>120</td>
+</tr>
+<tr>
+<td>2</td>
+<td>b</td>
+<td>memo</td>
+<td>2026-10-01 21:00</td>
+<td>60</td>
+</tr>
+<tr>
+<td>3</td>
+<td>a</td>
+<td>cal</td>
+<td>2026-10-01 22:30</td>
+<td>30</td>
+</tr>
+<tr>
+<td>4</td>
+<td>a</td>
+<td>memo</td>
+<td>2026-10-02 08:00</td>
+<td>200</td>
+</tr>
+<tr>
+<td>5</td>
+<td>c</td>
+<td>memo</td>
+<td>2026-10-02 12:00</td>
+<td>40</td>
+</tr>
+<tr>
+<td>6</td>
+<td>c</td>
+<td>cal</td>
+<td>2026-10-02 13:00</td>
+<td>80</td>
+</tr>
+<tr>
+<td>7</td>
+<td>b</td>
+<td>cal</td>
+<td>2026-10-02 23:50</td>
+<td>NULL</td>
+</tr>
+<tr>
+<td>8</td>
+<td>a</td>
+<td>memo</td>
+<td>2026-10-03 10:00</td>
+<td>100</td>
+</tr>
+</tbody></table>
+<p>회원 표 <code>members</code> 에는 a(MEMBER)·b(STAFF)·c(MEMBER)·d(MEMBER) 네 명이 있고, d 는 사용 기록이 없다.</p>
+<h2>세기와 묶기</h2>
+<p>pandas 의 <code>size</code>·<code>count</code>·<code>nunique</code> 는 SQL 에서 다음과 같다.</p>
+<pre><code class="language-sql">SELECT tool,
+       COUNT(*)                AS uses,      -- 행 수: cal 3, memo 5
+       COUNT(sec)              AS timed,     -- sec 가 NULL 이 아닌 행: cal 2
+       COUNT(DISTINCT user_id) AS users,     -- 서로 다른 사용자: 3, 3
+       AVG(sec)                AS avg_sec    -- NULL 은 빼고 평균: 55, 104
+FROM usage
+GROUP BY tool;
+</code></pre>
+<p><code>COUNT(*)</code> 는 행을, <code>COUNT(칸)</code> 은 그 칸이 NULL 이 아닌 행을 센다. <code>SUM</code>·<code>AVG</code> 도 NULL 을 건너뛴다. NULL 을 0 으로 보고 싶다면 <code>AVG(COALESCE(sec, 0))</code> 처럼 명시한다(이 예에서는 78.75 로 달라진다). 04 에서 본 것처럼 그것이 맞는지는 NULL 의 뜻에 달렸다.</p>
+<p>조건은 두 곳에 둘 수 있다.</p>
+<table>
+<thead>
+<tr>
+<th>위치</th>
+<th>거르는 대상</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>WHERE</code></td>
+<td>묶기 전의 행</td>
+<td><code>WHERE tool = &#39;memo&#39;</code></td>
+</tr>
+<tr>
+<td><code>HAVING</code></td>
+<td>묶은 뒤의 그룹</td>
+<td><code>HAVING COUNT(*) &gt;= 2</code></td>
+</tr>
+</tbody></table>
+<p>&quot;사용이 2번 이상인 사용자&quot;는 그룹의 조건이므로 <code>HAVING</code> 이다. 행을 미리 줄일 수 있는 조건은 <code>WHERE</code> 에 두어야 DB 가 덜 일한다.</p>
+<h2>날짜로 묶고, 조건으로 나눠 세기</h2>
+<p>날짜별 집계는 시각에서 날짜만 꺼내 묶는다. 함수 이름은 DB 마다 다르다(SQLite <code>DATE()</code>, MySQL <code>DATE()</code>·<code>DATE_FORMAT()</code>, PostgreSQL <code>DATE_TRUNC()</code>).</p>
+<pre><code class="language-sql">SELECT DATE(used_at) AS d,
+       COUNT(DISTINCT user_id) AS dau,
+       SUM(CASE WHEN tool = &#39;memo&#39; THEN 1 ELSE 0 END) AS memo_uses,
+       SUM(CASE WHEN tool = &#39;cal&#39;  THEN 1 ELSE 0 END) AS cal_uses
+FROM usage
+WHERE used_at &gt;= &#39;2026-10-01&#39; AND used_at &lt; &#39;2026-10-04&#39;
+GROUP BY DATE(used_at)
+ORDER BY d;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>d</th>
+<th>dau</th>
+<th>memo_uses</th>
+<th>cal_uses</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>2026-10-01</td>
+<td>2</td>
+<td>2</td>
+<td>1</td>
+</tr>
+<tr>
+<td>2026-10-02</td>
+<td>3</td>
+<td>2</td>
+<td>2</td>
+</tr>
+<tr>
+<td>2026-10-03</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+</tr>
+</tbody></table>
+<p><code>SUM(CASE WHEN … THEN 1 ELSE 0 END)</code> 는 조건에 맞는 행만 세는 패턴으로, pandas 의 <code>pivot_table</code> 처럼 범주를 칸으로 펼친다. 기간 조건은 07 과 같이 <strong>끝을 다음 날 미만</strong>으로 둔다. <code>used_at &lt;= &#39;2026-10-02&#39;</code> 로 쓰면 2일 0시 이후 기록이 빠진다(이 예에서 7행 대신 3행).</p>
+<p>GROUP BY 는 기록이 있는 날만 결과에 낸다. 빈 날까지 0 으로 보이려면 날짜 목록 표(달력 표)를 만들어 LEFT JOIN 한다. 이것도 pandas 의 groupby 와 resample 의 차이와 같다.</p>
+<h2>합치기와 0 채우기</h2>
+<p>&quot;회원별 사용 수(사용 안 한 회원은 0)&quot;는 회원 표를 왼쪽에 둔 LEFT JOIN 이다.</p>
+<pre><code class="language-sql">SELECT m.user_id, COUNT(u.id) AS uses
+FROM members m
+LEFT JOIN usage u ON u.user_id = m.user_id
+GROUP BY m.user_id;
+</code></pre>
+<p>결과는 a 4, b 2, c 2, d 0 이다. 여기서 <code>COUNT(*)</code> 를 쓰면 d 가 <strong>1</strong> 로 나온다. LEFT JOIN 은 짝이 없는 d 에도 한 행(사용 칸은 NULL)을 만들고, <code>COUNT(*)</code> 는 그 행을 세기 때문이다. 짝 쪽 칸(<code>u.id</code>)을 세야 0 이 된다. 06 의 행 불어남도 그대로 적용된다. 회원 표에 같은 회원이 두 번 있으면 합계가 두 배가 된다.</p>
+<h2>비율과 단계 나누기</h2>
+<p>비율을 계산할 때 정수끼리 나누면 몫만 남는 DB 가 있다(SQLite·PostgreSQL 에서 <code>3/4</code> 는 0). 한쪽을 소수로 만들어 나눈다.</p>
+<pre><code class="language-sql">SELECT 100.0 * SUM(CASE WHEN tool = &#39;cal&#39; THEN 1 ELSE 0 END) / COUNT(*) AS cal_pct
+FROM usage;      -- 37.5
+</code></pre>
+<p>질문이 복잡해지면 한 쿼리에 다 넣지 말고 <code>WITH</code>(CTE)로 단계를 나눈다. 각 단계에 이름이 붙어 읽기 쉽고, 단계마다 따로 실행해 검산할 수 있다.</p>
+<pre><code class="language-sql">WITH first_visit AS (            -- 1단계: 사람마다 첫 사용일
+  SELECT user_id, MIN(DATE(used_at)) AS first_day
+  FROM usage
+  GROUP BY user_id
+)
+SELECT first_day, COUNT(*) AS new_users   -- 2단계: 날마다 새 사용자 수
+FROM first_visit
+GROUP BY first_day;              -- 10-01: 2명(a, b), 10-02: 1명(c)
+</code></pre>
+<h2>윈도 함수로 흐름 보기</h2>
+<p>윈도 함수는 행을 줄이지 않고 앞뒤 행과 함께 계산한다. 문법은 db·sqld 에서 배우고, 분석에서는 주로 다음 세 가지로 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>질문</th>
+<th>함수</th>
+<th>예 결과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>날마다 누적 사용 수</td>
+<td><code>SUM(COUNT(*)) OVER (ORDER BY d)</code></td>
+<td>3, 7, 8</td>
+</tr>
+<tr>
+<td>어제와 비교</td>
+<td><code>LAG(COUNT(*)) OVER (ORDER BY d)</code></td>
+<td>NULL, 3, 4</td>
+</tr>
+<tr>
+<td>사용 시간 순위</td>
+<td><code>RANK() OVER (ORDER BY SUM(sec) DESC)</code></td>
+<td>a 1, c 2, b 3</td>
+</tr>
+</tbody></table>
+<p>pandas 의 <code>cumsum</code>·<code>shift</code>·<code>rank</code> 와 같은 일이다. 집계 결과에 바로 쓰려면 GROUP BY 로 묶은 값(<code>COUNT(*)</code>) 위에 윈도 함수를 얹는다.</p>
+<h2>SQL 과 pandas 를 나눠 쓰기</h2>
+<pre><code class="language-mermaid">flowchart LR
+  A[(DB 원본 수백만 행)] --&gt;|SQL: 거르기·묶기·합치기| B[요약 수십~수천 행]
+  B --&gt;|pandas: 모양 바꾸기·그래프·세밀한 계산| C[결과]
+</code></pre>
+<ul>
+<li>거르기·묶기·합치기처럼 행을 크게 줄이는 일은 SQL 에서.</li>
+<li>줄어든 결과의 모양 바꾸기, 그래프, 반복 실험은 pandas 에서.</li>
+<li>결과는 <strong>검산</strong>한다. 전체 행 수, 합계가 원본 합계와 맞는지, 날짜 범위가 맞는지 작은 쿼리로 따로 확인한다. 운영 DB 라면 무거운 쿼리는 사람이 적은 시간이나 복제본에서 실행한다(02).</li>
+</ul>

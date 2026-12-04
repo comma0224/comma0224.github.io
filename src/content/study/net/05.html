@@ -1,0 +1,105 @@
+<h2>ARP — IP 주소로 MAC 주소 찾기</h2>
+<p>호스트가 같은 네트워크의 상대에게 패킷을 보내려면 IP 주소는 알지만 프레임에 적을 <strong>MAC 주소</strong>를 모른다. ARP(Address Resolution Protocol)는 이 간극을 메운다.</p>
+<ol>
+<li>송신자가 &quot;192.168.0.20 의 MAC 이 뭐야? 나는 192.168.0.10, AA:…&quot; 라는 <strong>ARP 요청</strong>을 브로드캐스트(FF:FF:FF:FF:FF:FF)로 보낸다.</li>
+<li>해당 IP 를 가진 장비만 &quot;나야, 내 MAC 은 BB:…&quot; 라고 <strong>유니캐스트</strong>로 응답한다.</li>
+<li>송신자는 결과를 <strong>ARP 캐시</strong>에 저장(보통 몇 분)하고, 이후에는 묻지 않고 바로 프레임을 만든다.</li>
+</ol>
+<p>다른 네트워크의 상대라면 그 IP 가 아니라 <strong>기본 게이트웨이의 MAC</strong> 을 ARP 로 찾는다. 프레임의 목적지 MAC 은 게이트웨이, 패킷의 목적지 IP 는 최종 상대 — 이것이 &quot;MAC 은 한 홉, IP 는 끝에서 끝&quot;의 실제 모습이다.</p>
+<p>ARP 는 인증이 없다. 누구든 &quot;192.168.0.1(게이트웨이)의 MAC 은 나다&quot; 라는 가짜 응답을 뿌릴 수 있고, 이를 믿은 호스트의 트래픽은 공격자에게 흘러간다. 이것이 <strong>ARP 스푸핑</strong>(중간자 공격)이다. 스위치의 DHCP 스누핑·동적 ARP 검사(DAI), 정적 ARP 항목으로 막는다. 호스트가 IP 를 새로 설정할 때 자기 IP 로 ARP 요청을 보내 중복을 확인하는 <strong>Gratuitous ARP</strong> 도 있다. IPv6 는 ARP 대신 ICMPv6 이웃 탐색을 쓴다.</p>
+<h2>ICMP — IP 의 오류 보고와 진단</h2>
+<p>IP 는 패킷을 버릴 뿐 이유를 말하지 않는다. ICMP(Internet Control Message Protocol)는 IP 위에 실려 <strong>&quot;왜 못 갔는지&quot;</strong> 를 송신자에게 알리고, 연결 상태를 진단하는 도구다. 데이터를 나르는 프로토콜이 아니라 IP 의 보조 프로토콜이다.</p>
+<table>
+<thead>
+<tr>
+<th>타입</th>
+<th>이름</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>8 / 0</td>
+<td>Echo 요청 / 응답</td>
+<td><code>ping</code> 이 쓴다</td>
+</tr>
+<tr>
+<td>3</td>
+<td>목적지 도달 불가</td>
+<td>코드로 세분: 네트워크·호스트·포트 도달 불가, 단편화 필요(코드 4)</td>
+</tr>
+<tr>
+<td>11</td>
+<td>시간 초과</td>
+<td>TTL 이 0 이 됨 — <code>traceroute</code> 가 쓴다</td>
+</tr>
+<tr>
+<td>5</td>
+<td>리다이렉트</td>
+<td>더 나은 게이트웨이가 있다고 알림</td>
+</tr>
+</tbody></table>
+<p><code>ping</code> 은 Echo 요청을 보내고 응답까지의 왕복 시간(RTT)을 잰다. 응답이 없다고 반드시 상대가 죽은 것은 아니다 — 많은 서버·방화벽이 ICMP 를 막는다. 반대로 ping 은 되는데 서비스가 안 되면 3계층은 멀쩡하고 4계층 이상(포트·프로세스)을 봐야 한다.</p>
+<p><strong>단편화 필요(타입 3 코드 4)</strong> 는 특히 중요하다. 패킷에 &quot;쪼개지 말 것(DF)&quot; 표시가 있는데 경로의 어느 링크 MTU 보다 크면 라우터가 버리고 이 메시지를 돌려준다. 송신자는 이를 받아 패킷 크기를 줄이는데, 이것이 <strong>경로 MTU 탐색</strong>(PMTUD)이다. 방화벽이 ICMP 를 전부 막으면 이 메시지도 막혀 &quot;작은 요청은 되는데 큰 파일만 멈추는&quot; 이상한 장애가 생긴다. ICMP 를 막더라도 타입 3 은 열어 두어야 하는 이유다.</p>
+<h2>DHCP — 주소 자동 설정</h2>
+<p>장비마다 IP·마스크·게이트웨이·DNS 를 손으로 넣는 대신 DHCP(Dynamic Host Configuration Protocol) 서버가 <strong>임대</strong>(lease)해 준다. 클라이언트는 아직 IP 가 없으므로 브로드캐스트로 시작하며, UDP 67(서버)·68(클라이언트)을 쓴다.</p>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant C as 클라이언트 (IP 없음)
+  participant S as DHCP 서버
+  C-&gt;&gt;S: Discover (브로드캐스트) &quot;서버 있나요?&quot;
+  S-&gt;&gt;C: Offer &quot;192.168.0.50 어때요?&quot;
+  C-&gt;&gt;S: Request (브로드캐스트) &quot;그걸로 할게요&quot;
+  S-&gt;&gt;C: Ack &quot;확정, 임대 24시간, 게이트웨이·DNS 는 …&quot;
+</code></pre>
+<p>네 단계의 머리글자를 따 <strong>DORA</strong> 라 외운다. Request 를 다시 브로드캐스트로 보내는 이유는 서버가 여럿일 때 선택되지 않은 서버들도 제안을 거둬들이게 하기 위해서다. 임대 기간의 절반이 지나면 클라이언트가 같은 서버에 <strong>갱신</strong>을 요청하고, 서버가 사라져 끝까지 갱신에 실패하면 주소를 버리고 <code>169.254.x.x</code> 로 떨어진다.</p>
+<p>DHCP 는 주소 외에도 옵션으로 <strong>기본 게이트웨이(옵션 3)·DNS 서버(옵션 6)·도메인 이름·NTP 서버</strong> 등을 함께 준다. 서버 같은 고정 장비에는 MAC 주소 기준으로 늘 같은 주소를 주는 <strong>예약</strong>을 쓴다. DHCP 메시지는 브로드캐스트라 라우터를 넘지 못하므로, 서브넷마다 서버를 두거나 라우터가 요청을 유니캐스트로 바꿔 중앙 서버에 보내는 <strong>DHCP 릴레이</strong>를 쓴다.</p>
+<p>ARP 와 마찬가지로 DHCP 도 인증이 없다. 가짜 DHCP 서버가 먼저 응답하면 클라이언트의 게이트웨이·DNS 를 공격자 것으로 바꿀 수 있다(<strong>rogue DHCP</strong>). 스위치에서 신뢰하는 포트의 DHCP 응답만 허용하는 <strong>DHCP 스누핑</strong>으로 막는다.</p>
+<h2>NAT — 주소 변환</h2>
+<p>NAT(Network Address Translation)는 라우터가 지나가는 패킷의 <strong>IP 주소(와 포트)를 바꿔 쓰는</strong> 기술이다. 사설 주소를 쓰는 내부 장비들이 공인 주소 하나로 인터넷에 나가게 하는 것이 가장 흔한 쓰임이다. 가정용 공유기가 하는 일이 바로 이것이다.</p>
+<p>가장 많이 쓰는 형태는 <strong>PAT</strong>(Port Address Translation, NAPT, 흔히 그냥 NAT) 다.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>출발지</th>
+<th>목적지</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>내부에서 나갈 때 (변환 전)</td>
+<td>192.168.0.10 : 51000</td>
+<td>93.184.216.34 : 443</td>
+</tr>
+<tr>
+<td>변환 후</td>
+<td>203.0.113.5 : 40001</td>
+<td>93.184.216.34 : 443</td>
+</tr>
+<tr>
+<td>응답 (변환 전)</td>
+<td>93.184.216.34 : 443</td>
+<td>203.0.113.5 : 40001</td>
+</tr>
+<tr>
+<td>변환 후</td>
+<td>93.184.216.34 : 443</td>
+<td>192.168.0.10 : 51000</td>
+</tr>
+</tbody></table>
+<p>라우터는 <code>(내부 IP:포트) ↔ (공인 IP:포트)</code> 매핑을 <strong>변환 표</strong>에 기억한다. 내부 장비가 100대라도 공인 주소 하나의 포트 6만여 개로 구분되므로 동시에 나갈 수 있다. 응답이 돌아오면 목적지 포트를 보고 표에서 내부 주소를 찾아 되돌린다. 표 항목은 일정 시간 트래픽이 없으면 지워진다(TCP 는 길게, UDP 는 짧게 — 그래서 VPN·게임이 주기적으로 keepalive 를 보낸다).</p>
+<p>NAT 의 결과와 부작용:</p>
+<ul>
+<li><strong>내부 장비는 밖에서 먼저 연결할 수 없다.</strong> 표에 항목이 없는 패킷은 버려진다. 부수적인 방화벽 효과지만, 집에서 서버를 열려면 &quot;공인 포트 8080 → 192.168.0.10:80&quot; 처럼 <strong>포트 포워딩</strong>을 손으로 넣어야 한다. 양쪽이 모두 NAT 뒤인 P2P(화상 통화·게임)는 STUN/TURN 같은 <strong>NAT 통과</strong> 기법이 필요하다.</li>
+<li><strong>끝에서 끝 원칙이 깨진다.</strong> 패킷 안에 IP 주소를 적어 보내는 옛 프로토콜(FTP 능동 모드, SIP)은 헤더만 바꿔서는 동작하지 않아 라우터가 내용까지 고쳐 주는 ALG 가 필요했다.</li>
+<li><strong>공격자 추적이 어렵다.</strong> 공인 주소 하나 뒤에 누가 있었는지는 변환 표 로그가 있어야 안다.</li>
+<li>4계층 포트를 3계층 장비가 건드리므로 <strong>계층 원칙에서 벗어난다</strong>. 그래서 ICMP 처럼 포트가 없는 프로토콜은 식별자 필드를 대신 쓴다.</li>
+</ul>
+<p><strong>정적 NAT</strong> 는 내부 주소 하나를 공인 주소 하나에 1:1 로 고정 매핑해 서버 공개에 쓰고, <strong>동적 NAT</strong> 는 공인 주소 풀에서 하나씩 빌려 준다. IPv6 는 주소가 넉넉해 NAT 가 원칙적으로 필요 없지만, 사설망 분리 습관 때문에 NPTv6 같은 변형이 쓰이기도 한다.</p>
+<h2>네 프로토콜이 함께 움직이는 순간</h2>
+<p>노트북을 카페 와이파이에 연결하고 웹 페이지를 열 때 일어나는 일을 순서대로 놓으면 이 목차 전체가 한 번에 보인다.</p>
+<ol>
+<li><strong>DHCP</strong> 로 IP·마스크·게이트웨이·DNS 를 받는다 (169.254 가 뜨면 여기서 실패).</li>
+<li>게이트웨이의 MAC 을 <strong>ARP</strong> 로 찾는다.</li>
+<li>DNS 서버(다른 네트워크)로 가는 패킷을 게이트웨이 MAC 으로 보낸다.</li>
+<li>공유기가 <strong>NAT</strong> 로 출발지를 공인 주소로 바꿔 내보내고 응답을 되돌린다.</li>
+<li>안 될 때 <code>ping 게이트웨이</code>(2계층·ARP 확인) → <code>ping 8.8.8.8</code>(라우팅·NAT 확인) → <code>ping 도메인</code>(DNS 확인) 순으로 <strong>ICMP</strong> 로 끊긴 지점을 좁힌다.</li>
+</ol>

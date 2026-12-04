@@ -1,0 +1,150 @@
+<h2>깨는 변경과 깨지 않는 변경</h2>
+<p>API 를 바꿀 때 가장 먼저 물을 것은 &quot;이미 쓰는 쪽 코드가 고치지 않아도 계속 동작하는가&quot; 다. 그렇다면 <strong>호환되는 변경</strong>, 아니라면 <strong>깨는 변경</strong>(breaking change)이다.</p>
+<table>
+<thead>
+<tr>
+<th>변경</th>
+<th>판정</th>
+<th>까닭</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>응답에 칸 추가</td>
+<td>대체로 안전</td>
+<td>모르는 칸은 무시된다</td>
+</tr>
+<tr>
+<td>선택 요청 칸 추가(빠지면 옛 동작)</td>
+<td>안전</td>
+<td>옛 요청이 그대로 통한다</td>
+</tr>
+<tr>
+<td>새 주소 추가</td>
+<td>안전</td>
+<td>아무도 안 쓰던 것</td>
+</tr>
+<tr>
+<td>응답 칸 빼기·이름 바꾸기</td>
+<td>깸</td>
+<td>읽던 쪽이 값을 잃는다</td>
+</tr>
+<tr>
+<td>칸의 형식 바꾸기(숫자 → 문자열)</td>
+<td>깸</td>
+<td><code>+ 1</code> 같은 계산이 바뀐다</td>
+</tr>
+<tr>
+<td>필수 요청 칸 추가</td>
+<td>깸</td>
+<td>옛 요청이 400 이 된다</td>
+</tr>
+<tr>
+<td>검사를 더 엄격히(길이 100 → 50)</td>
+<td>깸</td>
+<td>통하던 요청이 거절된다</td>
+</tr>
+<tr>
+<td>기본값 바꾸기(정렬 최신순 → 인기순)</td>
+<td>깸</td>
+<td>코드는 그대로인데 결과가 달라진다</td>
+</tr>
+<tr>
+<td>오류 코드 이름 바꾸기</td>
+<td>깸</td>
+<td>화면 갈래가 깨진다</td>
+</tr>
+<tr>
+<td>enum 값 추가</td>
+<td>경우에 따라</td>
+<td>모르는 값에 멈추는 쓰는 쪽은 깨진다</td>
+</tr>
+</tbody></table>
+<p>마지막 줄처럼 &#39;추가&#39; 도 쓰는 쪽이 어떻게 짰는지에 따라 깨질 수 있다. 그래서 만드는 쪽은 바꿀 때 보수적으로, 쓰는 쪽은 받을 때 너그럽게 짠다. 받는 쪽이 모르는 칸은 무시하고, 모르는 enum 값은 &#39;기타&#39; 로 다루고, 칸 순서에 기대지 않는 것을 <strong>너그러운 독자</strong>(tolerant reader)라 부른다.</p>
+<h2>깨지 않고 바꾸는 순서 — 늘리고, 옮기고, 줄인다</h2>
+<p>칸 이름을 <code>nick</code> 에서 <code>nickname</code> 으로 바꾸고 싶다면 한 번에 바꾸지 않고 세 단계로 나눈다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[&quot;1 늘리기: 두 칸 다 준다&lt;br/&gt;nick + nickname&quot;] --&gt; B[&quot;2 옮기기: 쓰는 쪽을 nickname 으로&lt;br/&gt;옛 칸 사용량 확인&quot;] --&gt; C[&quot;3 줄이기: nick 을 뺀다&quot;]
+</code></pre>
+<p>이 방식을 <strong>확장-축소</strong>(expand and contract)라 한다. DB 칸 이름을 바꿀 때도 똑같이 한다 — 새 칸 추가 → 두 칸에 함께 쓰기 → 읽기를 새 칸으로 → 옛 칸 삭제.</p>
+<p>내 Next.js 와 Spring 을 함께 배포하더라도 순서가 있다. 새 칸이 필요한 화면을 먼저 내보내면, 백엔드가 아직 옛 버전인 몇 초·몇 분 동안 화면이 깨진다. <strong>백엔드가 새 칸을 먼저 주고, 그다음 화면이 쓴다.</strong> 칸을 뺄 때는 반대로 <strong>화면이 먼저 안 쓰게 하고, 그다음 백엔드가 뺀다.</strong> 이미 열려 있는 브라우저 탭과, 업데이트하지 않은 모바일 앱은 옛 코드로 한동안 계속 부른다는 점도 잊지 않는다.</p>
+<h2>버전을 어디에 적는가</h2>
+<p>깨는 변경을 피할 수 없을 때 새 버전을 낸다. 버전을 적는 자리는 여러 가지다.</p>
+<table>
+<thead>
+<tr>
+<th>자리</th>
+<th>예</th>
+<th>장점</th>
+<th>단점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>주소</td>
+<td><code>/v1/posts</code>, <code>/v2/posts</code></td>
+<td>눈에 보이고 브라우저·curl 로 바로 시험, 캐시 키가 갈림</td>
+<td>&#39;같은 자원인데 주소가 둘&#39;</td>
+</tr>
+<tr>
+<td>헤더</td>
+<td><code>Api-Version: 2</code></td>
+<td>주소가 깔끔</td>
+<td>빠뜨리기 쉽고 링크로 공유가 안 됨</td>
+</tr>
+<tr>
+<td>미디어 형식</td>
+<td><code>Accept: application/vnd.example.v2+json</code></td>
+<td>HTTP 내용 협상과 맞음</td>
+<td>쓰는 쪽이 어렵게 느낀다</td>
+</tr>
+<tr>
+<td>날짜</td>
+<td><code>Api-Version: 2026-10-01</code></td>
+<td>작은 변경을 날짜마다 쌓기 좋음</td>
+<td>서버가 여러 날짜 동작을 함께 지닌다</td>
+</tr>
+</tbody></table>
+<p>공개 API 는 주소 버전(<code>/v1</code>)이 가장 흔하고 단순하다. 버전 숫자는 <strong>깨는 변경 때만</strong> 올린다. 칸을 더할 때마다 올리면 쓰는 쪽은 무엇이 달라졌는지 따라가지 못하고 서버는 버전을 끝없이 지닌다. 내 프론트 전용 API 는 보통 버전을 두지 않고, 위의 확장-축소 순서로 바꾼다.</p>
+<p>새 버전을 낼 때 옛 버전 코드를 통째로 복사하지 않는다. 안쪽 서비스는 하나로 두고 <strong>바깥 모양(DTO)만 버전마다</strong> 다르게 해야, 버그를 고칠 때 두 벌을 고치지 않는다.</p>
+<h2>옛 버전 거두기</h2>
+<p>옛 버전을 영원히 둘 수는 없다. 거두는 절차를 정해 둔다.</p>
+<ol>
+<li><strong>알린다</strong> — 문서·메일과 함께 응답 헤더로도 알린다. <code>Deprecation</code>(사용 중단 — 값은 중단한 시각, <code>@</code> 뒤 유닉스 초)과 <code>Sunset</code>(이 날짜에 없어짐) 헤더가 쓰인다</li>
+<li><strong>센다</strong> — 옛 버전을 누가 얼마나 부르는지 키마다 기록한다. 아직 많이 쓰면 미루거나 직접 연락한다</li>
+<li><strong>기한을 지킨다</strong> — 공지한 날짜가 지나면 옛 주소는 410 Gone 이나 이유 코드로 &#39;새 버전으로 옮기세요&#39; 를 알린다</li>
+</ol>
+<pre><code class="language-http">HTTP/1.1 200 OK
+Deprecation: @1790812800
+Sunset: Wed, 01 Apr 2027 00:00:00 GMT
+Link: &lt;https://docs.example.com/migrate-v2&gt;; rel=&quot;deprecation&quot;
+</code></pre>
+<h2>외부 API 가 바뀔 때 쓰는 쪽의 대비</h2>
+<p>내가 쓰는 외부 API(메일 발송·게임 데이터)도 언젠가 바뀐다. 쓰는 쪽에서 할 수 있는 대비는 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>대비</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>경계 한곳</td>
+<td>외부 호출과 응답 번역을 한 클래스에 모은다(01 목차) — 바뀌면 거기만 고친다</td>
+</tr>
+<tr>
+<td>너그럽게 읽기</td>
+<td>쓰는 칸만 골라 읽고, 모르는 칸·값에 멈추지 않는다</td>
+</tr>
+<tr>
+<td>버전 고정</td>
+<td>외부 API 의 버전(<code>/v1</code>)을 명시해 부르고, 기본(최신)에 기대지 않는다</td>
+</tr>
+<tr>
+<td>공지 받기</td>
+<td>개발자 공지·변경 기록을 구독하고, <code>Deprecation</code> 헤더가 오면 로그에 남긴다</td>
+</tr>
+<tr>
+<td>저장 모양 분리</td>
+<td>외부 응답을 그대로 저장하지 말고 내가 쓰는 모양으로 간추려 저장한다 — 저장 모양을 바꿀 때는 옛 저장값을 지우는 이전 작업을 함께 한다</td>
+</tr>
+</tbody></table>
+<p>외부가 응답 칸 하나를 뺐을 때, 그 칸을 화면 열 곳에서 직접 읽고 있었다면 열 곳이 깨진다. 경계에서 내 모양으로 바꿔 두었다면 경계 한곳에서 &#39;없으면 빈 값&#39; 으로 처리하고 끝난다.</p>

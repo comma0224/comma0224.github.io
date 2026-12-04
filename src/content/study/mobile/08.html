@@ -1,0 +1,126 @@
+<h2>웹과 앱이 쓸 수 있는 기기 기능</h2>
+<p>앱으로 넓히는 큰 이유 중 하나가 기기 기능이다. 웹도 많은 기능을 쓸 수 있지만, 범위는 브라우저가 정하고 운영체제마다 다르다. 대략의 비교는 다음과 같다(지원 범위는 해마다 바뀌므로 글 쓴 때 2026 기준, 공식 문서 확인).</p>
+<table>
+<thead>
+<tr>
+<th>기능</th>
+<th>웹(브라우저)</th>
+<th>앱(React Native·Expo 모듈)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>카메라·마이크</td>
+<td><code>getUserMedia</code>, <code>&lt;input type=&quot;file&quot; capture&gt;</code></td>
+<td>카메라 모듈, 사진 고르기</td>
+</tr>
+<tr>
+<td>위치</td>
+<td>Geolocation API(앞에 열려 있을 때)</td>
+<td>앞·뒤(백그라운드) 위치, 지오펜스</td>
+</tr>
+<tr>
+<td>알림</td>
+<td>Web Push(브라우저·OS 조건 있음)</td>
+<td>푸시·로컬 알림 전체(09)</td>
+</tr>
+<tr>
+<td>생체 인증</td>
+<td>WebAuthn(패스키)</td>
+<td>지문·얼굴로 앱 잠금 풀기</td>
+</tr>
+<tr>
+<td>공유</td>
+<td>Web Share API</td>
+<td>시스템 공유 창</td>
+</tr>
+<tr>
+<td>진동·햅틱</td>
+<td>Vibration API(일부 브라우저)</td>
+<td>촉각 반응 모듈</td>
+</tr>
+<tr>
+<td>블루투스·NFC</td>
+<td>일부 브라우저만</td>
+<td>네이티브 모듈</td>
+</tr>
+<tr>
+<td>연락처·캘린더</td>
+<td>거의 없음</td>
+<td>권한을 받아 읽기·쓰기</td>
+</tr>
+</tbody></table>
+<p>웹 기능은 대부분 <strong>HTTPS</strong> 와 <strong>사용자 동작</strong>(누르기 같은 제스처)이 있어야 열린다. 공유 창(<code>navigator.share()</code>)·진동처럼 사용자 동작이 있어야 하는 기능을 페이지가 열리자마자 부르면 막히고, 카메라·위치처럼 허용 창이 뜨는 기능도 이유를 모르는 순간에 물으면 거절당하기 쉽다. 앱은 이 제약이 덜하지만, 대신 아래에서 볼 권한 규칙과 스토어 심사를 따른다.</p>
+<h2>권한은 &#39;선언&#39;과 &#39;요청&#39; 두 단계</h2>
+<p>앱이 카메라·위치 같은 민감한 기능을 쓰려면 두 가지를 한다.</p>
+<ol>
+<li><strong>선언</strong>: 앱 설정에 &quot;이 앱은 카메라를 쓴다&quot;를 적는다. 안드로이드는 매니페스트(<code>AndroidManifest.xml</code>)에 권한 이름을, iOS 는 <code>Info.plist</code> 에 <strong>왜 쓰는지 설명하는 문구</strong>(예: <code>NSCameraUsageDescription</code>)를 적는다. Expo 에서는 <code>app.json</code> 의 플러그인 설정에 적으면 prebuild 가 넣어 준다(04).</li>
+<li><strong>요청</strong>: 실제로 쓸 때 실행 중에 사용자에게 묻는다(런타임 권한). 운영체제가 정한 창이 뜨고, 그 안의 설명 문구가 1단계에서 적은 글이다.</li>
+</ol>
+<p>iOS 는 설명 문구 없이 기능을 부르면 앱이 바로 종료된다. 또 스토어 심사는 이 문구가 실제 쓰임과 맞는지 본다. &quot;앱 기능을 위해 필요합니다&quot; 같은 막연한 글보다 &quot;프로필 사진을 찍기 위해 카메라를 사용합니다&quot;처럼 구체적으로 쓴다.</p>
+<pre><code class="language-ts">import { useCameraPermissions } from &#39;expo-camera&#39;;
+import { Linking } from &#39;react-native&#39;;
+
+const [perm, requestPerm] = useCameraPermissions();
+
+async function onTakePhoto() {
+  if (perm?.granted) return openCamera();
+  if (perm &amp;&amp; !perm.canAskAgain) {
+    // 예전에 거절해 OS 가 더는 창을 띄우지 않는 상태 — 설정 화면으로 안내
+    return askToOpenSettings(() =&gt; Linking.openSettings());
+  }
+  const res = await requestPerm();               // OS 권한 창
+  if (res.granted) openCamera();
+  else showFallback();                           // 카메라 없이 할 수 있는 길
+}
+</code></pre>
+<p>권한 상태는 몇 가지로 나뉜다.</p>
+<table>
+<thead>
+<tr>
+<th>상태</th>
+<th>뜻</th>
+<th>앱이 할 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>아직 묻지 않음(undetermined)</td>
+<td>처음</td>
+<td>쓸 순간에 요청</td>
+</tr>
+<tr>
+<td>허용(granted)</td>
+<td>쓸 수 있음</td>
+<td>그대로 사용</td>
+</tr>
+<tr>
+<td>거절(denied), 다시 물을 수 있음</td>
+<td>한 번 거절</td>
+<td>이유를 설명하고 다음 기회에 다시</td>
+</tr>
+<tr>
+<td>거절, 다시 묻지 못함</td>
+<td>iOS 는 첫 거절 뒤, 안드로이드는 여러 번 거절 뒤</td>
+<td>설정 앱으로 가는 길 안내</td>
+</tr>
+<tr>
+<td>제한(limited·대략)</td>
+<td>사진 일부만, 대략적 위치만</td>
+<td>그 범위 안에서 동작</td>
+</tr>
+</tbody></table>
+<p>iOS 는 같은 권한 창을 <strong>한 번만</strong> 보여 준다. 한 번 거절하면 앱이 다시 요청해도 창이 뜨지 않으므로, 그 뒤에는 설정 앱으로 안내하는 수밖에 없다. 그래서 첫 요청의 순간이 중요하다.</p>
+<h2>언제, 어떻게 묻는가</h2>
+<p>권한 요청의 좋은 습관은 다음과 같다.</p>
+<ul>
+<li><strong>필요한 순간에 묻는다.</strong> 앱을 켜자마자 카메라·위치·알림 권한을 줄줄이 물으면 대부분 거절한다. &quot;사진 올리기&quot;를 누른 순간 카메라를 묻는 식으로, 사용자가 이유를 알 때 묻는다.</li>
+<li><strong>먼저 앱 화면으로 설명한다.</strong> OS 창을 띄우기 전에 &quot;사진을 찍으려면 카메라 접근이 필요하다&quot;는 앱 안 안내를 보이고, 사용자가 &quot;계속&quot;을 누르면 OS 창을 띄운다. 거절할 사람은 앱 안 안내에서 거절하므로 OS 창의 단 한 번 기회를 아낄 수 있다.</li>
+<li><strong>거절해도 앱이 돌아가게 한다.</strong> 카메라를 거절하면 앨범에서 고르기를, 위치를 거절하면 지역을 직접 고르기를 준다. 기능 하나 때문에 앱 전체를 막지 않는다.</li>
+<li><strong>최소한만 요청한다.</strong> 쓰지 않는 권한을 선언하면 심사에서 묻고, 사용자도 의심한다. 라이브러리가 쓰지 않는 권한까지 끌어오지 않는지 빌드 결과의 권한 목록을 확인한다.</li>
+</ul>
+<p>권한이 필요 없는 방법이 있으면 그것을 먼저 쓴다. 예를 들어 사진 한 장을 고르는 일은 시스템 사진 고르기 창(photo picker)을 쓰면, 앨범 전체 읽기 권한 없이 사용자가 고른 사진만 받을 수 있다(OS 버전에 따라 다르다). 카메라 화면을 직접 만들 필요가 없으면 시스템 카메라 앱을 불러 결과만 받는 편이 권한·코드 모두 가볍다.</p>
+<h2>위치·생체 인증·그 밖의 기능</h2>
+<p><strong>위치</strong>는 권한이 두 겹이다. 앱을 쓰는 동안(foreground)만 쓰는 권한과, 앱을 닫아도 쓰는 백그라운드 권한이 따로 있고, 백그라운드 위치는 심사가 엄격하고 배터리도 많이 쓴다(10). 정확한 위치와 대략적 위치를 사용자가 고를 수 있으므로, 날씨처럼 동네만 알면 되는 기능은 대략적 위치로 충분하게 설계한다.</p>
+<p><strong>생체 인증</strong>(지문·얼굴)은 &quot;기기 주인이 맞다&quot;를 기기 안에서 확인하는 것이다. 서버에 지문이 가는 것이 아니다. 흔한 쓰임은 SecureStore 의 토큰을 꺼내기 전에 생체 인증을 요구하는 &quot;앱 잠금&quot;이다. 서버 로그인 자체를 생체로 바꾸고 싶다면 웹과 같은 패스키(WebAuthn) 방식을 쓴다. 생체 인증이 실패하거나 등록되지 않은 기기를 위해 기기 비밀번호 같은 대체 수단을 남긴다.</p>
+<p><strong>공유</strong>는 시스템 공유 창을 부르면 사용자가 메신저·메일 등 원하는 앱을 고른다. 웹은 <code>navigator.share()</code>, 앱은 React Native 의 <code>Share</code> 를 쓴다. 공유할 주소는 웹과 앱 모두에서 열리는 https 주소(05 의 딥 링크)로 주면 좋다.</p>
+<p><strong>햅틱</strong>(짧은 진동 반응)은 버튼을 눌렀을 때, 당겨서 새로고침이 걸렸을 때처럼 손가락에 확인을 주는 데 쓴다. 너무 잦으면 거슬리고 배터리도 쓰므로 중요한 순간에만 쓴다. 클립보드는 읽을 때 OS 가 &quot;붙여 넣었다&quot;는 안내를 보이는 경우가 있어, 사용자가 붙여 넣기를 누를 때만 읽는다.</p>
+<p>마지막으로, 권한으로 얻은 데이터(위치·연락처·사진)를 서버로 보낸다면 스토어에 그 사실을 신고하고(개인정보 항목 신고, 11), 개인정보 처리방침에 적어야 한다. 기기 기능은 &quot;쓸 수 있다&quot;보다 &quot;왜 쓰는지 사용자에게 설명할 수 있다&quot;가 기준이다.</p>

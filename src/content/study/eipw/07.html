@@ -1,0 +1,269 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 Q-Net 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>언어의 분류와 기본 요소</h2>
+<p>필기 시험은 C·Java·Python 코드를 읽고 결과를 고르는 문제와 언어 일반 용어를 묻는다. 언어 원리는 lang 과목, 파이썬 기초는 py 과목을 참고한다.</p>
+<table>
+<thead>
+<tr>
+<th>분류</th>
+<th>특징</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>절차적 언어</td>
+<td>순서대로 실행되는 절차(함수)를 중심으로</td>
+<td>C, ALGOL, COBOL, FORTRAN</td>
+</tr>
+<tr>
+<td>객체지향 언어</td>
+<td>객체(데이터 + 동작)와 그 관계를 중심으로</td>
+<td>Java, C++, C#, Smalltalk</td>
+</tr>
+<tr>
+<td>스크립트 언어</td>
+<td>소스를 바로 해석해 실행, 짧은 코드로 빠르게</td>
+<td>Python, JavaScript, PHP, Perl</td>
+</tr>
+<tr>
+<td>선언형 언어</td>
+<td><strong>무엇</strong>을 원하는지 기술(어떻게는 언어가 처리)</td>
+<td>함수형 Haskell·LISP, 논리형 PROLOG, SQL</td>
+</tr>
+</tbody></table>
+<p><strong>컴파일러</strong>는 소스 전체를 미리 기계어(목적 코드)로 번역해 실행이 빠르고, <strong>인터프리터</strong>는 한 줄씩 해석하며 실행해 바로 결과를 볼 수 있지만 느리다. Java 는 바이트코드로 컴파일한 뒤 JVM 이 실행한다.</p>
+<p><strong>식별자</strong>(변수·함수 이름) 규칙은 대부분 비슷하다: 영문자·숫자·밑줄(<code>_</code>)로 만들고, <strong>숫자로 시작할 수 없으며</strong>, 공백·특수 문자는 쓸 수 없고, 예약어(<code>int</code>, <code>for</code>, <code>class</code>)는 쓸 수 없다. 대소문자를 구분한다. C 에서 <code>_count</code>, <code>user1</code> 은 되지만 <code>1user</code>, <code>user-name</code>, <code>int</code> 는 안 된다.</p>
+<p>이름 짓는 <strong>표기법</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>표기법</th>
+<th>모양</th>
+<th>주로 쓰는 곳</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>카멜 표기법</td>
+<td><code>memberCount</code> (첫 단어 소문자, 이후 단어 첫 글자 대문자)</td>
+<td>Java·JS 변수·메서드</td>
+</tr>
+<tr>
+<td>파스칼 표기법</td>
+<td><code>MemberCount</code> (모든 단어 첫 글자 대문자)</td>
+<td>클래스 이름</td>
+</tr>
+<tr>
+<td>스네이크 표기법</td>
+<td><code>member_count</code> (밑줄로 이음)</td>
+<td>Python 변수, DB 칼럼</td>
+</tr>
+<tr>
+<td>헝가리안 표기법</td>
+<td><code>nCount</code>, <code>strName</code> (자료형을 접두어로)</td>
+<td>옛 C/C++ 코드</td>
+</tr>
+</tbody></table>
+<p>C 의 기본 자료형 크기(일반적인 64비트 환경): <code>char</code> 1바이트, <code>short</code> 2, <code>int</code> 4, <code>long</code> 4 또는 8, <code>float</code> 4, <code>double</code> 8 바이트. Java 는 <code>byte</code> 1, <code>short</code> 2, <code>char</code> 2(유니코드), <code>int</code> 4, <code>long</code> 8, <code>float</code> 4, <code>double</code> 8, <code>boolean</code> 으로 플랫폼과 관계없이 고정이다.</p>
+<h2>연산자와 우선순위</h2>
+<p>연산자 우선순위는 대략 다음 순서다(위가 먼저).</p>
+<table>
+<thead>
+<tr>
+<th>순위</th>
+<th>연산자</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>단항: <code>!</code> <code>~</code> <code>++</code> <code>--</code> <code>+</code> <code>-</code>(부호) <code>sizeof</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>산술: <code>*</code> <code>/</code> <code>%</code> → <code>+</code> <code>-</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>시프트: <code>&lt;&lt;</code> <code>&gt;&gt;</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>관계: <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> → 등가: <code>==</code> <code>!=</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>비트: <code>&amp;</code> → <code>^</code> → <code>|</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>논리: <code>&amp;&amp;</code> → <code>||</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>조건(삼항): <code>? :</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td>대입: <code>=</code> <code>+=</code> <code>-=</code> …</td>
+</tr>
+<tr>
+<td>9</td>
+<td>쉼표: <code>,</code></td>
+</tr>
+</tbody></table>
+<p>외우는 법: <strong>단산시관비논조대쉼</strong>. 단항·대입·조건 연산자만 오른쪽에서 왼쪽으로 결합한다.</p>
+<p>자주 틀리는 지점:</p>
+<ul>
+<li><strong>정수 나눗셈</strong>: C·Java 에서 <code>7 / 2</code> 는 3(소수점 버림), <code>7 % 2</code> 는 1. Python 에서는 <code>7 / 2</code> 가 3.5, <code>7 // 2</code> 가 3 이다</li>
+<li><strong>증감 연산자</strong>: <code>++a</code> 는 먼저 증가한 뒤 값을 쓰고(전위), <code>a++</code> 는 값을 먼저 쓰고 나중에 증가한다(후위)</li>
+<li><strong>비트 연산</strong>: <code>5 &amp; 3</code> 은 0101 &amp; 0011 = 0001 → 1, <code>5 | 3</code> 은 0111 → 7, <code>5 ^ 3</code> 은 0110 → 6, <code>~5</code> 는 −6(2의 보수에서 <code>~x = −x − 1</code>), <code>1 &lt;&lt; 3</code> 은 8(왼쪽으로 한 칸마다 ×2), <code>20 &gt;&gt; 2</code> 는 5</li>
+<li><strong>단락 평가</strong>: <code>a &amp;&amp; b</code> 에서 a 가 거짓이면 b 를 계산하지 않고, <code>a || b</code> 에서 a 가 참이면 b 를 계산하지 않는다</li>
+</ul>
+<pre><code class="language-c">int x = 3;
+int y = x++ * 2;  /* y = 6, x = 4 */
+int z = ++x * 2;  /* x = 5, z = 10 */
+</code></pre>
+<p>한 식 안에서 같은 변수를 두 번 바꾸는 코드(<code>a++ + ++a</code>)는 C 에서 결과가 정의되지 않으므로 읽는 문제로도 쓰지 않는다.</p>
+<h2>C 의 제어문, 배열, 포인터</h2>
+<p>반복문 결과를 추적할 때는 변수 값을 표로 적으며 한 바퀴씩 따라가면 실수가 줄어든다.</p>
+<pre><code class="language-c">int sum = 0;
+for (int i = 1; i &lt;= 10; i++) {
+    if (i % 3 == 0) continue;   /* 3, 6, 9 는 건너뜀 */
+    if (i &gt; 8) break;           /* 10 에서 멈춤… 하지만 9 는 이미 건너뛰었다 */
+    sum += i;
+}
+/* sum = 1+2+4+5+7+8 = 27 */
+</code></pre>
+<p><code>switch</code> 는 <code>break</code> 가 없으면 아래 <code>case</code> 로 <strong>계속 내려가 실행된다</strong>(fall-through).</p>
+<pre><code class="language-c">int n = 2, r = 0;
+switch (n) {
+    case 1: r += 1;
+    case 2: r += 2;
+    case 3: r += 3; break;
+    default: r += 10;
+}
+/* r = 5 (case 2 부터 들어가 case 3 까지 실행) */
+</code></pre>
+<p><strong>포인터</strong>는 메모리 주소를 담는 변수다. <code>&amp;x</code> 는 x 의 주소, <code>*p</code> 는 p 가 가리키는 곳의 값이다. 배열 이름은 첫 원소의 주소처럼 쓰여서 <code>arr[i]</code> 와 <code>*(arr + i)</code> 는 같다.</p>
+<pre><code class="language-c">int arr[] = {10, 20, 30, 40};
+int *p = arr;
+printf(&quot;%d\n&quot;, *(p + 2));   /* 30 */
+p++;
+printf(&quot;%d\n&quot;, *p + 1);     /* 21 : *p 는 20, 거기에 1 */
+</code></pre>
+<p>C 문자열은 끝에 널 문자 <code>&#39;\0&#39;</code> 이 붙은 <code>char</code> 배열이다. <code>char s[] = &quot;abc&quot;;</code> 의 크기(<code>sizeof</code>)는 4 바이트, <code>strlen(s)</code> 는 3 이다. 구조체(<code>struct</code>)는 여러 자료형을 묶은 사용자 정의 자료형이며, 구조체 변수는 <code>.</code>, 구조체 포인터는 <code>-&gt;</code> 로 멤버에 접근한다.</p>
+<h2>Java: 클래스와 상속</h2>
+<pre><code class="language-java">class Animal {
+    String sound() { return &quot;...&quot;; }
+    void speak() { System.out.println(sound()); }
+}
+class Dog extends Animal {
+    @Override String sound() { return &quot;멍&quot;; }
+}
+Animal a = new Dog();
+a.speak();   // &quot;멍&quot; — 실제 객체(Dog)의 메서드가 불린다(동적 바인딩)
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>용어</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>오버로딩(Overloading)</td>
+<td>같은 이름, <strong>매개변수의 개수·자료형이 다른</strong> 메서드를 여러 개 정의(반환형만 달라서는 안 됨)</td>
+</tr>
+<tr>
+<td>오버라이딩(Overriding)</td>
+<td>상위 클래스의 메서드를 하위 클래스가 <strong>같은 시그니처로 다시 정의</strong></td>
+</tr>
+<tr>
+<td><code>super</code></td>
+<td>상위 클래스를 가리킴. <code>super()</code> 는 상위 생성자 호출</td>
+</tr>
+<tr>
+<td><code>this</code></td>
+<td>자기 자신 객체</td>
+</tr>
+<tr>
+<td><code>static</code></td>
+<td>객체가 아닌 클래스에 속함 — 모든 객체가 공유</td>
+</tr>
+<tr>
+<td><code>final</code></td>
+<td>변수는 상수, 메서드는 오버라이딩 금지, 클래스는 상속 금지</td>
+</tr>
+<tr>
+<td>추상 클래스</td>
+<td><code>abstract</code> 메서드(몸체 없음)를 가질 수 있고 직접 <code>new</code> 할 수 없음</td>
+</tr>
+<tr>
+<td>인터페이스</td>
+<td>구현할 메서드 목록, <code>implements</code> 로 여러 개 구현 가능(클래스 상속은 하나만)</td>
+</tr>
+</tbody></table>
+<p>접근 제한자는 <code>public</code>(어디서나) &gt; <code>protected</code>(같은 패키지 + 하위 클래스) &gt; <code>default</code>(같은 패키지) &gt; <code>private</code>(같은 클래스)다.</p>
+<p>생성자는 객체를 만들 때 실행되며, 하위 클래스 생성자는 맨 먼저 상위 클래스 생성자를 부른다. 그래서 <code>new Dog()</code> 하면 Animal 생성자 → Dog 생성자 순서로 실행된다.</p>
+<p>예외 처리는 <code>try</code> 안에서 예외가 나면 맞는 <code>catch</code> 로 가고, <code>finally</code> 는 예외가 나든 안 나든 <strong>항상</strong> 실행된다.</p>
+<pre><code class="language-java">try {
+    int r = 10 / 0;              // ArithmeticException
+    System.out.print(&quot;A&quot;);
+} catch (ArithmeticException e) {
+    System.out.print(&quot;B&quot;);
+} finally {
+    System.out.print(&quot;C&quot;);
+}
+// 출력: BC
+</code></pre>
+<h2>Python: 자료형과 슬라이싱</h2>
+<p>Python 은 들여쓰기로 블록을 나누고, 변수 선언 없이 값을 넣으면 자료형이 정해진다.</p>
+<table>
+<thead>
+<tr>
+<th>자료형</th>
+<th>모양</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>리스트</td>
+<td><code>[1, 2, 3]</code></td>
+<td>순서 있음, 수정 가능</td>
+</tr>
+<tr>
+<td>튜플</td>
+<td><code>(1, 2, 3)</code></td>
+<td>순서 있음, <strong>수정 불가</strong></td>
+</tr>
+<tr>
+<td>딕셔너리</td>
+<td><code>{&quot;a&quot;: 1}</code></td>
+<td>키-값, 키로 접근</td>
+</tr>
+<tr>
+<td>집합</td>
+<td><code>{1, 2, 3}</code></td>
+<td>순서 없음, <strong>중복 없음</strong></td>
+</tr>
+<tr>
+<td>문자열</td>
+<td><code>&quot;abc&quot;</code></td>
+<td>수정 불가, 슬라이싱 가능</td>
+</tr>
+</tbody></table>
+<p><strong>슬라이싱</strong> <code>s[시작:끝:간격]</code> 은 시작부터 <strong>끝 바로 앞</strong>까지다. 음수 인덱스는 뒤에서부터 센다(−1 이 마지막).</p>
+<pre><code class="language-python">s = &quot;PYTHON&quot;
+print(s[1:4])    # YTH
+print(s[-2:])    # ON
+print(s[::2])    # PTO
+print(s[::-1])   # NOHTYP
+</code></pre>
+<p>리스트 메서드: <code>append(x)</code> 끝에 하나 추가, <code>extend([..])</code> 여러 개 이어 붙임, <code>insert(i, x)</code> i 자리에 넣음, <code>remove(x)</code> 처음 나오는 x 삭제, <code>pop()</code> 마지막 꺼내 삭제, <code>sort()</code> 제자리 정렬, <code>reverse()</code> 뒤집기, <code>index(x)</code> 위치, <code>count(x)</code> 개수.</p>
+<pre><code class="language-python">a = [1, 2, 3]
+a.append([4, 5])   # [1, 2, 3, [4, 5]] — 리스트 하나가 원소로
+b = [1, 2, 3]
+b.extend([4, 5])   # [1, 2, 3, 4, 5]
+print(len(a), len(b))   # 4 5
+</code></pre>
+<p><code>range(시작, 끝, 간격)</code> 도 끝은 포함하지 않는다. <code>range(1, 10, 3)</code> 은 1, 4, 7 이다. <code>lambda x: x * 2</code> 는 이름 없는 함수이고, <code>map(함수, 리스트)</code> 는 각 원소에 함수를 적용한다. <code>print(&quot;a&quot;, &quot;b&quot;, sep=&quot;-&quot;, end=&quot;!&quot;)</code> 는 <code>a-b!</code> 를 출력한다.</p>

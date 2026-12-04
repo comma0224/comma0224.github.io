@@ -1,0 +1,147 @@
+<h2>그래프를 메모리에 담는 법</h2>
+<p>그래프는 정점(vertex)과 간선(edge)의 모음이다. 수학적 정의는 이산수학에서 다뤘으니 여기서는 <strong>코드가 그래프를 어떻게 들고 있느냐</strong>부터 본다. 표현 방식이 탐색 비용을 정한다.</p>
+<table>
+<thead>
+<tr>
+<th>표현</th>
+<th>메모리</th>
+<th>간선 (u,v) 있는가</th>
+<th>u 의 이웃 전부 훑기</th>
+<th>어울리는 그래프</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>인접 행렬</td>
+<td>O(V²)</td>
+<td>O(1)</td>
+<td>O(V)</td>
+<td>촘촘한(dense) 그래프, V 가 수천 이하</td>
+</tr>
+<tr>
+<td>인접 리스트</td>
+<td>O(V + E)</td>
+<td>O(deg u)</td>
+<td>O(deg u)</td>
+<td>듬성한(sparse) 그래프, 대부분의 실제 그래프</td>
+</tr>
+<tr>
+<td>간선 리스트</td>
+<td>O(E)</td>
+<td>O(E)</td>
+<td>O(E)</td>
+<td>간선을 정렬해 쓰는 크루스칼 등</td>
+</tr>
+</tbody></table>
+<p>인접 리스트로 BFS·DFS 를 하면 모든 정점의 이웃 목록을 한 번씩 훑으므로 합이 O(V + E) 다. 같은 탐색을 인접 행렬로 하면 정점마다 행 하나(V칸)를 다 봐야 해서 O(V²) 이 된다. 정점 10만 개짜리 도로망을 행렬로 잡으면 100억 칸이 필요하므로 실제 그래프는 거의 리스트로 담는다.</p>
+<pre><code class="language-python">from collections import defaultdict
+adj = defaultdict(list)
+for u, v in edges:          # 무방향이면 양쪽에 넣는다
+    adj[u].append(v)
+    adj[v].append(u)
+</code></pre>
+<p>격자(미로·지도)는 따로 그래프를 만들지 않고 좌표 (r, c) 를 정점으로, 상하좌우 네 칸을 이웃으로 보는 <strong>암묵적 그래프</strong>로 다룬다. 방향 배열 <code>dr = [-1, 1, 0, 0]</code>, <code>dc = [0, 0, -1, 1]</code> 로 이웃을 만들고 범위·벽 검사를 한다.</p>
+<h2>너비 우선 탐색(BFS)</h2>
+<p>BFS 는 시작점에서 <strong>가까운 순서대로</strong> 퍼져 나간다. 큐에 넣고 꺼내는 순서가 곧 거리 순서다.</p>
+<pre><code class="language-python">from collections import deque
+def bfs(start):
+    dist = {start: 0}
+    q = deque([start])
+    while q:
+        u = q.popleft()
+        for v in adj[u]:
+            if v not in dist:          # 넣을 때 방문 표시
+                dist[v] = dist[u] + 1
+                q.append(v)
+    return dist
+</code></pre>
+<p>핵심 성질은 큐 안의 정점 거리가 항상 <strong>d 아니면 d+1</strong> 두 값뿐이고 앞쪽이 d 라는 점이다. 그래서 어떤 정점이 처음 발견될 때 붙는 거리가 최단이고, <strong>가중치 없는 그래프의 최단 경로</strong>는 BFS 하나로 풀린다.</p>
+<p>방문 표시는 <strong>큐에 넣을 때</strong> 한다. 꺼낼 때 표시하면 같은 정점이 아직 꺼내지기 전에 여러 이웃에게서 중복으로 들어가 큐가 불어난다(결과는 맞아도 최악에 O(E) 개가 쌓인다).</p>
+<p>경로 자체가 필요하면 <code>parent[v] = u</code> 를 같이 기록해 두었다가 도착점에서 parent 를 거꾸로 따라간다. 시작점이 여럿이면(예: 불이 여러 곳에서 동시에 번짐) 처음에 모두 거리 0 으로 큐에 넣는 <strong>다중 시작점 BFS</strong> 를 한다.</p>
+<p>간선 가중치가 0 과 1 뿐이면 <strong>0-1 BFS</strong> 를 쓴다. 덱을 쓰고, 가중치 0 간선은 앞에(appendleft), 1 간선은 뒤에 넣는다. 큐의 &quot;앞은 d, 뒤는 d+1&quot; 성질이 그대로 유지되므로 다익스트라 없이 O(V + E) 에 최단 거리가 나온다.</p>
+<h2>깊이 우선 탐색(DFS)</h2>
+<p>DFS 는 갈 수 있는 데까지 한 방향으로 깊이 들어갔다가, 막히면 되돌아와(backtrack) 다른 길로 간다. 재귀로 쓰면 호출 스택이, 반복으로 쓰면 명시적 스택이 &quot;되돌아갈 곳&quot; 을 기억한다.</p>
+<pre><code class="language-python">def dfs(u):
+    visited[u] = True
+    for v in adj[u]:
+        if not visited[v]:
+            dfs(v)
+</code></pre>
+<p>재귀 DFS 는 짧지만 깊이가 V 까지 갈 수 있다. 일렬로 이어진 정점 10만 개면 파이썬 기본 재귀 한도(약 1000)를 넘긴다. 이때는 <code>sys.setrecursionlimit</code> 으로 늘리거나 명시적 스택으로 바꾼다. 명시적 스택 버전은 이웃을 넣는 순서 때문에 방문 순서가 재귀판과 다를 수 있으니, 순서가 중요하면 이웃을 거꾸로 넣는다.</p>
+<p>DFS 는 각 정점에 <strong>진입 시각과 종료 시각</strong>을 남긴다. 이 시각들로 간선을 분류할 수 있다.</p>
+<ul>
+<li>트리 간선: 처음 방문하러 내려간 간선</li>
+<li>역방향 간선(back edge): 아직 종료되지 않은 조상으로 가는 간선 — <strong>방향 그래프에서 사이클이 있다는 증거</strong></li>
+<li>순방향·교차 간선: 이미 끝난 정점으로 가는 간선(방향 그래프에서만)</li>
+</ul>
+<p>방향 그래프의 사이클 검사는 정점을 흰색(미방문)·회색(방문 중, 스택 위)·검은색(끝남) 세 색으로 칠하고 <strong>회색 정점을 다시 만나면 사이클</strong>로 판단한다. 방문 여부 하나(참/거짓)만으로는 &quot;이미 끝난 다른 가지&quot;와 &quot;지금 경로 위의 조상&quot;을 구별하지 못한다. 무방향 그래프는 방문한 정점 중 <strong>직전 부모가 아닌</strong> 것을 만나면 사이클이다.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>BFS</th>
+<th>DFS</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>자료구조</td>
+<td>큐</td>
+<td>스택(재귀)</td>
+</tr>
+<tr>
+<td>순서</td>
+<td>가까운 층부터</td>
+<td>한 길로 끝까지</td>
+</tr>
+<tr>
+<td>가중치 없는 최단 거리</td>
+<td>된다</td>
+<td>안 된다</td>
+</tr>
+<tr>
+<td>추가 메모리</td>
+<td>가장 넓은 층 크기</td>
+<td>가장 깊은 경로 길이</td>
+</tr>
+<tr>
+<td>잘 맞는 문제</td>
+<td>최단 거리, 층별 처리</td>
+<td>사이클, 위상 정렬, 연결 요소, 백트래킹</td>
+</tr>
+</tbody></table>
+<h2>연결 요소와 이분 그래프</h2>
+<p>모든 정점을 차례로 보며 아직 방문하지 않은 정점에서 탐색을 시작하면, 시작한 횟수가 <strong>연결 요소의 개수</strong>다. 격자에서 섬의 개수를 세는 문제가 이것이다. 전체 비용은 여전히 O(V + E) 다. 탐색이 한 번 방문한 정점을 다시 시작점으로 쓰지 않기 때문이다.</p>
+<p>이분 그래프 판정은 탐색하면서 이웃을 반대 색으로 칠하고, <strong>같은 색끼리 이어진 간선</strong>이 나오면 실패로 본다. BFS 든 DFS 든 상관없고, 연결 요소가 여럿이면 요소마다 따로 칠한다. 홀수 길이 사이클이 있으면 반드시 같은 색 충돌이 난다.</p>
+<h2>위상 정렬</h2>
+<p>방향 비순환 그래프(DAG)에서 모든 간선 u→v 에 대해 u 가 v 보다 앞에 오도록 정점을 늘어놓는 것이 위상 정렬이다. 선수 과목 순서, 빌드 의존성, 작업 스케줄이 전형적인 예다. 사이클이 있으면 순서를 정할 수 없다.</p>
+<p><strong>칸 알고리즘(Kahn)</strong> 은 진입 차수(indegree)가 0 인 정점을 큐에 넣고, 꺼낼 때마다 그 정점에서 나가는 간선을 지워 진입 차수가 0 이 된 정점을 새로 넣는다.</p>
+<pre><code class="language-python">from collections import deque
+def topo(n, adj):
+    indeg = [0] * n
+    for u in range(n):
+        for v in adj[u]:
+            indeg[v] += 1
+    q = deque(u for u in range(n) if indeg[u] == 0)
+    order = []
+    while q:
+        u = q.popleft()
+        order.append(u)
+        for v in adj[u]:
+            indeg[v] -= 1
+            if indeg[v] == 0:
+                q.append(v)
+    return order if len(order) == n else None   # 모자라면 사이클
+</code></pre>
+<p>꺼낸 정점 수가 n 보다 적으면 남은 정점들이 서로 기다리는 사이클이 있다는 뜻이다. 큐 대신 최소 힙을 쓰면 &quot;가능한 순서 중 사전순으로 가장 앞선 것&quot; 이 나온다.</p>
+<p><strong>DFS 방식</strong>은 각 정점의 탐색이 끝날 때(종료 시각) 리스트에 붙이고 마지막에 뒤집는다. u→v 간선이면 v 가 항상 u 보다 먼저 끝나므로 종료 역순이 위상 순서가 된다.</p>
+<pre><code class="language-mermaid">graph LR
+  A[자료구조] --&gt; C[알고리즘]
+  B[이산수학] --&gt; C
+  C --&gt; D[컴파일러]
+  B --&gt; E[오토마타]
+  E --&gt; D
+</code></pre>
+<p>위 그래프의 위상 순서 하나는 자료구조 → 이산수학 → 알고리즘 → 오토마타 → 컴파일러다. 진입 차수 0 인 정점이 동시에 여럿이면 순서가 하나로 정해지지 않으므로 답이 여러 개일 수 있다.</p>
+<h2>강한 연결 요소</h2>
+<p>방향 그래프에서 서로가 서로에게 갈 수 있는 정점들의 최대 묶음을 강한 연결 요소(SCC)라 한다. 각 SCC 를 점 하나로 줄이면(축약) 남은 그래프는 반드시 DAG 가 되어, 위상 정렬이나 DP 를 그 위에서 할 수 있다.</p>
+<p><strong>코사라주(Kosaraju)</strong> 는 DFS 두 번이다. ① 원래 그래프에서 DFS 를 돌려 종료 순서를 기록한다. ② 간선 방향을 모두 뒤집은 그래프에서, 종료가 늦은 정점부터 DFS 를 시작한다. 한 번의 DFS 가 닿는 정점들이 SCC 하나다. 뒤집는 이유는 다른 SCC 로 새어 나가는 길을 막기 위해서다. <strong>타잔(Tarjan)</strong> 은 DFS 한 번에 각 정점이 닿을 수 있는 가장 이른 진입 시각(low-link)을 계산해, 진입 시각과 low 가 같은 정점을 SCC 의 뿌리로 잡는다. 둘 다 O(V + E) 다.</p>
+<p>같은 low-link 아이디어를 무방향 그래프에 쓰면 <strong>단절점·단절선(다리)</strong> 을 찾는다. 자식 v 의 low 가 부모 u 의 진입 시각보다 크면 u–v 는 지우면 그래프가 끊어지는 다리다. 네트워크에서 한 곳만 끊겨도 통신이 갈리는 지점을 찾을 때 쓴다.</p>

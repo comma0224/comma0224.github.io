@@ -1,0 +1,234 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 시험 범위는 데이터자격검정 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>SQL 의 종류와 자료형</h2>
+<p>SQL 문장은 하는 일에 따라 네 무리로 나눈다.</p>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>명령</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>DDL (정의어)</td>
+<td>CREATE · ALTER · DROP · RENAME · TRUNCATE</td>
+<td>테이블 같은 객체의 구조를 만들고 바꾼다</td>
+</tr>
+<tr>
+<td>DML (조작어)</td>
+<td>SELECT · INSERT · UPDATE · DELETE · MERGE</td>
+<td>데이터를 조회·입력·수정·삭제한다</td>
+</tr>
+<tr>
+<td>DCL (제어어)</td>
+<td>GRANT · REVOKE</td>
+<td>권한을 주고 회수한다</td>
+</tr>
+<tr>
+<td>TCL (트랜잭션 제어어)</td>
+<td>COMMIT · ROLLBACK · SAVEPOINT</td>
+<td>변경을 확정하거나 되돌린다</td>
+</tr>
+</tbody></table>
+<p>SELECT 를 따로 DQL 이라 부르기도 한다. 이 목차는 DDL·DML·SELECT 기본을, DCL·TCL 은 마지막 목차에서 다룬다.</p>
+<p>자주 나오는 자료형(오라클 기준)은 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>자료형</th>
+<th>뜻</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CHAR(n)</td>
+<td>고정 길이 문자</td>
+<td>남는 자리를 공백으로 채운다. &#39;AB&#39; 를 CHAR(4) 에 넣으면 &#39;AB␣␣&#39;</td>
+</tr>
+<tr>
+<td>VARCHAR2(n)</td>
+<td>가변 길이 문자</td>
+<td>넣은 길이만큼만 저장한다</td>
+</tr>
+<tr>
+<td>NUMBER(p, s)</td>
+<td>숫자, 전체 p 자리 중 소수 s 자리</td>
+<td>NUMBER(5,2) 는 최대 999.99</td>
+</tr>
+<tr>
+<td>DATE</td>
+<td>날짜와 시각(초까지)</td>
+<td>표준·다른 DBMS 의 DATETIME 과 비슷</td>
+</tr>
+</tbody></table>
+<p>CHAR 끼리 비교할 때는 짧은 쪽에 공백을 채워 같은 길이로 맞춘 뒤 비교하므로 &#39;AB&#39; 와 &#39;AB &#39; 가 같다. VARCHAR2 가 하나라도 섞이면 공백을 채우지 않고 그대로 비교해 다르다.</p>
+<h2>DDL — 테이블 만들고 바꾸기</h2>
+<pre><code class="language-sql">CREATE TABLE MEMBER (
+  ID       NUMBER(10)    PRIMARY KEY,
+  NAME     VARCHAR2(30)  NOT NULL,
+  EMAIL    VARCHAR2(100) UNIQUE,
+  GRADE    CHAR(1)       DEFAULT &#39;B&#39; CHECK (GRADE IN (&#39;A&#39;,&#39;B&#39;,&#39;C&#39;)),
+  TEAM_ID  NUMBER(10)    REFERENCES TEAM(ID)
+);
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>제약</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>PRIMARY KEY</td>
+<td>테이블당 하나, UNIQUE + NOT NULL. 자동으로 인덱스가 생긴다</td>
+</tr>
+<tr>
+<td>UNIQUE</td>
+<td>중복 불가. NULL 은 여러 개 들어갈 수 있다</td>
+</tr>
+<tr>
+<td>NOT NULL</td>
+<td>NULL 불가. 컬럼 단위로만 지정한다</td>
+</tr>
+<tr>
+<td>CHECK</td>
+<td>넣을 수 있는 값의 조건</td>
+</tr>
+<tr>
+<td>FOREIGN KEY</td>
+<td>다른 테이블의 PK·UNIQUE 를 참조. 값은 NULL 이거나 부모에 있어야 한다</td>
+</tr>
+</tbody></table>
+<p>FK 의 삭제 동작은 <code>ON DELETE CASCADE</code>(자식도 삭제)·<code>ON DELETE SET NULL</code>(자식 FK 를 NULL 로)·기본값(자식이 있으면 부모 삭제 거부, Restrict/No Action)이 있다.</p>
+<p>구조를 바꾸는 문장은 다음과 같다(오라클 기준).</p>
+<pre><code class="language-sql">ALTER TABLE MEMBER ADD (PHONE VARCHAR2(20));      -- 컬럼 추가
+ALTER TABLE MEMBER MODIFY (NAME VARCHAR2(50));    -- 자료형·길이 변경
+ALTER TABLE MEMBER DROP COLUMN PHONE;             -- 컬럼 삭제
+ALTER TABLE MEMBER RENAME COLUMN NAME TO NICK;    -- 컬럼 이름 변경
+ALTER TABLE MEMBER ADD CONSTRAINT MEMBER_UK UNIQUE (EMAIL);
+RENAME MEMBER TO USERS;                           -- 테이블 이름 변경
+</code></pre>
+<p>컬럼 길이를 줄이거나 자료형을 바꾸는 MODIFY 는 이미 들어 있는 데이터와 맞지 않으면 실패한다. NOT NULL 로 바꾸는 것도 NULL 인 행이 있으면 실패한다.</p>
+<p><strong>DELETE · TRUNCATE · DROP</strong> 비교는 단골이다.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>DELETE</th>
+<th>TRUNCATE</th>
+<th>DROP</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>분류</td>
+<td>DML</td>
+<td>DDL</td>
+<td>DDL</td>
+</tr>
+<tr>
+<td>지우는 것</td>
+<td>조건에 맞는 행(WHERE 가능)</td>
+<td>모든 행</td>
+<td>테이블 자체(구조까지)</td>
+</tr>
+<tr>
+<td>구조</td>
+<td>남는다</td>
+<td>남는다</td>
+<td>사라진다</td>
+</tr>
+<tr>
+<td>ROLLBACK</td>
+<td>커밋 전이면 가능</td>
+<td>불가(오라클 기준, DDL 자동 커밋)</td>
+<td>불가(오라클 기준)</td>
+</tr>
+<tr>
+<td>저장 공간</td>
+<td>그대로</td>
+<td>초기화(반납)</td>
+<td>반납</td>
+</tr>
+</tbody></table>
+<p>오라클은 DDL 을 실행하면 바로 앞까지의 트랜잭션을 자동 커밋한다. SQL Server 처럼 DDL 도 트랜잭션 안에서 되돌릴 수 있는 DBMS 도 있다.</p>
+<h2>DML — 넣고 고치고 지우기</h2>
+<pre><code class="language-sql">INSERT INTO MEMBER (ID, NAME) VALUES (1, &#39;하늘&#39;);     -- 나머지 컬럼은 DEFAULT 나 NULL
+INSERT INTO MEMBER VALUES (2, &#39;바다&#39;, NULL, &#39;A&#39;, 10); -- 컬럼 목록 생략 시 모든 컬럼 순서대로
+UPDATE MEMBER SET GRADE = &#39;A&#39; WHERE ID = 1;            -- WHERE 없으면 모든 행
+DELETE FROM MEMBER WHERE ID = 2;                       -- WHERE 없으면 모든 행
+</code></pre>
+<p><strong>MERGE</strong> 는 대상 테이블에 같은 키가 있으면 UPDATE, 없으면 INSERT 를 한 문장으로 한다.</p>
+<pre><code class="language-sql">MERGE INTO MEMBER M
+USING NEW_MEMBER N ON (M.ID = N.ID)
+WHEN MATCHED THEN UPDATE SET M.NAME = N.NAME
+WHEN NOT MATCHED THEN INSERT (ID, NAME) VALUES (N.ID, N.NAME);
+</code></pre>
+<h2>SELECT 와 WHERE</h2>
+<p>SELECT 문은 쓰는 순서와 실행 순서가 다르다.</p>
+<pre><code class="language-text">작성:  SELECT → FROM → WHERE → GROUP BY → HAVING → ORDER BY
+실행:  FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY
+</code></pre>
+<p>그래서 SELECT 에서 붙인 별칭(ALIAS)은 WHERE 에서 쓸 수 없지만 ORDER BY 에서는 쓸 수 있다. <code>DISTINCT</code> 는 결과의 중복 행을 하나로 줄이며, 여러 컬럼에 쓰면 컬럼 조합 전체가 같을 때만 줄인다. 별칭은 <code>AS</code> 를 생략할 수 있고, 공백이나 특수 문자가 있으면 큰따옴표로 감싼다.</p>
+<table>
+<thead>
+<tr>
+<th>연산자</th>
+<th>뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>BETWEEN a AND b</td>
+<td>a 이상 b 이하(양끝 포함)</td>
+<td>SAL BETWEEN 100 AND 200</td>
+</tr>
+<tr>
+<td>IN (목록)</td>
+<td>목록 중 하나와 같음</td>
+<td>DEPT IN (10, 20)</td>
+</tr>
+<tr>
+<td>LIKE</td>
+<td><code>%</code> 0개 이상 아무 글자, <code>_</code> 정확히 한 글자</td>
+<td>NAME LIKE &#39;_하%&#39;</td>
+</tr>
+<tr>
+<td>IS NULL</td>
+<td>NULL 인가(= NULL 은 항상 UNKNOWN)</td>
+<td>BONUS IS NULL</td>
+</tr>
+<tr>
+<td>NOT</td>
+<td>부정</td>
+<td>NOT IN, NOT BETWEEN, IS NOT NULL</td>
+</tr>
+</tbody></table>
+<p>논리 연산자 우선순위는 <strong>NOT &gt; AND &gt; OR</strong> 이다. <code>A OR B AND C</code> 는 <code>A OR (B AND C)</code> 로 계산된다. <code>NOT IN (목록)</code> 의 목록에 NULL 이 있으면 어떤 행도 참이 되지 않는다는 점이 함정으로 자주 나온다.</p>
+<p>문자열 연결은 오라클이 <code>||</code>, SQL Server 가 <code>+</code> 이고, <code>CONCAT(a, b)</code> 은 두 곳 모두 쓴다.</p>
+<h2>ORDER BY 와 행 수 제한</h2>
+<p>ORDER BY 는 기본이 오름차순(ASC)이며 <code>DESC</code> 로 내림차순을 쓴다. 컬럼 이름·별칭·SELECT 목록의 위치 번호(1, 2 …)로 정렬할 수 있고, SELECT 에 없는 컬럼으로도 정렬할 수 있다(GROUP BY·DISTINCT 가 없을 때).</p>
+<p><strong>NULL 의 정렬 위치</strong>는 DBMS 마다 다르다. 오라클은 NULL 을 가장 큰 값으로 보아 오름차순에서 맨 뒤, 내림차순에서 맨 앞에 둔다. SQL Server 는 반대로 가장 작은 값으로 본다. 오라클은 <code>NULLS FIRST</code>·<code>NULLS LAST</code> 로 위치를 바꿀 수 있다.</p>
+<p>행 수 제한도 DBMS 마다 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>DBMS</th>
+<th>문법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>오라클</td>
+<td><code>WHERE ROWNUM &lt;= 3</code> (정렬 전에 번호가 붙음), 12c 부터 <code>FETCH FIRST 3 ROWS ONLY</code></td>
+</tr>
+<tr>
+<td>SQL Server</td>
+<td><code>SELECT TOP (3) …</code></td>
+</tr>
+<tr>
+<td>MySQL·PostgreSQL</td>
+<td><code>LIMIT 3</code></td>
+</tr>
+</tbody></table>
+<p>오라클의 ROWNUM 은 WHERE 단계에서 행을 꺼낼 때마다 1 부터 붙는다. 그래서 <code>ROWNUM = 1</code> 과 <code>ROWNUM &lt;= n</code> 은 되지만 <code>ROWNUM = 2</code> 나 <code>ROWNUM &gt; 1</code> 은 한 행도 나오지 않는다(첫 행이 1 을 받지 못해 버려지고 다음 행이 다시 1 이 된다). 정렬한 뒤 상위 n 개를 원하면 정렬을 인라인 뷰 안에서 먼저 하고 바깥에서 ROWNUM 을 건다.</p>

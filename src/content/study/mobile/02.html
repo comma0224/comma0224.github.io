@@ -1,0 +1,165 @@
+<h2>PWA 를 이루는 세 가지</h2>
+<p>웹 사이트가 PWA 가 되려면 세 가지가 갖춰져야 한다.</p>
+<table>
+<thead>
+<tr>
+<th>요소</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>HTTPS</td>
+<td>서비스 워커는 안전한 출처에서만 등록된다(개발용 <code>localhost</code> 는 예외)</td>
+</tr>
+<tr>
+<td>웹 앱 매니페스트</td>
+<td>앱 이름·아이콘·시작 주소·표시 방식을 적은 JSON 파일</td>
+</tr>
+<tr>
+<td>서비스 워커</td>
+<td>페이지와 네트워크 사이에서 요청을 가로채 캐시·오프라인·푸시를 처리하는 스크립트</td>
+</tr>
+</tbody></table>
+<p>서비스 워커가 무엇인지(설치·활성화·fetch 가로채기)의 원리는 web 과목에서 다뤘다. 이 목차에서는 이미 서비스 워커(<code>sw.js</code>)가 있는 Next.js 사이트를 &quot;설치되는 앱&quot;으로 만드는 데 필요한 것, 그리고 설치된 뒤에 웹 사이트일 때와 달라지는 점을 본다.</p>
+<h2>웹 앱 매니페스트</h2>
+<p>매니페스트는 브라우저에 &quot;이 사이트를 앱으로 설치하면 이렇게 보여 달라&quot;고 알려 주는 파일이다. HTML 머리에서 <code>&lt;link rel=&quot;manifest&quot; href=&quot;/manifest.webmanifest&quot;&gt;</code> 로 연결한다. Next.js App Router 에서는 <code>app/manifest.ts</code> 를 두면 이 파일과 링크를 만들어 준다.</p>
+<pre><code class="language-ts">// app/manifest.ts
+import type { MetadataRoute } from &#39;next&#39;;
+
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    name: &#39;예시 도구 모음&#39;,          // 설치 화면·스플래시에 보이는 긴 이름
+    short_name: &#39;도구&#39;,               // 홈 화면 아이콘 밑의 짧은 이름
+    start_url: &#39;/?source=pwa&#39;,       // 아이콘을 눌렀을 때 여는 주소
+    scope: &#39;/&#39;,                      // 앱으로 취급할 주소 범위
+    display: &#39;standalone&#39;,           // 주소창 없이 앱처럼
+    background_color: &#39;#ffffff&#39;,     // 스플래시 배경
+    theme_color: &#39;#3b6ea5&#39;,          // 상태 표시줄·제목 표시줄 색
+    icons: [
+      { src: &#39;/icons/192.png&#39;, sizes: &#39;192x192&#39;, type: &#39;image/png&#39; },
+      { src: &#39;/icons/512.png&#39;, sizes: &#39;512x512&#39;, type: &#39;image/png&#39; },
+      { src: &#39;/icons/maskable-512.png&#39;, sizes: &#39;512x512&#39;, type: &#39;image/png&#39;, purpose: &#39;maskable&#39; },
+    ],
+  };
+}
+</code></pre>
+<p>중요한 칸을 정리하면 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>칸</th>
+<th>뜻과 주의점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>name</code>·<code>short_name</code></td>
+<td>긴 이름과 아이콘 밑 짧은 이름. 짧은 이름은 잘리지 않게 몇 글자로</td>
+</tr>
+<tr>
+<td><code>start_url</code></td>
+<td>설치된 앱이 처음 여는 주소. 쿼리를 붙이면 앱으로 들어온 방문을 따로 셀 수 있다</td>
+</tr>
+<tr>
+<td><code>scope</code></td>
+<td>이 범위 밖 주소로 가면 앱 창이 아니라 브라우저처럼 보인다</td>
+</tr>
+<tr>
+<td><code>display</code></td>
+<td><code>standalone</code>(앱처럼)·<code>fullscreen</code>(상태 표시줄까지 숨김)·<code>minimal-ui</code>·<code>browser</code></td>
+</tr>
+<tr>
+<td><code>icons</code></td>
+<td>여러 크기를 준다. 흔히 192·512 픽셀을 기본으로 둔다</td>
+</tr>
+<tr>
+<td><code>purpose: &#39;maskable&#39;</code></td>
+<td>운영체제가 원·둥근 사각형 등으로 잘라도 되는 아이콘. 중요한 그림은 가운데 안전 영역에</td>
+</tr>
+<tr>
+<td><code>theme_color</code>·<code>background_color</code></td>
+<td>상단 막대 색과 앱이 뜨는 순간의 배경색</td>
+</tr>
+</tbody></table>
+<p>maskable 아이콘을 따로 두는 이유는 안드로이드가 기기마다 아이콘 모양을 다르게 자르기 때문이다. 일반 아이콘을 그대로 자르면 글자 끝이 잘리거나, 작은 그림이 흰 테두리 안에 떠 보인다.</p>
+<h2>설치되는 조건과 설치 안내</h2>
+<p>브라우저는 매니페스트와 서비스 워커가 갖춰졌는지 보고 설치 메뉴를 연다. 구체적인 조건은 브라우저마다 다르고 바뀌므로 공식 문서(글 쓴 때 2026 기준)를 확인한다. 대체로 다음이 필요하다.</p>
+<ul>
+<li>HTTPS 로 제공될 것</li>
+<li>매니페스트에 이름·아이콘·<code>start_url</code>·<code>display</code> 가 있을 것</li>
+<li>서비스 워커가 등록되어 있을 것(브라우저에 따라 요구 정도가 다름)</li>
+</ul>
+<p>Chromium 계열 브라우저는 설치할 수 있는 상태가 되면 <code>beforeinstallprompt</code> 이벤트를 준다. 이 이벤트를 붙잡아 두었다가, 사용자가 사이트 안의 &quot;앱 설치&quot; 버튼을 눌렀을 때 설치 창을 띄울 수 있다.</p>
+<pre><code class="language-ts">let deferred: any = null;
+window.addEventListener(&#39;beforeinstallprompt&#39;, (e) =&gt; {
+  e.preventDefault();          // 브라우저 기본 안내를 미룬다
+  deferred = e;                // 나중에 버튼에서 쓴다
+  showInstallButton();
+});
+
+async function onInstallClick() {
+  if (!deferred) return;
+  deferred.prompt();
+  const { outcome } = await deferred.userChoice; // &#39;accepted&#39; | &#39;dismissed&#39;
+  deferred = null;
+}
+</code></pre>
+<p>이 이벤트는 표준으로 모든 브라우저에 있지 않다. iOS Safari 에는 없어서, 사용자가 공유 메뉴의 &quot;홈 화면에 추가&quot;를 직접 눌러야 한다. 그래서 iOS 에서는 버튼 대신 &quot;공유 → 홈 화면에 추가&quot; 안내 글을 보여 주는 것이 흔한 처리다. 설치 안내는 첫 화면에서 바로 띄우기보다, 사용자가 서비스를 몇 번 써 본 뒤 알맞은 순간에 보여 주는 편이 거절이 적다.</p>
+<p>이미 설치된 앱으로 열렸는지는 표시 방식 미디어 쿼리로 안다.</p>
+<pre><code class="language-ts">const installed = window.matchMedia(&#39;(display-mode: standalone)&#39;).matches;
+</code></pre>
+<p>설치된 앱 안에서는 &quot;앱 설치&quot; 버튼을 숨기고, 주소창이 없으니 화면 안에 뒤로 가기·새로고침 수단이 있는지도 확인한다.</p>
+<h2>설치된 PWA 에서 달라지는 점</h2>
+<p>설치하면 같은 웹 사이트지만 사용자가 겪는 환경이 바뀐다.</p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>브라우저 탭</th>
+<th>설치된 PWA(standalone)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>주소창·뒤로 버튼</td>
+<td>있음</td>
+<td>없음 — 화면 안에 이동 수단 필요</td>
+</tr>
+<tr>
+<td>새로고침</td>
+<td>버튼·당겨서 새로고침</td>
+<td>기기·브라우저에 따라 없을 수 있음</td>
+</tr>
+<tr>
+<td>외부 링크</td>
+<td>같은 탭</td>
+<td><code>scope</code> 밖이면 브라우저 화면으로 열림</td>
+</tr>
+<tr>
+<td>저장소</td>
+<td>브라우저와 공유</td>
+<td>iOS 에서는 브라우저 탭과 따로 저장되기도 함</td>
+</tr>
+<tr>
+<td>업데이트</td>
+<td>새로고침하면 새 파일</td>
+<td>서비스 워커가 새 버전을 받아도 열린 창은 옛 버전</td>
+</tr>
+</tbody></table>
+<p>마지막 줄이 가장 자주 사고가 나는 부분이다. 서비스 워커는 새 <code>sw.js</code> 를 받으면 &quot;대기&quot;(waiting) 상태로 두고, 옛 서비스 워커가 다스리는 창이 모두 닫혀야 새 것이 활성화된다. 설치된 앱은 사용자가 잘 닫지 않으므로 옛 화면이 며칠씩 남는다.</p>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant P as 열린 앱 화면
+  participant SW as 새 sw.js
+  SW-&gt;&gt;SW: install (새 파일 캐시)
+  SW--&gt;&gt;P: waiting — 옛 서비스 워커가 아직 다스림
+  P-&gt;&gt;SW: 사용자가 &#39;새 버전&#39; 버튼 → skipWaiting 요청
+  SW-&gt;&gt;SW: activate (옛 캐시 정리)
+  SW--&gt;&gt;P: controllerchange → 화면 새로고침
+</code></pre>
+<p>흔한 처리는 대기 중인 새 버전을 발견하면 화면에 &quot;새 버전이 있다&quot; 띠를 보여 주고, 사용자가 누르면 서비스 워커에 <code>skipWaiting()</code> 을 요청한 뒤 <code>controllerchange</code> 이벤트에서 페이지를 새로고침하는 것이다. 사용자 몰래 바로 <code>skipWaiting()</code> 하면 화면이 옛 HTML 을 쥔 채 새 JS 조각을 요청해 깨질 수 있다. 캐시 이름에 버전을 넣고 activate 단계에서 옛 캐시를 지우는 것도 함께 한다.</p>
+<h2>확인 방법</h2>
+<p>PWA 는 휴대폰에 설치해 봐야 문제가 드러나지만, 먼저 데스크톱 개발자 도구에서 많이 걸러 낼 수 있다.</p>
+<ul>
+<li>개발자 도구의 Application(애플리케이션) 패널: 매니페스트가 읽혔는지, 아이콘이 보이는지, 서비스 워커 상태(활성·대기)</li>
+<li>서비스 워커 &quot;Update on reload&quot; 같은 옵션은 개발 중에만 쓰고, 실제 사용자 흐름(대기 → 활성)은 꺼 둔 채 확인</li>
+<li>진짜 기기 확인: 안드로이드 Chrome 과 iOS Safari 에서 각각 설치해 아이콘 모양, 첫 화면, 업데이트, 오프라인을 본다</li>
+</ul>
+<p>iOS 의 PWA 기능(푸시 알림, 저장소 유지 등)은 들어온 시기와 조건이 안드로이드와 다르다. 기능을 기획하기 전에 두 운영체제에서 되는지 먼저 확인한다.</p>

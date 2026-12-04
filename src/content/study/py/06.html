@@ -1,0 +1,127 @@
+<h2>if · elif · else</h2>
+<p>조건문은 <code>if</code>·<code>elif</code>·<code>else</code> 로 쓰고, 조건 뒤에는 콜론, 블록은 들여쓰기다. 위에서부터 차례로 검사해 <strong>처음 참인 블록 하나만</strong> 실행한다. 다른 언어의 <code>else if</code> 는 파이썬에서 <code>elif</code> 다.</p>
+<pre><code class="language-python">size_mb = 12
+if size_mb &gt; 50:
+    print(&quot;너무 크다&quot;)
+elif size_mb &gt; 10:
+    print(&quot;줄이는 게 좋다&quot;)     # 여기만 실행
+elif size_mb &gt; 5:
+    print(&quot;괜찮다&quot;)             # 12 &gt; 5 도 참이지만 이미 앞에서 끝남
+else:
+    print(&quot;작다&quot;)
+</code></pre>
+<p>그래서 조건 순서가 중요하다. 범위를 나눌 때는 넓은 조건을 뒤로 보낸다. 위 코드에서 <code>&gt; 5</code> 를 맨 앞에 두면 12MB 도 &quot;괜찮다&quot;가 된다.</p>
+<p>조건식에는 bool 이 아닌 값도 쓸 수 있고, 2목차의 거짓으로 치는 값 규칙을 따른다(<code>if not files:</code>). 비교는 이어 쓸 수 있어 <code>0 &lt;= x &lt; 100</code> 은 <code>0 &lt;= x and x &lt; 100</code> 과 같다. 값이 여러 후보 중 하나인지는 <code>if ext in (&quot;.png&quot;, &quot;.jpg&quot;):</code> 처럼 <code>in</code> 으로 쓴다. <code>if ext == &quot;.png&quot; or &quot;.jpg&quot;:</code> 는 흔한 실수인데, <code>&quot;.jpg&quot;</code> 자체가 참이라 조건이 늘 참이 된다.</p>
+<p>값 하나를 조건에 따라 고를 때는 <strong>조건 표현식</strong>을 쓴다.</p>
+<pre><code class="language-python">label = &quot;홀수&quot; if n % 2 else &quot;짝수&quot;
+</code></pre>
+<h2>and · or 와 단축 평가</h2>
+<p><code>and</code>·<code>or</code> 는 왼쪽만으로 답이 정해지면 오른쪽을 <strong>계산하지 않는다</strong>(단축 평가). 그리고 결과로 True/False 가 아니라 <strong>마지막으로 계산한 값 자체</strong>를 돌려준다.</p>
+<table>
+<thead>
+<tr>
+<th>식</th>
+<th>결과</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>0 or &quot;기본&quot;</code></td>
+<td><code>&#39;기본&#39;</code></td>
+<td>왼쪽이 거짓이라 오른쪽 값</td>
+</tr>
+<tr>
+<td><code>&quot;값&quot; or &quot;기본&quot;</code></td>
+<td><code>&#39;값&#39;</code></td>
+<td>왼쪽이 참이라 바로 끝</td>
+</tr>
+<tr>
+<td><code>&quot;a&quot; and &quot;b&quot;</code></td>
+<td><code>&#39;b&#39;</code></td>
+<td>둘 다 확인해야 해서 오른쪽 값</td>
+</tr>
+<tr>
+<td><code>0 and 1 / 0</code></td>
+<td><code>0</code></td>
+<td>왼쪽이 거짓이라 나눗셈은 실행 안 됨</td>
+</tr>
+</tbody></table>
+<p>이 성질로 <code>name = arg or &quot;default&quot;</code> 같은 기본값 관용구를 쓴다. 다만 0·빈 문자열처럼 &quot;정상이지만 거짓으로 치는 값&quot;도 기본값으로 바뀐다는 점을 기억한다. 품질 값 <code>0</code> 을 일부러 넘겼는데 <code>quality or 80</code> 이 80 으로 바꾸는 식이다. None 일 때만 바꾸려면 <code>80 if quality is None else quality</code> 로 쓴다.</p>
+<p>단축 평가는 안전 장치로도 쓴다. <code>if user and user[&quot;level&quot;] &gt; 10:</code> 은 user 가 None 이면 뒤를 계산하지 않아 오류가 나지 않는다.</p>
+<h2>for 와 range</h2>
+<p>파이썬의 <code>for</code> 는 숫자를 세는 반복이 아니라 <strong>모음의 원소를 하나씩 꺼내는</strong> 반복이다. 리스트·문자열·딕셔너리·파일·range 처럼 순회 가능한(iterable) 것이면 무엇이든 돈다.</p>
+<pre><code class="language-python">for name in [&quot;a.png&quot;, &quot;b.png&quot;]: ...
+for ch in &quot;abc&quot;: ...
+for line in open(&quot;app.log&quot;, encoding=&quot;utf-8&quot;): ...   # 파일은 줄 단위
+</code></pre>
+<p>숫자를 셀 때는 <code>range(시작, 끝, 간격)</code> 을 쓴다. <strong>끝은 포함하지 않는다</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>식</th>
+<th>나오는 수</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>range(5)</code></td>
+<td>0, 1, 2, 3, 4</td>
+</tr>
+<tr>
+<td><code>range(2, 10, 3)</code></td>
+<td>2, 5, 8</td>
+</tr>
+<tr>
+<td><code>range(5, 0, -2)</code></td>
+<td>5, 3, 1</td>
+</tr>
+<tr>
+<td><code>range(3, 3)</code></td>
+<td>없음</td>
+</tr>
+</tbody></table>
+<p>range 는 수를 미리 만들어 두지 않고 필요할 때 하나씩 내주므로 <code>range(10**9)</code> 도 메모리를 거의 쓰지 않는다. 리스트를 돌며 번호가 필요할 때 <code>for i in range(len(l)):</code> 로 쓰기보다 <code>enumerate</code> 를, 거꾸로 돌 때는 <code>reversed(l)</code> 을 쓴다(4목차).</p>
+<p>반복 변수는 반복이 끝난 뒤에도 남아 마지막 값을 가진다. <code>for i in range(3): pass</code> 다음 <code>print(i)</code> 는 2 다. 반대로 한 번도 돌지 않으면 변수가 만들어지지 않아 NameError 가 날 수 있다.</p>
+<h2>while, break, continue, else</h2>
+<p><code>while</code> 은 조건이 참인 동안 반복한다. 횟수를 모르는 반복에 쓴다. 조건 변수를 바꾸는 것을 잊으면 무한 반복이 된다. 실무에서 흔한 모양은 <code>while True:</code> 로 돌다가 원하는 상황에서 <code>break</code> 로 빠지는 것이다.</p>
+<pre><code class="language-python">import time, urllib.request
+
+for attempt in range(1, 4):           # 최대 3번 시도
+    try:
+        urllib.request.urlopen(&quot;https://example.com/health&quot;, timeout=5)
+        print(&quot;성공&quot;)
+        break                         # 성공하면 반복 끝
+    except OSError:
+        print(f&quot;{attempt}번째 실패, 2초 뒤 다시&quot;)
+        time.sleep(2)
+else:
+    print(&quot;세 번 모두 실패&quot;)           # break 없이 끝났을 때만
+</code></pre>
+<p><code>continue</code> 는 이번 차례의 나머지를 건너뛰고 다음 차례로, <code>break</code> 는 가장 안쪽 반복을 끝낸다. 반복문의 <code>else</code> 는 이름과 달리 &quot;조건이 거짓일 때&quot;가 아니라 <strong>break 없이 끝까지 돌았을 때</strong> 실행된다. 위처럼 &quot;찾지 못했다/모두 실패했다&quot;를 표시할 때 깃발 변수 없이 쓸 수 있다. 낯선 문법이라 읽는 사람을 위해 주석을 달아 두는 편이 좋다.</p>
+<pre><code class="language-mermaid">flowchart TD
+  A[&quot;반복 시작&quot;] --&gt; B{&quot;원소가 남았나?&quot;}
+  B -- &quot;예&quot; --&gt; C[&quot;본문 실행&quot;]
+  C -- &quot;continue&quot; --&gt; B
+  C -- &quot;break&quot; --&gt; E[&quot;반복 다음 줄&quot;]
+  C -- &quot;끝까지&quot; --&gt; B
+  B -- &quot;아니오&quot; --&gt; D[&quot;else 블록&quot;] --&gt; E
+</code></pre>
+<p><code>break</code> 는 한 겹만 빠져나간다. 겹친 반복을 한 번에 끝내려면 반복을 함수로 빼고 <code>return</code> 하는 것이 가장 깔끔하다. 아무것도 하지 않는 블록이 문법상 필요하면 <code>pass</code> 를 쓴다.</p>
+<h2>바다코끼리 연산자와 match</h2>
+<p><code>:=</code> (<strong>바다코끼리 연산자</strong>, walrus)는 식 안에서 값을 이름에 붙이면서 그 값을 쓴다. 같은 계산을 조건과 본문에서 두 번 하지 않게 해 준다.</p>
+<pre><code class="language-python">while (line := f.readline()):
+    handle(line)
+
+if (n := len(errors)) &gt; 10:
+    print(f&quot;오류 {n}개 — 확인 필요&quot;)
+</code></pre>
+<p>3.10 에 들어온 <code>match</code> 는 값의 <strong>모양</strong>에 따라 갈라지는 문장이다. 단순한 값 비교뿐 아니라 리스트·딕셔너리 구조를 풀면서 맞춰 볼 수 있다.</p>
+<pre><code class="language-python">def run(command: str):
+    match command.split():
+        case [&quot;resize&quot;, folder, width]:
+            print(f&quot;{folder} 를 {width} 로&quot;)
+        case [&quot;quit&quot; | &quot;exit&quot;]:
+            print(&quot;끝&quot;)
+        case _:
+            print(&quot;모르는 명령&quot;)
+</code></pre>
+<p><code>case _</code> 는 나머지 전부를 받는다. 다른 언어의 switch 와 달리 다음 case 로 흘러내리지 않으므로 break 가 필요 없다. 주의할 점은 <code>case LIMIT:</code> 처럼 점 없는 이름을 쓰면 상수와 비교하는 것이 아니라 <strong>어떤 값이든 받아 그 이름에 붙이는</strong> 패턴이 된다는 것이다. 상수와 비교하려면 <code>case Config.LIMIT:</code> 처럼 점이 든 이름이나 리터럴을 쓴다. 값 몇 개를 고르는 정도라면 if·elif 나 딕셔너리 조회가 더 간단하다.</p>

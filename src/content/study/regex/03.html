@@ -1,0 +1,164 @@
+<h2>괄호가 하는 두 가지 일</h2>
+<p>괄호 <code>( )</code> 는 두 가지 일을 한다. 하나는 <strong>묶기</strong>다. <code>(ab)+</code> 처럼 여러 글자에 수량자를 붙이거나, <code>^(cat|dog)$</code> 처럼 대안의 범위를 정한다. 다른 하나는 <strong>잡아 두기</strong>(캡처)다. 괄호 안에 맞은 글자를 번호를 붙여 따로 꺼낼 수 있다.</p>
+<pre><code class="language-js">const m = &#39;2026-10-23&#39;.match(/(\d+)-(\d+)-(\d+)/)
+m[0]   // &#39;2026-10-23&#39;  전체 일치
+m[1]   // &#39;2026&#39;
+m[2]   // &#39;10&#39;
+m[3]   // &#39;23&#39;
+</code></pre>
+<p>번호는 <strong>여는 괄호의 순서</strong>로 매긴다. 괄호가 겹쳐 있어도 마찬가지다. <code>((a)b)(c)</code> 에서 1번은 <code>ab</code>, 2번은 <code>a</code>, 3번은 <code>c</code> 다. 0번은 늘 전체 일치다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  P[&quot;( ( a ) b ) ( c )&quot;] --&gt; G1[&quot;1번: 첫 여는 괄호 → ab&quot;]
+  P --&gt; G2[&quot;2번: 둘째 여는 괄호 → a&quot;]
+  P --&gt; G3[&quot;3번: 셋째 여는 괄호 → c&quot;]
+</code></pre>
+<p>잡아 두기에는 두 가지 함정이 있다.</p>
+<ul>
+<li><strong>반복된 그룹은 마지막 것만 남는다.</strong> <code>(\d)+</code> 로 <code>123</code> 을 맞추면 1번 그룹은 <code>3</code> 이다. 반복 전체가 필요하면 <code>(\d+)</code> 처럼 수량자를 괄호 안에 넣는다</li>
+<li><strong>맞지 않은 그룹은 비어 있다.</strong> <code>(x)?</code> 가 건너뛰어지면 JavaScript 는 <code>undefined</code>, Python 은 <code>None</code> 이다. 바꾸기 문자열에서 쓰면 빈 글자가 된다</li>
+</ul>
+<h2>잡지 않는 묶음 <code>(?:…)</code></h2>
+<p>묶기만 필요하고 꺼낼 일이 없으면 <code>(?:…)</code> 를 쓴다. 번호를 차지하지 않으므로 뒤 그룹 번호가 밀리지 않고, 엔진이 저장할 일도 줄어든다.</p>
+<pre><code class="language-js">&#39;2026-10-23&#39;.match(/(\d+)-(?:\d+)-(\d+)/).slice(1)   // [&#39;2026&#39;, &#39;23&#39;]
+</code></pre>
+<p>Python 의 <code>re.findall</code> 은 이 차이가 특히 크다. 그룹이 없으면 전체 일치를, 그룹이 하나면 그 그룹을, 여럿이면 튜플을 모은다.</p>
+<table>
+<thead>
+<tr>
+<th>정규식</th>
+<th><code>re.findall(…, &#39;a1 b2&#39;)</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>[a-z]\d</code></td>
+<td><code>[&#39;a1&#39;, &#39;b2&#39;]</code></td>
+</tr>
+<tr>
+<td><code>([a-z])(\d)</code></td>
+<td><code>[(&#39;a&#39;, &#39;1&#39;), (&#39;b&#39;, &#39;2&#39;)]</code></td>
+</tr>
+<tr>
+<td><code>(?:[a-z])(\d)</code></td>
+<td><code>[&#39;1&#39;, &#39;2&#39;]</code></td>
+</tr>
+</tbody></table>
+<p>그룹을 대안 묶기용으로만 넣었는데 <code>findall</code> 결과가 이상하게 나오면 <code>(?:…)</code> 로 바꾸면 된다. <code>re.split</code> 도 같다. 정규식에 잡는 그룹이 있으면 <strong>구분자도 결과에 끼어 들어간다</strong>. <code>re.split(r&#39;([,;])&#39;, &#39;a,b;c&#39;)</code> 는 <code>[&#39;a&#39;, &#39;,&#39;, &#39;b&#39;, &#39;;&#39;, &#39;c&#39;]</code> 이고, JavaScript <code>split</code> 도 똑같이 동작한다.</p>
+<h2>이름 있는 그룹</h2>
+<p>번호 대신 이름을 붙이면 정규식이 바뀌어도 꺼내는 코드가 깨지지 않는다. 문법은 언어마다 조금 다르다(자세한 비교는 05 목차).</p>
+<table>
+<thead>
+<tr>
+<th>언어</th>
+<th>정의</th>
+<th>꺼내기</th>
+<th>정규식 안 역참조</th>
+<th>바꾸기 문자열</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>JavaScript</td>
+<td><code>(?&lt;y&gt;\d{4})</code></td>
+<td><code>m.groups.y</code></td>
+<td><code>\k&lt;y&gt;</code></td>
+<td><code>$&lt;y&gt;</code></td>
+</tr>
+<tr>
+<td>Python</td>
+<td><code>(?P&lt;y&gt;\d{4})</code></td>
+<td><code>m.group(&#39;y&#39;)</code> · <code>m.groupdict()</code></td>
+<td><code>(?P=y)</code></td>
+<td><code>\g&lt;y&gt;</code></td>
+</tr>
+<tr>
+<td>Java</td>
+<td><code>(?&lt;y&gt;\d{4})</code></td>
+<td><code>m.group(&quot;y&quot;)</code></td>
+<td><code>\k&lt;y&gt;</code></td>
+<td><code>${y}</code></td>
+</tr>
+</tbody></table>
+<p>이름 있는 그룹도 번호를 함께 받는다. JavaScript <code>/(a)(?&lt;n&gt;b)/</code> 의 <code>n</code> 은 2번이기도 하다.</p>
+<h2>역참조 — 앞에서 잡은 것과 같은 글자</h2>
+<p>정규식 안에서 <code>\1</code> 은 &quot;1번 그룹이 잡은 <strong>글자와 같은 글자</strong>&quot; 다. 패턴이 아니라 실제로 잡힌 글자를 다시 찾는다는 점이 핵심이다.</p>
+<table>
+<thead>
+<tr>
+<th>정규식</th>
+<th>찾는 것</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>(\w)\1</code></td>
+<td>같은 글자 두 번</td>
+<td>hello 의 <code>ll</code></td>
+</tr>
+<tr>
+<td><code>\b(\w+) \1\b</code></td>
+<td>같은 낱말이 두 번 이어짐</td>
+<td><code>the the</code></td>
+</tr>
+<tr>
+<td><code>([&#39;&quot;]).*?\1</code></td>
+<td>같은 종류 따옴표로 닫힌 덩어리</td>
+<td><code>&#39;hi&#39;</code>, <code>&quot;it&#39;s&quot;</code></td>
+</tr>
+<tr>
+<td><code>&lt;(\w+)&gt;.*?&lt;/\1&gt;</code></td>
+<td>같은 이름으로 닫힌 태그</td>
+<td><code>&lt;b&gt;x&lt;/b&gt;</code></td>
+</tr>
+</tbody></table>
+<p><code>([&#39;&quot;]).*?\1</code> 은 작은따옴표로 열었으면 작은따옴표로, 큰따옴표로 열었으면 큰따옴표로 닫힌 곳까지다. 그래서 <code>&quot;it&#39;s&quot;</code> 안의 작은따옴표에서 끊기지 않는다. 다만 역참조가 있는 정규식은 이론상 정규 언어를 벗어나며, RE2·Go 같은 백트래킹 없는 엔진은 역참조를 지원하지 않는다.</p>
+<h2>바꾸기에서 그룹 쓰기</h2>
+<p>바꾸기 문자열에서 잡은 그룹을 다시 넣을 수 있다. 표기가 도구마다 다르니 표로 정리해 둔다.</p>
+<table>
+<thead>
+<tr>
+<th>도구</th>
+<th>그룹 n</th>
+<th>전체 일치</th>
+<th>글자 그대로 <code>$</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>JavaScript <code>replace</code></td>
+<td><code>$1</code></td>
+<td><code>$&amp;</code></td>
+<td><code>$$</code></td>
+</tr>
+<tr>
+<td>Python <code>re.sub</code></td>
+<td><code>\1</code> · <code>\g&lt;1&gt;</code></td>
+<td><code>\g&lt;0&gt;</code></td>
+<td>그대로 <code>$</code></td>
+</tr>
+<tr>
+<td>Java <code>replaceAll</code></td>
+<td><code>$1</code></td>
+<td><code>$0</code></td>
+<td><code>\$</code></td>
+</tr>
+<tr>
+<td>sed</td>
+<td><code>\1</code></td>
+<td><code>&amp;</code></td>
+<td>그대로 <code>$</code></td>
+</tr>
+</tbody></table>
+<pre><code class="language-python">re.sub(r&#39;(\d+)-(\d+)-(\d+)&#39;, r&#39;\3/\2/\1&#39;, &#39;2026-10-23&#39;)   # &#39;23/10/2026&#39;
+</code></pre>
+<pre><code class="language-bash">echo &#39;John Smith&#39; | sed -E &#39;s/(\w+) (\w+)/\2, \1/&#39;   # Smith, John
+</code></pre>
+<p>몇 가지 함정이 있다. Python 에서 그룹 1 뒤에 숫자 0 을 붙이려고 <code>\10</code> 이라 쓰면 10번 그룹으로 읽혀 오류가 난다. <code>\g&lt;1&gt;0</code> 으로 경계를 밝힌다. JavaScript 는 10번 그룹이 없으면 <code>$10</code> 을 <code>$1</code> 과 <code>0</code> 으로 읽는다. 또 JavaScript 는 <strong>글자 그대로의 문자열로 바꿀 때도</strong> <code>$&amp;</code> 같은 특수 표기를 해석한다. 사용자 입력을 바꾸기 문자열로 넣을 때는 함수로 넘기면 안전하다. 함수가 돌려준 값은 해석하지 않는다.</p>
+<pre><code class="language-js">&#39;1 2 3&#39;.replace(/\d/g, d =&gt; d * 2)       // &#39;2 4 6&#39;
+&#39;x&#39;.replaceAll(&#39;x&#39;, () =&gt; &#39;$&amp;&#39;)          // &#39;$&amp;&#39;  함수 반환값은 그대로
+</code></pre>
+<h2>JavaScript 에서 여러 일치를 다루는 법</h2>
+<p>JavaScript 의 <code>match</code> 는 <code>g</code> 가 있으면 <strong>전체 일치만</strong> 모은 배열을 주고 그룹은 버린다. 모든 일치의 그룹이 필요하면 <code>matchAll</code> 을 쓴다.</p>
+<pre><code class="language-js">&#39;a1 b2&#39;.match(/([a-z])(\d)/g)                 // [&#39;a1&#39;, &#39;b2&#39;]  그룹 없음
+for (const m of &#39;a1 b2&#39;.matchAll(/([a-z])(\d)/g)) {
+  console.log(m[1], m[2], m.index)            // a 1 0 / b 2 3
+}
+</code></pre>
+<p><code>g</code>(또는 <code>y</code>) 정규식 객체는 <code>lastIndex</code> 에 다음 검색 자리를 기억한다. 그래서 같은 객체로 <code>test</code> 를 거듭 부르면 <code>true, false, true</code> 처럼 번갈아 나온다. 두 번째 <code>test</code> 는 1번 자리부터 찾다가 실패하고 <code>lastIndex</code> 를 0 으로 되돌리기 때문이다. 검사용 정규식에는 <code>g</code> 를 붙이지 않는다.</p>

@@ -1,0 +1,180 @@
+<h2>점화식이란 무엇인가</h2>
+<p><strong>점화식</strong>(recurrence relation)은 수열의 항을 앞 항들로 정의하는 식이다. 피보나치 수열 F(n) = F(n−1) + F(n−2), F(0) = 0, F(1) = 1 이 대표적이다. 앞 항을 참조하는 <strong>재귀 부분</strong>과 시작값을 주는 <strong>초기 조건</strong> 두 부분으로 이루어지며, 초기 조건이 없으면 수열이 정해지지 않는다.</p>
+<p>점화식은 재귀 함수와 구조가 같아서 컴퓨터과학 곳곳에 나타난다. 재귀 알고리즘의 실행 시간을 적으면 바로 점화식이 되고, 동적 계획법의 상태 전이도 점화식이다. 예금의 복리(aₙ = 1.05·aₙ₋₁), 하노이 탑 이동 횟수(H(n) = 2H(n−1) + 1), 정렬된 두 배열을 합치는 병합 정렬의 비교 횟수(T(n) = 2T(n/2) + n)가 모두 점화식으로 적힌다.</p>
+<pre><code class="language-python">def hanoi(n):                   # H(n) = 2·H(n−1) + 1, H(1) = 1
+    if n == 1:
+        return 1
+    return 2 * hanoi(n - 1) + 1
+
+[hanoi(n) for n in range(1, 8)]   # 1, 3, 7, 15, 31, 63, 127 → 2ⁿ − 1
+</code></pre>
+<p>점화식을 <strong>푼다</strong>는 것은 앞 항을 참조하지 않고 n 만으로 항을 적는 <strong>닫힌 형식</strong>(closed form)을 찾는 것이다. H(n) = 2ⁿ − 1 이 그 예다. 닫힌 형식이 있으면 n 번째 항을 O(1) 에 구하고, 알고리즘이라면 복잡도를 바로 읽을 수 있다.</p>
+<h2>점화식 푸는 방법</h2>
+<p><strong>반복 대입(펼치기)</strong>: 식을 자기 자신에 거듭 대입해 규칙을 찾고 귀납법으로 확인한다.</p>
+<blockquote>
+<p>H(n) = 2H(n−1) + 1 = 2(2H(n−2) + 1) + 1 = 4H(n−2) + 3 = 8H(n−3) + 7 = … = 2ᵏH(n−k) + (2ᵏ − 1)
+k = n − 1 에서 H(n) = 2ⁿ⁻¹·1 + 2ⁿ⁻¹ − 1 = 2ⁿ − 1</p>
+</blockquote>
+<p><strong>특성 방정식</strong>: aₙ = c₁aₙ₋₁ + c₂aₙ₋₂ 꼴(선형 동차)은 aₙ = rⁿ 을 대입해 r² = c₁r + c₂ 를 푼다. 두 근 r₁, r₂ 가 다르면 일반해는 aₙ = αr₁ⁿ + βr₂ⁿ 이고 초기 조건으로 α, β 를 정한다. 피보나치의 특성 방정식 r² = r + 1 의 근은 φ = (1+√5)/2 ≈ 1.618 과 (1−√5)/2 ≈ −0.618 이고, 그래서 F(n) 은 φⁿ/√5 에 가장 가까운 정수다 — 피보나치가 <strong>지수적으로</strong> 자라며 단순 재귀 피보나치의 호출 수가 지수 시간인 이유다.</p>
+<p><strong>선형 비동차</strong>(상수항 등이 붙은 꼴): 동차 부분의 해에 특수해를 더한다. H(n) = 2H(n−1) + 1 은 동차해 α·2ⁿ 에 특수해 −1 을 더해 2ⁿ − 1 이 된다.</p>
+<table>
+<thead>
+<tr>
+<th>점화식</th>
+<th>닫힌 형식</th>
+<th>모양</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>aₙ = aₙ₋₁ + d</td>
+<td>a₀ + nd</td>
+<td>등차, 선형</td>
+</tr>
+<tr>
+<td>aₙ = r·aₙ₋₁</td>
+<td>a₀·rⁿ</td>
+<td>등비, 지수</td>
+</tr>
+<tr>
+<td>aₙ = aₙ₋₁ + n</td>
+<td>n(n+1)/2 + a₀</td>
+<td>제곱</td>
+</tr>
+<tr>
+<td>aₙ = 2aₙ₋₁ + 1</td>
+<td>2ⁿ − 1 (a₁ = 1)</td>
+<td>지수</td>
+</tr>
+<tr>
+<td>aₙ = aₙ₋₁ + aₙ₋₂</td>
+<td>≈ φⁿ/√5</td>
+<td>지수 (밑 1.618)</td>
+</tr>
+</tbody></table>
+<h2>분할 정복 점화식과 마스터 정리</h2>
+<p>입력을 쪼개 재귀 호출하는 알고리즘의 시간은 <strong>T(n) = a·T(n/b) + f(n)</strong> 꼴이다. a 는 부분 문제 수, n/b 는 부분 문제 크기, f(n) 은 쪼개고 합치는 비용이다. <strong>마스터 정리</strong>는 nˡᵒᵍᵇᵃ(재귀 트리의 잎 수)와 f(n)(뿌리의 일)을 비교해 답을 준다.</p>
+<table>
+<thead>
+<tr>
+<th>경우</th>
+<th>조건</th>
+<th>결과</th>
+<th>직관</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>f(n) 이 nˡᵒᵍᵇᵃ 보다 다항적으로 작음</td>
+<td>Θ(nˡᵒᵍᵇᵃ)</td>
+<td>잎이 일을 지배</td>
+</tr>
+<tr>
+<td>2</td>
+<td>f(n) = Θ(nˡᵒᵍᵇᵃ)</td>
+<td>Θ(nˡᵒᵍᵇᵃ · log n)</td>
+<td>모든 층이 같은 일</td>
+</tr>
+<tr>
+<td>3</td>
+<td>f(n) 이 nˡᵒᵍᵇᵃ 보다 다항적으로 큼</td>
+<td>Θ(f(n))</td>
+<td>뿌리가 일을 지배</td>
+</tr>
+</tbody></table>
+<ul>
+<li>병합 정렬 T(n) = 2T(n/2) + n: nˡᵒᵍ₂² = n = f(n) → 경우 2 → <strong>Θ(n log n)</strong></li>
+<li>이분 탐색 T(n) = T(n/2) + 1: n⁰ = 1 = f(n) → 경우 2 → <strong>Θ(log n)</strong></li>
+<li>단순 행렬 곱 분할 T(n) = 8T(n/2) + n²: nˡᵒᵍ₂⁸ = n³ &gt; n² → 경우 1 → <strong>Θ(n³)</strong></li>
+<li>슈트라센 T(n) = 7T(n/2) + n²: nˡᵒᵍ₂⁷ ≈ n^2.81 → 경우 1 → <strong>Θ(n^2.81)</strong></li>
+<li>T(n) = 2T(n/2) + n²: n¹ &lt; n² → 경우 3 → <strong>Θ(n²)</strong></li>
+</ul>
+<pre><code class="language-mermaid">graph TD
+  R[&quot;n (뿌리: f(n) 만큼 일)&quot;] --&gt; A[&quot;n/2&quot;] &amp; B[&quot;n/2&quot;]
+  A --&gt; A1[&quot;n/4&quot;] &amp; A2[&quot;n/4&quot;]
+  B --&gt; B1[&quot;n/4&quot;] &amp; B2[&quot;n/4&quot;]
+  A1 --&gt; L[&quot;… 깊이 log₂n, 잎 n 개&quot;]
+</code></pre>
+<p>재귀 트리로 보면 층마다 하는 일을 더하는 것이다. 병합 정렬은 층마다 총 n 의 일을 하고 층이 log n 개라 n log n 이다. 마스터 정리는 이 합을 공식으로 만든 것이며, 세 경우 사이에 끼는 식(예: f(n) = n log n 과 n 비교)에는 적용되지 않는다.</p>
+<p><strong>빼기 꼴</strong> T(n) = T(n−1) + f(n) 은 분할 정복이 아니라 <strong>선형 재귀</strong>다. T(n) = T(n−1) + 1 은 Θ(n), T(n) = T(n−1) + n 은 Θ(n²), T(n) = 2T(n−1) + 1 은 Θ(2ⁿ) 이다. 재귀가 입력을 하나씩만 줄이면 깊이가 n 이 되어 효율이 급격히 나빠진다.</p>
+<h2>점근 표기: O, Ω, Θ</h2>
+<p>함수가 n 이 커질 때 어떻게 자라는지를 <strong>상수 배와 작은 항을 무시하고</strong> 적는 것이 점근 표기다.</p>
+<table>
+<thead>
+<tr>
+<th>표기</th>
+<th>정의</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>f(n) = O(g(n))</td>
+<td>어떤 c, n₀ 에 대해 n ≥ n₀ 이면 f(n) ≤ c·g(n)</td>
+<td>g 가 <strong>상한</strong></td>
+</tr>
+<tr>
+<td>f(n) = Ω(g(n))</td>
+<td>어떤 c, n₀ 에 대해 n ≥ n₀ 이면 f(n) ≥ c·g(n)</td>
+<td>g 가 <strong>하한</strong></td>
+</tr>
+<tr>
+<td>f(n) = Θ(g(n))</td>
+<td>O 이면서 Ω</td>
+<td>같은 속도로 자람</td>
+</tr>
+</tbody></table>
+<p>3n² + 100n = O(n²) 이고 동시에 Ω(n²), 따라서 Θ(n²) 다. 정의상 3n² + 100n = O(n³) 도 <strong>참</strong>이다(상한이 느슨할 뿐). &quot;빅오는 최악의 경우&quot;라는 말은 부정확하다 — 빅오는 함수의 상한이고, 최악·평균·최선은 <strong>어떤 입력</strong>을 보느냐의 문제라서 별개다. 최선의 경우 시간을 O 로 적을 수도, 최악의 경우 시간을 Θ 로 적을 수도 있다.</p>
+<p>증가 속도 순서는 다음과 같다. 왼쪽이 더 느리게(좋게) 자란다.</p>
+<p>1 &lt; log n &lt; √n &lt; n &lt; n log n &lt; n² &lt; n³ &lt; 2ⁿ &lt; n! &lt; nⁿ</p>
+<ul>
+<li><strong>로그의 밑은 무시</strong>한다: log₂n = log₁₀n / log₁₀2 로 상수 배 차이다. 그래서 그냥 log n 이라 쓴다</li>
+<li><strong>다항식은 최고차항</strong>만 남는다. 지수의 밑은 무시하지 못한다: 2ⁿ 과 3ⁿ 은 다르다(3ⁿ/2ⁿ = 1.5ⁿ 로 발산)</li>
+<li>log n 은 어떤 양의 거듭제곱 nᵉ 보다도 느리게 자란다. (log n)¹⁰⁰ 도 결국 n^0.01 에 진다</li>
+<li>n log n 과 n^1.5 사이: n log n 이 더 느리다. log n &lt; √n 이기 때문</li>
+</ul>
+<p>두 함수를 비교할 때는 <strong>비율의 극한</strong> f(n)/g(n) 을 본다. 0 으로 가면 f 가 작고, 상수로 가면 Θ, 무한대면 f 가 크다. 로피탈이나 로그를 취해 비교하면 대부분 정리된다. 2ⁿ 과 n¹⁰⁰: 로그를 취하면 n·log 2 와 100·log n 이고 앞이 훨씬 빠르게 자라므로 2ⁿ 이 크다.</p>
+<h2>합과 근사</h2>
+<p>알고리즘 분석에서 반복문의 총 횟수는 <strong>합</strong>이 된다. 몇 가지 합의 크기를 외워 두면 복잡도를 바로 읽는다.</p>
+<table>
+<thead>
+<tr>
+<th>합</th>
+<th>값</th>
+<th>크기</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1 + 2 + … + n</td>
+<td>n(n+1)/2</td>
+<td>Θ(n²)</td>
+</tr>
+<tr>
+<td>1² + 2² + … + n²</td>
+<td>n(n+1)(2n+1)/6</td>
+<td>Θ(n³)</td>
+</tr>
+<tr>
+<td>1 + 2 + 4 + … + 2ᵏ</td>
+<td>2ᵏ⁺¹ − 1</td>
+<td>Θ(2ᵏ) — 마지막 항의 2배</td>
+</tr>
+<tr>
+<td>1 + 1/2 + 1/3 + … + 1/n (조화수 Hₙ)</td>
+<td>≈ ln n + 0.577</td>
+<td>Θ(log n)</td>
+</tr>
+<tr>
+<td>n + n/2 + n/4 + …</td>
+<td>&lt; 2n</td>
+<td>Θ(n)</td>
+</tr>
+</tbody></table>
+<pre><code class="language-python">for i in range(n):              # i 가 0..n−1
+    for j in range(i):          # 안쪽은 i 번 → 총 0 + 1 + … + (n−1) = n(n−1)/2 → Θ(n²)
+        work()
+
+i = 1
+while i &lt; n:                    # i 가 1, 2, 4, … → log₂n 번
+    i *= 2
+</code></pre>
+<p>등비수열의 합이 <strong>마지막 항의 상수 배</strong>라는 사실은 중요하다. 동적 배열(ArrayList·vector)이 꽉 찰 때마다 두 배로 늘리면 복사 총량이 n + n/2 + n/4 + … &lt; 2n 이라 삽입 n 번의 총비용이 Θ(n), 즉 <strong>분할 상환</strong> O(1) 이다. 매번 1 칸씩 늘리면 1 + 2 + … + n = Θ(n²) 가 된다.</p>
+<p>조화수 Hₙ ≈ ln n 은 에라토스테네스의 체(Σ n/p ≈ n log log n), 퀵 정렬의 평균 비교 횟수(≈ 2n ln n), 쿠폰 수집 문제(n 종류를 모두 모으는 기대 뽑기 수 ≈ n ln n) 등 여기저기서 나온다. <strong>스털링 근사</strong> log(n!) = Θ(n log n) 은 비교 정렬의 하한 Ω(n log n) 을 증명할 때 쓴다 — n! 가지 순열을 구별하려면 log₂(n!) 번 비교가 필요하기 때문이다.</p>

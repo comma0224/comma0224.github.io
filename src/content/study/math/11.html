@@ -1,0 +1,293 @@
+<h2>불 대수의 정의</h2>
+<p><strong>불 대수</strong>(Boolean algebra)는 값이 0 과 1 두 개뿐인 대수 체계다. 19 세기에 조지 불이 논리 추론을 계산처럼 다루려고 만들었고, 20 세기에 섀넌이 스위치 회로를 이 대수로 분석할 수 있음을 보이면서 디지털 회로 설계의 수학적 바탕이 되었다. 1 장의 명제 논리에서 참·거짓을 1·0 으로, ∧·∨·¬ 을 곱·합·보수로 바꿔 적은 것이라고 볼 수 있다.</p>
+<table>
+<thead>
+<tr>
+<th>연산</th>
+<th>기호</th>
+<th>논리</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>곱(AND)</td>
+<td>x·y 또는 xy</td>
+<td>x ∧ y</td>
+<td>둘 다 1 일 때만 1</td>
+</tr>
+<tr>
+<td>합(OR)</td>
+<td>x + y</td>
+<td>x ∨ y</td>
+<td>하나라도 1 이면 1</td>
+</tr>
+<tr>
+<td>보수(NOT)</td>
+<td>x&#39; 또는 x̄</td>
+<td>¬x</td>
+<td>0 ↔ 1</td>
+</tr>
+</tbody></table>
+<p>여기서 + 는 보통 덧셈이 아니다. 1 + 1 = 1 이다. 연산 우선순위는 보수 &gt; 곱 &gt; 합 순이라 xy + z&#39; 는 (x·y) + (z&#39;) 로 읽는다.</p>
+<p>불 대수의 기본 법칙은 다음과 같다. 대부분 보통 대수와 닮았지만, 굵게 표시한 것은 보통 대수에 없는 불 대수만의 성질이다.</p>
+<table>
+<thead>
+<tr>
+<th>법칙</th>
+<th>곱 꼴</th>
+<th>합 꼴</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>항등</td>
+<td>x·1 = x</td>
+<td>x + 0 = x</td>
+</tr>
+<tr>
+<td>지배(소멸)</td>
+<td>x·0 = 0</td>
+<td><strong>x + 1 = 1</strong></td>
+</tr>
+<tr>
+<td>멱등</td>
+<td><strong>x·x = x</strong></td>
+<td><strong>x + x = x</strong></td>
+</tr>
+<tr>
+<td>보수</td>
+<td>x·x&#39; = 0</td>
+<td>x + x&#39; = 1</td>
+</tr>
+<tr>
+<td>이중 보수</td>
+<td>(x&#39;)&#39; = x</td>
+<td></td>
+</tr>
+<tr>
+<td>교환·결합</td>
+<td>xy = yx, (xy)z = x(yz)</td>
+<td>x + y = y + x 등</td>
+</tr>
+<tr>
+<td>분배</td>
+<td>x(y + z) = xy + xz</td>
+<td><strong>x + yz = (x + y)(x + z)</strong></td>
+</tr>
+<tr>
+<td>흡수</td>
+<td><strong>x(x + y) = x</strong></td>
+<td><strong>x + xy = x</strong></td>
+</tr>
+<tr>
+<td>드모르간</td>
+<td>(xy)&#39; = x&#39; + y&#39;</td>
+<td>(x + y)&#39; = x&#39;y&#39;</td>
+</tr>
+</tbody></table>
+<p>합에 대한 분배 법칙 x + yz = (x + y)(x + z) 는 보통 수에서는 틀리지만 불 대수에서는 성립한다. 오른쪽을 전개하면 x + xz + xy + yz 이고, 흡수 법칙으로 x + xz + xy = x 가 되기 때문이다.</p>
+<p>이 법칙들은 모두 <strong>진리표</strong>로 증명할 수 있다. 변수가 n 개면 경우가 2ⁿ 개뿐이므로 모든 경우를 확인하면 된다. 이것이 불 대수가 &quot;계산&quot;으로 증명할 수 있는 체계인 이유다.</p>
+<h2>쌍대성과 법칙 다루기</h2>
+<p>위 표에서 곱 꼴과 합 꼴은 서로 짝을 이룬다. 어떤 등식에서 <strong>·와 +, 0 과 1 을 동시에 맞바꾼</strong> 식을 <strong>쌍대</strong>(dual)라 하며, <strong>쌍대성 원리</strong>는 &quot;불 대수에서 성립하는 등식의 쌍대도 성립한다&quot;고 말한다. 공리 자체가 쌍으로 주어졌으므로, 한쪽 증명의 모든 단계를 쌍대로 바꾸면 다른 쪽 증명이 된다. 그래서 법칙을 반만 증명해도 나머지 반을 얻는다.</p>
+<p>쌍대를 만들 때 변수와 보수(′)는 그대로 둔다는 점에 주의한다. x + x&#39;y = x + y 의 쌍대는 x(x&#39; + y) = xy 이다. 보수까지 뒤집는 것은 쌍대가 아니라 드모르간 법칙으로 식 전체의 <strong>보수</strong>를 구하는 것이다.</p>
+<table>
+<thead>
+<tr>
+<th>원래 식</th>
+<th>쌍대</th>
+<th>보수</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>x + 0 = x</td>
+<td>x·1 = x</td>
+<td>—</td>
+</tr>
+<tr>
+<td>x + yz</td>
+<td>x(y + z)</td>
+<td>x&#39;(y&#39; + z&#39;)</td>
+</tr>
+<tr>
+<td>xy + x&#39;z</td>
+<td>(x + y)(x&#39; + z)</td>
+<td>(x&#39; + y&#39;)(x + z&#39;)</td>
+</tr>
+</tbody></table>
+<p>법칙을 써서 식을 간단히 하는 예를 보자.</p>
+<pre><code class="language-text">F = xy + xy&#39; + x&#39;y
+  = x(y + y&#39;) + x&#39;y        분배
+  = x·1 + x&#39;y              보수 법칙
+  = x + x&#39;y                항등
+  = (x + x&#39;)(x + y)        합에 대한 분배
+  = x + y                  보수·항등
+</code></pre>
+<p>세 항짜리 식이 OR 하나가 되었다. 회로로 보면 게이트 여러 개가 게이트 하나로 줄어든 것이다. 식을 간단히 하는 것이 곧 회로를 작고 빠르게 만드는 일이다.</p>
+<h2>불 함수와 표준형</h2>
+<p>n 개의 0/1 입력을 받아 0/1 하나를 내는 함수를 <strong>불 함수</strong>라 한다. 입력 조합이 2ⁿ 가지이고 각 조합에 출력 0 또는 1 을 고르므로, n 변수 불 함수는 모두 <strong>2^(2ⁿ) 개</strong>다. 2 변수면 16 개, 3 변수면 256 개다. 2 변수 함수 16 개에는 AND·OR·XOR·NAND·NOR·XNOR·함의(→) 와 상수 0·1, 그리고 x, y, x&#39;, y&#39; 그대로를 내는 함수들이 포함된다.</p>
+<p>진리표가 주어지면 그 함수를 나타내는 식을 기계적으로 만들 수 있다.</p>
+<ul>
+<li><strong>최소항</strong>(minterm)은 모든 변수가 원래 꼴이나 보수 꼴로 한 번씩 들어간 곱이다. 정확히 한 입력 조합에서만 1 이 된다. x=1, y=0, z=1 이면 xy&#39;z 이다.</li>
+<li><strong>최대항</strong>(maxterm)은 모든 변수가 한 번씩 들어간 합이다. 정확히 한 입력 조합에서만 0 이 된다. x=1, y=0, z=1 에서 0 이 되는 것은 x&#39; + y + z&#39; 이다.</li>
+<li><strong>곱의 합 표준형</strong>(SOP, 선언 표준형 DNF)은 출력이 1 인 행의 최소항을 모두 더한 것이다.</li>
+<li><strong>합의 곱 표준형</strong>(POS, 연언 표준형 CNF)은 출력이 0 인 행의 최대항을 모두 곱한 것이다.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>x</th>
+<th>y</th>
+<th>z</th>
+<th>F</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>0</td>
+<td>0</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr>
+<td>0</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>0</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+</tr>
+<tr>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+<td>1</td>
+</tr>
+<tr>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+</tr>
+</tbody></table>
+<p>이 표는 &quot;셋 중 둘 이상이 1&quot;인 <strong>다수결 함수</strong>다. SOP 는 F = x&#39;yz + xy&#39;z + xyz&#39; + xyz 이고, 줄여 쓰면 Σm(3, 5, 6, 7) 이다(행 번호를 2 진수로 읽은 최소항 번호). 간단히 하면 F = xy + yz + xz 가 된다.</p>
+<p>모든 불 함수는 SOP 로 적을 수 있다는 사실이 중요하다. 진리표의 1 인 행마다 최소항을 하나씩 더하면 되기 때문이다. 이것은 곧 <strong>AND·OR·NOT 세 가지만으로 어떤 불 함수든 만들 수 있다</strong>는 뜻이다. 이런 연산 집합을 <strong>함수적으로 완전</strong>(functionally complete)하다고 한다.</p>
+<h2>함수적 완전성과 NAND</h2>
+<p>드모르간 법칙으로 x + y = (x&#39;y&#39;)&#39; 이므로 OR 은 AND 와 NOT 으로 만들 수 있다. 그래서 {AND, NOT} 만으로도 완전하고, 쌍대로 {OR, NOT} 도 완전하다.</p>
+<p>더 나아가 <strong>NAND 하나만으로</strong> 완전하다. NAND(x, y) = (xy)&#39; 이다.</p>
+<table>
+<thead>
+<tr>
+<th>만들 것</th>
+<th>NAND 로 쓴 식</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>NOT x</td>
+<td>NAND(x, x) = (xx)&#39; = x&#39;</td>
+</tr>
+<tr>
+<td>x AND y</td>
+<td>NAND(NAND(x,y), NAND(x,y)) = ((xy)&#39;)&#39; = xy</td>
+</tr>
+<tr>
+<td>x OR y</td>
+<td>NAND(NAND(x,x), NAND(y,y)) = (x&#39;y&#39;)&#39; = x + y</td>
+</tr>
+</tbody></table>
+<p>NOR 도 쌍대 논리로 혼자서 완전하다. 반면 {AND, OR} 은 완전하지 않다. AND 와 OR 로만 만든 식은 <strong>단조</strong>(입력 하나를 0 에서 1 로 올려도 출력이 1 에서 0 으로 내려가지 않음)여서, 단조가 아닌 NOT 을 만들 수 없기 때문이다. 같은 이유로 입력이 모두 0 일 때 출력이 1 이 되는 함수도 만들 수 없다. {XOR} 만으로도 완전하지 않다. XOR 로만 만든 식은 입력이 모두 0 이면 0 을 내므로 NOT 을 만들 수 없다.</p>
+<p>함수적 완전성은 실제 칩 제조에서 의미가 있다. CMOS 공정에서 NAND 게이트는 트랜지스터 4 개로 만들 수 있어 작고 빠르므로, 한 종류의 게이트를 대량으로 찍어 내어 모든 회로를 구성할 수 있다. 게이트의 트랜지스터 구조는 컴퓨터구조 과목에서 다룬다.</p>
+<p>XOR 은 따로 볼 가치가 있다. x ⊕ y = xy&#39; + x&#39;y 이고, <strong>결합·교환 법칙</strong>이 성립하며 x ⊕ x = 0, x ⊕ 0 = x 다. 그래서 여러 비트의 XOR 은 1 의 개수가 홀수인지(<strong>패리티</strong>)를 알려 주고, a ⊕ b ⊕ b = a 라는 성질이 4 장의 XOR 교환·암호의 일회용 패드에 쓰인다. 불 대수에서 XOR 은 2 를 법으로 하는 덧셈(mod 2)과 같다.</p>
+<h2>논리 회로와 카르노 맵</h2>
+<p><strong>논리 회로</strong>는 불 함수를 게이트로 그린 것이다. 출력이 현재 입력에만 의존하는 회로를 <strong>조합 회로</strong>라 하고, 기억 소자를 포함해 이전 상태에도 의존하는 회로를 <strong>순차 회로</strong>라 한다. 이 장은 조합 회로, 곧 불 함수 그 자체를 다룬다.</p>
+<p>가장 작은 산술 회로는 1 비트 두 개를 더하는 <strong>반가산기</strong>다. 합 비트 S 와 올림 비트 C 를 내는데, 진리표를 보면 바로 식이 나온다.</p>
+<table>
+<thead>
+<tr>
+<th>a</th>
+<th>b</th>
+<th>C</th>
+<th>S</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>0</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+</tr>
+</tbody></table>
+<p>S = a ⊕ b, C = ab 다. 올림까지 받는 <strong>전가산기</strong>는 S = a ⊕ b ⊕ cᵢₙ, Cₒᵤₜ = ab + cᵢₙ(a ⊕ b) 이며, Cₒᵤₜ 는 위에서 본 다수결 함수 MAJ(a, b, cᵢₙ) 와 같다. 전가산기 n 개를 이으면 n 비트 덧셈기가 된다.</p>
+<pre><code class="language-mermaid">graph LR
+  a[a] --&gt; X{XOR}
+  b[b] --&gt; X
+  a --&gt; A{AND}
+  b --&gt; A
+  X --&gt; S[S 합]
+  A --&gt; C[C 올림]
+</code></pre>
+<p>식을 줄이는 도구로 <strong>카르노 맵</strong>(Karnaugh map)이 있다. 진리표를 격자로 다시 배치하되, 이웃한 칸끼리 변수 하나만 다르도록 행·열을 <strong>그레이 코드 순서</strong>(00, 01, 11, 10)로 놓는다. 그러면 이웃한 1 들을 2·4·8 개짜리 직사각형으로 묶을 수 있고, 묶음 안에서 값이 바뀌는 변수는 xy + xy&#39; = x 처럼 사라진다. 맵의 양 끝은 이어진 것으로 본다.</p>
+<table>
+<thead>
+<tr>
+<th>yz → / x ↓</th>
+<th>00</th>
+<th>01</th>
+<th>11</th>
+<th>10</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+</tr>
+</tbody></table>
+<p>다수결 함수를 맵에 놓으면 1 이 네 칸이다. (x=0, yz=11) 과 (x=1, yz=11) 을 세로로 묶으면 yz, (x=1, yz=01) 과 (11) 을 묶으면 xz, (x=1, yz=11) 과 (10) 을 묶으면 xy 가 된다. 한 칸이 여러 묶음에 들어가도 된다(x + x = x). 결과는 F = xy + yz + xz 다.</p>
+<p>카르노 맵은 변수 4~5 개까지 손으로 쓸 만하다. 변수가 더 많으면 퀸-맥클러스키 같은 표 방법이나 휴리스틱(에스프레소)을 쓰며, 최소 식을 찾는 일반 문제는 계산이 어렵다. 프로그래밍에서도 같은 생각이 쓰인다. 복잡한 if 조건을 진리표로 정리하면 <code>!(a &amp;&amp; b) || c</code> 같은 조건을 드모르간과 흡수 법칙으로 더 읽기 쉬운 꼴로 바꿀 수 있다.</p>

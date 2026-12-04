@@ -80,7 +80,7 @@ export function DateField({ label, value, onChange, min, max, required, disabled
   const [focus, setFocus] = useState(""); // 키보드로 옮겨 다니는 날
   const grid = useRef<HTMLDivElement>(null);
   const today = ymd();
-  const view = focus.slice(0, 7); // 보고 있는 달 'YYYY-MM'
+  const view = (focus || today).slice(0, 7); // 보고 있는 달 'YYYY-MM' — 닫혀 있을 땐(focus 없음) 이번 달로 계산만 해 둔다(빈 값이면 날짜가 깨져 미리 굽기가 멈췄다, 12-05)
   const out = (d: string) => (!!min && d < min) || (!!max && d > max);
 
   useEffect(() => {

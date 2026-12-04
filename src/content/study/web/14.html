@@ -1,0 +1,186 @@
+<h2>올리는 두 가지 모양 — multipart 와 본문 그대로</h2>
+<p>브라우저에서 파일을 서버로 보내는 방법은 크게 둘이다.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>multipart/form-data</th>
+<th>본문 그대로(raw PUT·POST)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>모양</td>
+<td>여러 칸(글자·파일)을 경계 문자열로 나눠 한 본문에</td>
+<td>파일 바이트가 본문 전체</td>
+</tr>
+<tr>
+<td>보내기</td>
+<td><code>FormData</code> 에 담아 fetch</td>
+<td><code>fetch(url, { method: &#39;PUT&#39;, body: file })</code></td>
+</tr>
+<tr>
+<td>받기(Spring)</td>
+<td><code>@RequestParam MultipartFile file</code></td>
+<td><code>InputStream</code> 으로 바로 읽기</td>
+</tr>
+<tr>
+<td>장점</td>
+<td>폼 칸과 파일을 함께, 표준 처리</td>
+<td>받으면서 바로 디스크에 쓸 수 있음(임시 파일·메모리 단계 없음)</td>
+</tr>
+<tr>
+<td>알맞은 곳</td>
+<td>프로필 그림처럼 작은 파일 + 설명</td>
+<td>큰 파일, 조각 업로드</td>
+</tr>
+</tbody></table>
+<pre><code class="language-ts">// multipart — 작은 그림과 설명을 함께
+const fd = new FormData();
+fd.append(&#39;caption&#39;, caption);
+fd.append(&#39;image&#39;, blob, &#39;photo.webp&#39;);
+await fetch(&#39;/api/me/images&#39;, { method: &#39;POST&#39;, body: fd });   // Content-Type 은 직접 넣지 않는다(경계 문자열을 브라우저가 붙임)
+</code></pre>
+<p><code>Content-Type: multipart/form-data</code> 를 손으로 적으면 경계(boundary) 값이 빠져 서버가 본문을 나누지 못한다. FormData 를 쓰면 헤더는 비워 둔다.</p>
+<p>올리기 전에 브라우저에서 할 수 있는 일은 브라우저에서 한다. 휴대폰 사진(수 MB)을 캔버스로 가로 1600px 정도로 줄여 WebP 로 바꾸면(05) 전송량·저장량이 열 배 가까이 준다. 다만 이것은 편의일 뿐, 서버는 크기·형식을 다시 검사한다.</p>
+<h2>큰 파일 — 조각으로 나눠 올리기</h2>
+<p>수 GB 파일을 요청 하나로 올리면 중간에 끊겼을 때 처음부터 다시 해야 하고, 중간 프록시의 본문 크기 제한·시간 제한에도 걸린다. 그래서 큰 파일은 <strong>조각</strong>(예: 16MB)으로 나눠 차례로 올리고, 마지막에 합친다.</p>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant B as 브라우저
+  participant S as 서버
+  B-&gt;&gt;S: POST /uploads {이름, 크기} → 업로드 id
+  loop 조각 n = 0..N-1
+    B-&gt;&gt;S: PUT /uploads/{id}/{n} (본문 = 조각 바이트)
+    S--&gt;&gt;B: 200 (받은 조각 기록)
+  end
+  B-&gt;&gt;S: POST /uploads/{id}/complete
+  S--&gt;&gt;B: 완성된 파일 정보
+</code></pre>
+<pre><code class="language-ts">const CHUNK = 16 * 1024 * 1024;
+for (let n = 0; n * CHUNK &lt; file.size; n++) {
+  const part = file.slice(n * CHUNK, (n + 1) * CHUNK);       // 파일을 메모리에 다 읽지 않고 잘라 보냄
+  await retry(() =&gt; fetch(`/api/uploads/${id}/${n}`, { method: &#39;PUT&#39;, body: part }));
+  onProgress(Math.min(1, (n + 1) * CHUNK / file.size));       // 마지막 조각은 짧으므로 1 을 넘지 않게
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>설계 포인트</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>조각 번호로 저장(같은 번호를 다시 받으면 덮어씀)</td>
+<td>실패한 조각만 다시 보내도 되고, 재전송이 멱등</td>
+</tr>
+<tr>
+<td>서버가 받은 조각 목록을 알려 줌</td>
+<td>브라우저를 닫았다 다시 열어도 남은 조각부터 이어서</td>
+</tr>
+<tr>
+<td>완료 때 크기(필요하면 해시) 확인</td>
+<td>빠지거나 깨진 조각 발견</td>
+</tr>
+<tr>
+<td>오래된 미완료 업로드 정리(예약 작업)</td>
+<td>버려진 조각이 디스크를 채우지 않게</td>
+</tr>
+</tbody></table>
+<p>진행률이 필요하면 조각 단위로 계산하는 것이 가장 간단하다. <code>fetch</code> 는 업로드 진행 이벤트를 주지 않으므로, 요청 하나의 세밀한 진행률이 필요하면 <code>XMLHttpRequest</code> 의 <code>upload.onprogress</code> 를 쓴다. 클라우드 객체 저장소(S3 등)를 쓰면 같은 구조의 멀티파트 업로드를 저장소가 제공하고, 서버는 조각별 <strong>미리 서명된 주소</strong>(presigned URL)만 발급해 브라우저가 저장소로 바로 올리게 할 수 있다.</p>
+<h2>크기 제한과 형식 검사</h2>
+<p>크기 제한은 <strong>모든 층</strong>에 있다. 어느 하나라도 작으면 그곳에서 끊긴다.</p>
+<table>
+<thead>
+<tr>
+<th>층</th>
+<th>설정 예</th>
+<th>넘으면</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>리버스 프록시(nginx)</td>
+<td><code>client_max_body_size 20m;</code></td>
+<td>413 Request Entity Too Large</td>
+</tr>
+<tr>
+<td>Spring multipart</td>
+<td><code>spring.servlet.multipart.max-file-size=10MB</code>, <code>max-request-size</code></td>
+<td>MaxUploadSizeExceededException</td>
+</tr>
+<tr>
+<td>애플리케이션 규칙</td>
+<td>회원당 하루 용량, 그림 5MB</td>
+<td>우리 오류 코드</td>
+</tr>
+</tbody></table>
+<p>nginx 는 기본으로 요청 본문을 <strong>다 받아 디스크에 버퍼링한 뒤</strong> 백엔드로 넘긴다. 큰 업로드 경로만 <code>proxy_request_buffering off</code> 로 바로 흘려보내면 이중 저장과 지연이 준다. 제한은 경로별로 필요한 만큼만 크게 연다 — 모든 경로의 본문 제한을 수 GB 로 열면 아무 API 에나 거대한 본문을 보내 서버를 괴롭힐 수 있다.</p>
+<p>파일 형식은 <strong>확장자나 브라우저가 보낸 Content-Type 을 믿지 않는다</strong>. 둘 다 사용자가 마음대로 바꿀 수 있다. 파일 앞부분 바이트(매직 넘버)로 판별한다. PNG 는 <code>89 50 4E 47</code>, JPEG 는 <code>FF D8 FF</code>, GIF 는 <code>GIF8</code>, WebP 는 <code>RIFF....WEBP</code> 로 시작한다. 허용한 형식만 받고, 그림이면 가능하면 서버에서 다시 인코딩해 숨은 데이터를 없앤다.</p>
+<h2>어디에, 어떤 이름으로 저장하나</h2>
+<table>
+<thead>
+<tr>
+<th>저장 위치</th>
+<th>장점</th>
+<th>단점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>DB(BLOB)</td>
+<td>백업·트랜잭션이 함께</td>
+<td>DB 가 커지고 느려짐, 큰 파일에 부적합 — 아주 작은 그림 정도만</td>
+</tr>
+<tr>
+<td>서버 디스크(볼륨)</td>
+<td>간단·빠름, 비용 없음</td>
+<td>서버 한 대에 묶임, 백업 따로</td>
+</tr>
+<tr>
+<td>객체 저장소(S3 류)</td>
+<td>무한 용량·내구성, CDN 연결 쉬움</td>
+<td>비용, 외부 의존</td>
+</tr>
+</tbody></table>
+<p>DB 에는 파일의 <strong>정보만</strong>(id·원래 이름·크기·형식·주인·저장 키) 두고, 본체는 디스크나 객체 저장소에 두는 것이 일반적이다.</p>
+<p>저장 파일 이름은 <strong>사용자가 준 이름을 쓰지 않는다</strong>. <code>../../etc/passwd</code> 같은 이름으로 다른 경로에 쓰는 <strong>경로 조작</strong> 공격, 같은 이름 덮어쓰기, OS 가 못 쓰는 글자 문제가 모두 생긴다. 무작위 키(UUID)로 저장하고 원래 이름은 DB 에만 둔다. 파일이 수십만 개면 한 폴더에 다 넣지 말고 키 앞 두 글자로 하위 폴더를 나눈다(<code>ab/abcd1234…</code>). 이렇게 하면 이름 바꾸기·폴더 이동은 DB 만 고치면 된다.</p>
+<h2>내려받기 — 권한, 이름, Range</h2>
+<pre><code class="language-java">@GetMapping(&quot;/files/{id}&quot;)
+ResponseEntity&lt;Resource&gt; download(@PathVariable long id, LoginMember me) {
+    FileInfo f = files.findOwned(id, me.id());               // 권한 확인이 먼저
+    return ResponseEntity.ok()
+        .contentType(MediaType.parseMediaType(f.mime()))
+        .header(HttpHeaders.CONTENT_DISPOSITION,
+                ContentDisposition.attachment().filename(f.name(), StandardCharsets.UTF_8).build().toString())
+        .header(&quot;X-Content-Type-Options&quot;, &quot;nosniff&quot;)
+        .body(new FileSystemResource(storage.path(f.key())));   // 메모리에 다 읽지 않고 흘려보냄
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>권한</td>
+<td>주소의 id 만 바꿔 남의 파일을 받는 일이 없게, 매 요청마다 주인·공유 여부 확인</td>
+</tr>
+<tr>
+<td><code>Content-Disposition</code></td>
+<td><code>attachment</code> 면 저장 창, <code>inline</code> 이면 브라우저가 열기. 한글 이름은 <code>filename*=UTF-8&#39;&#39;…</code> 형식(위 빌더가 만들어 줌)</td>
+</tr>
+<tr>
+<td>사용자 HTML·SVG</td>
+<td>우리 도메인에서 <code>inline</code> 으로 열면 그 안의 스크립트가 우리 사이트 권한으로 돈다(XSS) — attachment·<code>nosniff</code>·별도 도메인·CSP <code>sandbox</code></td>
+</tr>
+<tr>
+<td>캐시</td>
+<td>개인 파일은 <code>Cache-Control: private</code> — 공유 캐시(CDN)에 남지 않게</td>
+</tr>
+<tr>
+<td>스트리밍</td>
+<td>파일을 <code>byte[]</code> 로 다 읽어 응답하면 큰 파일 몇 개에 메모리가 바닥난다</td>
+</tr>
+</tbody></table>
+<p><strong>Range 요청</strong>은 파일의 일부만 달라는 요청이다. <code>Range: bytes=1048576-</code> 를 받으면 서버는 <code>206 Partial Content</code> 와 <code>Content-Range: bytes 1048576-5242879/5242880</code> 으로 그 부분만 준다. 끊긴 내려받기를 이어 받거나, 동영상·음악을 중간으로 건너뛸 때 브라우저가 이것을 쓴다. 서버가 Range 를 지원하지 않으면(<code>Accept-Ranges</code> 없음) 음악 재생 막대를 옮길 때마다 처음부터 다시 받는다. Spring 의 <code>Resource</code> 응답은 Range 를 처리해 준다.</p>
+<p>큰 파일을 애플리케이션이 직접 흘려보내면 그동안 요청 스레드를 붙잡는다. 앞단에 nginx 가 있으면 <strong>앱은 권한만 확인하고</strong> <code>X-Accel-Redirect: /_protected/ab/abcd…</code> 헤더만 돌려주어, nginx 가 내부 전용 경로에서 파일을 직접 보내게 할 수 있다(Range·sendfile 도 nginx 가 처리). 그 내부 경로는 <code>internal</code> 로 막아 바깥에서 직접 부를 수 없게 한다.</p>

@@ -1,0 +1,120 @@
+<h2>컨테이너와 코덱은 다른 것이다</h2>
+<p>오디오 파일을 다룰 때 가장 먼저 헷갈리는 것이 <strong>컨테이너</strong>(container)와 <strong>코덱</strong>(codec)의 차이다.</p>
+<ul>
+<li><strong>코덱</strong>: 소리 샘플을 어떤 방식으로 줄이거나 그대로 적는가. PCM·FLAC·MP3·AAC·Opus·Vorbis 등.</li>
+<li><strong>컨테이너</strong>: 그렇게 만든 데이터와 정보(샘플링 레이트·채널·길이·제목 등)를 담는 상자. WAV·OGG·WebM·MP4(M4A)·MKV 등.</li>
+</ul>
+<p>확장자는 대개 컨테이너를 말한다. <code>.webm</code> 파일 안에는 Opus 가 들어 있을 수도 Vorbis 가 들어 있을 수도 있고, <code>.m4a</code> 안에는 보통 AAC 가 들어 있다. 그래서 &quot;webm 을 못 읽는다&quot;는 오류는 상자를 못 여는 것인지, 안의 코덱을 못 푸는 것인지 나눠 봐야 한다. 브라우저의 녹음 기능은 흔히 <strong>WebM 상자에 Opus 코덱</strong>으로 담아 주므로, 서버에서는 이를 학습·인식에 맞는 WAV 로 바꾸는 단계가 거의 항상 필요하다.</p>
+<pre><code class="language-text">녹음.webm  = [WebM 컨테이너] + [Opus 코덱 데이터]
+음성.wav   = [WAV(RIFF) 컨테이너] + [PCM 샘플 그대로]
+노래.m4a   = [MP4 컨테이너] + [AAC 코덱 데이터]
+</code></pre>
+<h2>무손실과 손실 압축</h2>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>예</th>
+<th>원래 샘플로 되돌릴 수 있나</th>
+<th>크기(1분, 44.1kHz 스테레오 대략)</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>압축 없음</td>
+<td>WAV(PCM)</td>
+<td>그대로 저장</td>
+<td>약 10MB</td>
+<td>편집·학습 원본</td>
+</tr>
+<tr>
+<td>무손실 압축</td>
+<td>FLAC</td>
+<td>똑같이 되돌림</td>
+<td>약 5~7MB</td>
+<td>원본 보관·전송</td>
+</tr>
+<tr>
+<td>손실 압축</td>
+<td>MP3·AAC·Opus</td>
+<td>되돌릴 수 없음</td>
+<td>약 1MB 안팎(128kbps)</td>
+<td>듣기·스트리밍</td>
+</tr>
+</tbody></table>
+<p><strong>무손실 압축</strong>은 zip 처럼 데이터를 줄였다가 똑같이 되살린다. 줄어드는 정도는 소리 내용에 따라 다르다. <strong>손실 압축</strong>은 사람 귀가 잘 못 듣는 부분을 버려서 훨씬 작게 만든다. 이때 쓰는 지식이 <strong>심리음향</strong>이다. 큰 소리 바로 옆의 작은 소리는 잘 안 들린다(마스킹)는 점, 아주 높은 주파수는 덜 민감하다는 점을 이용해 그 부분의 정보를 덜 적는다.</p>
+<p>손실 압축 파일의 품질은 주로 <strong>비트레이트</strong>(bitrate, 1초에 쓰는 비트 수)로 정해진다. 용량 계산은 간단하다.</p>
+<pre><code class="language-text">바이트 = 비트레이트(bps) ÷ 8 × 초
+128kbps × 60초 = 128,000 ÷ 8 × 60 = 960,000바이트 ≈ 0.96MB
+</code></pre>
+<p>PCM 의 비트레이트도 같은 식으로 구할 수 있다. 16kHz·16비트·모노는 16,000 × 16 = 256kbps 이고, 44.1kHz·16비트·스테레오는 약 1,411kbps 다. Opus 는 말소리를 16~32kbps 에서도 꽤 또렷하게 담아, 통화·실시간 음성 전송에 많이 쓰인다.</p>
+<h2>학습 데이터는 왜 무손실로 두는가</h2>
+<p>사람 귀에 차이가 안 들린다고 모델에게도 차이가 없는 것은 아니다. 손실 압축은 다음과 같은 흔적(<strong>아티팩트</strong>)을 남긴다.</p>
+<ul>
+<li><strong>고역 잘림</strong>: 낮은 비트레이트 MP3 는 대략 16kHz 위를 통째로 버리는 경우가 많다. 스펙트로그램을 보면 어떤 높이에서 칼로 자른 듯 위가 비어 있다.</li>
+<li><strong>프리 에코·뭉개짐</strong>: 자음이 터지는 순간 앞뒤로 흐릿한 잡음이 번진다.</li>
+<li><strong>세대 손실</strong>: 손실 압축을 풀었다 다시 압축하면 매번 조금씩 더 망가진다. 유튜브에서 받은 소리를 MP3 로 저장하고 다시 편집해 MP3 로 저장하면 두 번 깎인 셈이다.</li>
+</ul>
+<p>모델은 학습 데이터의 이런 흔적까지 &quot;그 목소리의 특징&quot;으로 배워 결과에 재현한다. 그래서 학습 원본은 <strong>WAV 나 FLAC</strong> 으로 보관하고, 손실 압축은 마지막에 사람이 듣는 결과물을 보낼 때만 쓴다. 이미 손실 압축된 자료밖에 없다면 그것을 WAV 로 바꿔도 품질이 돌아오지 않는다는 점을 알고, 자료마다 출처 형식을 기록해 둔다.</p>
+<h2>WAV 파일의 속</h2>
+<p>WAV 는 <strong>RIFF</strong> 라는 덩어리(chunk) 구조를 쓴다. 맨 앞 &quot;RIFF&quot; 글자와 전체 크기, 그다음 <code>fmt </code> 덩어리에 형식 정보, <code>data</code> 덩어리에 샘플이 이어진다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[&quot;RIFF 머리&lt;br/&gt;&#39;RIFF&#39; · 크기 · &#39;WAVE&#39;&quot;] --&gt; B[&quot;fmt 덩어리&lt;br/&gt;형식(PCM/float) · 채널 · 샘플링 레이트 · 비트 깊이&quot;]
+  B --&gt; C[&quot;(다른 덩어리&lt;br/&gt;LIST 등 — 없어도 됨)&quot;]
+  C --&gt; D[&quot;data 덩어리&lt;br/&gt;샘플이 그대로&quot;]
+</code></pre>
+<p>알아 둘 점이 몇 가지 있다.</p>
+<ul>
+<li>기본 머리는 44바이트 안팎이지만, 중간에 다른 덩어리가 낄 수 있어 <strong>&quot;앞 44바이트를 건너뛰면 샘플&quot;이라고 가정하면 안 된다.</strong> 라이브러리로 읽는다.</li>
+<li>스테레오 샘플은 <strong>번갈아(interleaved)</strong> 저장된다: L₀ R₀ L₁ R₁ …</li>
+<li>정수 PCM 은 리틀 엔디언(작은 바이트 먼저)이다. 8비트만 부호 없는 정수라 무음이 128 이다.</li>
+<li>WAV 는 32비트 float 샘플도 담을 수 있다. 처리 중간 결과를 저장할 때 float WAV 를 쓰면 1.0 을 살짝 넘는 값도 잘리지 않고 남는다.</li>
+<li>일반 WAV 는 크기 칸이 32비트라 <strong>4GB</strong> 를 넘지 못한다. 긴 녹음은 나눠 저장하거나 다른 형식을 쓴다.</li>
+</ul>
+<p>길이는 샘플을 다 읽지 않고 머리만으로도 계산할 수 있다: <code>길이(초) = data 바이트 ÷ (샘플링 레이트 × 바이트/샘플 × 채널)</code>.</p>
+<h2>파이썬으로 읽고 쓰기</h2>
+<p>자주 쓰는 라이브러리마다 기본 동작이 달라서, 같은 파일을 읽어도 결과가 다르게 나올 수 있다.</p>
+<table>
+<thead>
+<tr>
+<th>라이브러리</th>
+<th>읽은 모양</th>
+<th>기본 동작</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>soundfile.read</code></td>
+<td>(샘플,) 또는 (샘플, 채널)</td>
+<td>원래 샘플링 레이트·채널 그대로</td>
+<td>압축 형식 지원은 설치된 libsndfile 에 따라 다름</td>
+</tr>
+<tr>
+<td><code>librosa.load</code></td>
+<td>(샘플,)</td>
+<td><strong>22,050Hz 로 리샘플, 모노로 합침</strong></td>
+<td>원래 레이트가 필요하면 <code>sr=None</code></td>
+</tr>
+<tr>
+<td><code>torchaudio.load</code></td>
+<td>(채널, 샘플) 텐서</td>
+<td>원래 레이트 그대로</td>
+<td>축 순서가 soundfile 과 반대</td>
+</tr>
+</tbody></table>
+<pre><code class="language-python">import soundfile as sf
+import librosa
+
+x, sr = sf.read(&quot;in.wav&quot;, dtype=&quot;float32&quot;)   # 원래 레이트 그대로
+print(x.shape, sr)                             # 예: (480000, 2) 48000
+
+y, sr2 = librosa.load(&quot;in.wav&quot;, sr=None, mono=True)  # 원래 레이트 유지, 모노로
+y16 = librosa.resample(y, orig_sr=sr2, target_sr=16000)
+
+sf.write(&quot;out.wav&quot;, y16, 16000, subtype=&quot;PCM_16&quot;)   # 16비트 정수 WAV 로 저장
+</code></pre>
+<p><code>librosa.load(&quot;in.wav&quot;)</code> 처럼 <code>sr</code> 을 빼면 조용히 22,050Hz 로 바뀐다. 모델이 40kHz 를 기대하는데 이 상태로 넣으면 고역이 사라진 채 학습된다. 그래서 <strong>샘플링 레이트는 늘 직접 적는다.</strong></p>
+<p>WebM·M4A·MP3 같은 형식은 보통 <strong>ffmpeg</strong> 로 먼저 WAV 로 바꾼다. 서비스에서 사용자가 올린 파일을 처리할 때는 확장자를 믿지 말고 실제 내용을 읽어 형식을 확인하며, 변환 단계에서 샘플링 레이트·채널·비트 깊이를 한 번에 정해 이후 단계가 같은 형식만 보게 한다.</p>
+<pre><code class="language-text">ffmpeg -i upload.webm -ac 1 -ar 16000 -sample_fmt s16 clean.wav
+        (모노)  (16kHz)  (16비트 정수)
+</code></pre>

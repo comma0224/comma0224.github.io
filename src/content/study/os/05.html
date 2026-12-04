@@ -1,0 +1,86 @@
+<h2>경쟁 조건과 임계 구역</h2>
+<p>여러 실행 흐름이 공유 데이터를 동시에 바꾸면 실행 순서에 따라 결과가 달라진다. 이것이 <strong>경쟁 조건(race condition)</strong> 이다. 은행 잔액 100 원에서 두 스레드가 각각 50 원씩 출금한다고 하자.</p>
+<pre><code class="language-text">스레드 A: 잔액 읽기(100)
+스레드 B: 잔액 읽기(100)
+스레드 A: 100 − 50 = 50 저장
+스레드 B: 100 − 50 = 50 저장     ← 결과 50, 실제로는 0 이어야 함
+</code></pre>
+<p>문제는 &quot;읽고 → 계산하고 → 쓰는&quot; 구간이 중간에 끊겼다는 점이다. 공유 데이터를 다루어서 <strong>한 번에 하나의 흐름만 들어가야 하는 코드 구간</strong>을 <strong>임계 구역(critical section)</strong> 이라 한다. 임계 구역 문제의 해법은 세 조건을 만족해야 한다.</p>
+<ul>
+<li><strong>상호 배제(mutual exclusion)</strong>: 한 흐름이 임계 구역에 있으면 다른 흐름은 못 들어간다</li>
+<li><strong>진행(progress)</strong>: 임계 구역이 비어 있고 들어가려는 흐름이 있으면 누군가는 유한 시간 안에 들어간다. 바깥에서 노는 흐름이 결정에 끼어들지 않는다</li>
+<li><strong>한정 대기(bounded waiting)</strong>: 들어가려 한 뒤 무한정 밀리지 않는다 — 기아 방지</li>
+</ul>
+<p>단일 코어에서는 인터럽트를 끄면 임계 구역을 보호할 수 있다. 하지만 사용자 프로그램에 그 권한을 줄 수 없고, 멀티코어에서는 다른 코어가 계속 실행되므로 소용없다. 그래서 다른 도구가 필요하다.</p>
+<h2>하드웨어 원자 명령</h2>
+<p>소프트웨어만으로도 두 프로세스 상호 배제(피터슨 알고리즘)가 가능하지만, 현대 CPU 가 메모리 접근 순서를 바꾸기 때문에 그대로 쓰기 어렵다. 실제 동기화 도구는 CPU 가 제공하는 <strong>원자(atomic) 명령</strong> 위에 쌓는다. 원자 명령은 읽기와 쓰기를 하나의 끊기지 않는 동작으로 수행한다.</p>
+<ul>
+<li><strong>test-and-set</strong>: 메모리 값을 읽고 동시에 1 로 바꾼다. 읽은 값이 0 이었다면 내가 처음 잠근 것</li>
+<li><strong>compare-and-swap(CAS)</strong>: 메모리 값이 기대값과 같을 때만 새 값으로 바꾸고, 원래 값을 돌려준다</li>
+</ul>
+<pre><code class="language-c">// CAS 로 만드는 가장 단순한 락 (스핀락)
+void lock(int *l)   { while (compare_and_swap(l, 0, 1) != 0) ; }  // 0→1 에 성공할 때까지 반복
+void unlock(int *l) { *l = 0; }
+</code></pre>
+<p>이 락은 잠겨 있으면 풀릴 때까지 반복문을 돌며 기다린다. 이것이 <strong>스핀락(spinlock)</strong> 이다. 기다리는 동안 CPU 를 쓰므로 <strong>바쁜 대기(busy waiting)</strong> 라 하고, 멀티코어에서 임계 구역이 아주 짧을 때(몇 십 명령)만 적합하다. 락을 잡은 쪽이 다른 코어에서 곧 풀 것이기 때문에 잠들었다 깨는 비용보다 잠깐 도는 편이 싸다. 단일 코어에서는 락을 쥔 쪽이 실행될 수 없으니 스핀은 순수 낭비다.</p>
+<h2>뮤텍스와 세마포어</h2>
+<p><strong>뮤텍스(mutex)</strong> 는 잠금과 해제 두 동작만 있는 락이다. 임계 구역이 길거나 경쟁이 심하면 바쁜 대기 대신 <strong>잠들기(블로킹)</strong> 를 쓴다. 락을 못 얻은 스레드는 대기 큐에 들어가 대기 상태가 되고, 해제하는 쪽이 하나를 깨운다. CPU 를 낭비하지 않지만 잠들고 깨는 데 문맥 교환이 든다. 많은 구현이 처음에는 잠깐 스핀하다가 안 되면 잠드는 혼합 방식을 쓴다. 뮤텍스는 <strong>잠근 스레드만 풀 수 있다</strong>는 소유권 개념이 있다.</p>
+<p><strong>세마포어(semaphore)</strong> 는 정수 카운터와 두 연산으로 이루어진다.</p>
+<ul>
+<li><code>wait()</code>(P, down): 카운터를 1 줄인다. 결과가 음수면 잠든다</li>
+<li><code>signal()</code>(V, up): 카운터를 1 늘린다. 잠든 흐름이 있으면 하나를 깨운다</li>
+</ul>
+<p>초기값이 1 이면 <strong>이진 세마포어</strong>로 뮤텍스처럼 동작하고, 초기값이 n 이면 <strong>계수 세마포어</strong>로 자원 n 개(DB 연결 풀, 주차 자리)를 동시에 n 흐름까지 쓰게 한다. 세마포어는 소유권이 없어 한 스레드가 <code>wait</code> 하고 다른 스레드가 <code>signal</code> 할 수 있다. 이 성질 덕분에 &quot;A 가 끝난 뒤 B 를 실행&quot;처럼 <strong>순서 제어</strong>에도 쓰인다. 초기값 0 인 세마포어를 두고 B 가 먼저 <code>wait</code>, A 가 일을 마치고 <code>signal</code> 하면 된다.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>뮤텍스</th>
+<th>세마포어</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>값</td>
+<td>잠김/풀림</td>
+<td>정수</td>
+</tr>
+<tr>
+<td>소유권</td>
+<td>잠근 쪽만 해제</td>
+<td>누구나 signal</td>
+</tr>
+<tr>
+<td>용도</td>
+<td>상호 배제</td>
+<td>상호 배제 + 자원 개수 + 순서 제어</td>
+</tr>
+</tbody></table>
+<p>세마포어는 <code>wait</code> 와 <code>signal</code> 의 짝을 프로그래머가 맞춰야 한다. 순서를 바꾸거나 하나를 빠뜨리면 상호 배제가 깨지거나 영원히 잠든다. 이 실수를 막기 위해 나온 구조가 모니터다.</p>
+<h2>모니터와 조건 변수</h2>
+<p><strong>모니터(monitor)</strong> 는 공유 데이터와 그것을 다루는 함수를 한 묶음으로 두고, 그 함수들이 <strong>자동으로 한 번에 하나만 실행되게</strong> 언어가 보장하는 구조다. Java 의 <code>synchronized</code> 메서드·블록이 모니터다. 프로그래머는 락을 잡고 푸는 코드를 쓰지 않는다.</p>
+<p>상호 배제만으로는 &quot;큐가 빌 때까지 기다렸다가 꺼내기&quot; 같은 <strong>조건 기다림</strong>을 표현할 수 없다. 그래서 모니터에는 <strong>조건 변수(condition variable)</strong> 가 붙는다.</p>
+<ul>
+<li><code>wait()</code>: 모니터 락을 <strong>놓고</strong> 잠든다 (락을 쥔 채 잠들면 아무도 조건을 바꿀 수 없다)</li>
+<li><code>signal()</code>/<code>notify()</code>: 그 조건을 기다리는 흐름 하나를 깨운다. 기다리는 흐름이 없으면 아무 일도 없다 — 세마포어와 달리 신호가 쌓이지 않는다</li>
+</ul>
+<pre><code class="language-java">synchronized void put(T item) throws InterruptedException {
+    while (queue.size() == CAPACITY) wait();   // if 가 아니라 while
+    queue.add(item);
+    notifyAll();
+}
+synchronized T take() throws InterruptedException {
+    while (queue.isEmpty()) wait();
+    T item = queue.remove();
+    notifyAll();
+    return item;
+}
+</code></pre>
+<p>조건 검사를 <code>if</code> 가 아니라 <code>while</code> 로 하는 이유가 중요하다. 깨어난 뒤 락을 다시 얻기까지 다른 스레드가 끼어들어 조건을 다시 깨뜨릴 수 있고, 아무 이유 없이 깨어나는 <strong>거짓 깨움(spurious wakeup)</strong> 도 허용되기 때문이다. 깨어나면 조건을 <strong>다시 확인</strong>해야 한다.</p>
+<h2>고전 동기화 문제</h2>
+<p>교과서의 세 문제는 각각 다른 패턴을 가르친다.</p>
+<p><strong>생산자·소비자(유한 버퍼)</strong>: 버퍼가 가득 차면 생산자가, 비면 소비자가 기다린다. 세마포어 셋으로 푼다 — <code>mutex</code>(1, 버퍼 보호), <code>empty</code>(n, 빈 칸 수), <code>full</code>(0, 찬 칸 수). 생산자는 <code>wait(empty) → wait(mutex) → 넣기 → signal(mutex) → signal(full)</code>. 순서를 <code>wait(mutex) → wait(empty)</code> 로 바꾸면 버퍼가 찼을 때 뮤텍스를 쥔 채 잠들어 소비자가 꺼낼 수 없게 되어 교착 상태가 된다.</p>
+<p><strong>독자·저자(readers-writers)</strong>: 읽기는 여럿이 동시에 해도 되지만 쓰기는 혼자여야 한다. 읽기 수를 세는 변수와 쓰기 락으로 푼다. 첫 독자가 쓰기 락을 잡고 마지막 독자가 푼다. 독자 우선으로 하면 저자가 굶고, 저자 우선으로 하면 독자가 굶는다. 읽기가 압도적으로 많은 데이터(설정, 캐시)에 <strong>읽기·쓰기 락</strong>으로 쓰인다.</p>
+<p><strong>식사하는 철학자</strong>: 둥근 식탁에 철학자 5명, 젓가락 5개. 모두가 왼쪽 젓가락을 집고 오른쪽을 기다리면 아무도 먹지 못하는 <strong>교착 상태</strong>다. 해결은 다음 장 주제지만 짝수 번째는 오른쪽부터 집기, 동시에 식탁에 앉는 수를 4명으로 제한하기, 두 젓가락을 한 번에 집기 등이 있다. 자원 여러 개를 잡아야 하는 모든 상황의 축소판이다.</p>
+<h2>락이 가져오는 비용</h2>
+<p>락은 정확성을 주지만 공짜가 아니다. 임계 구역은 한 번에 하나만 실행되므로 코어가 아무리 많아도 그 부분은 <strong>직렬화</strong>된다. 락을 잡는 구간이 전체의 10% 면 코어 수를 늘려도 최대 10배 이상 빨라질 수 없다(암달의 법칙). 그래서 락은 <strong>짧게, 꼭 필요한 데이터만</strong> 감싼다.</p>
+<p>락의 범위(granularity)도 저울질이다. 자료구조 전체에 락 하나(굵은 락)는 쉽지만 경쟁이 심하고, 노드마다 락(가는 락)은 병렬성이 높지만 복잡하고 교착 상태 위험이 커진다. 락 없이 CAS 만으로 자료구조를 만드는 <strong>락 프리(lock-free)</strong> 기법은 경쟁이 심한 카운터·큐에서 쓰이지만 작성과 검증이 매우 어렵다.</p>

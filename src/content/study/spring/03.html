@@ -1,0 +1,108 @@
+<h2>요청이 메서드에 닿기까지</h2>
+<p><code>@RestController</code> 는 <code>@Controller</code> + <code>@ResponseBody</code> 다. 메서드가 돌려준 값을 화면 템플릿 이름이 아니라 <strong>응답 본문</strong>으로 보고, Jackson 이 JSON 으로 바꿔 쓴다. 요청 하나는 대략 다음 길을 지난다(전체 그림은 web 10 목차).</p>
+<pre><code class="language-mermaid">flowchart LR
+  F[필터] --&gt; D[DispatcherServlet] --&gt; H[&quot;핸들러 찾기&lt;br/&gt;(주소·메서드)&quot;] --&gt; R[&quot;인자 해석&lt;br/&gt;(@PathVariable·@RequestBody…)&quot;] --&gt; C[컨트롤러 메서드] --&gt; M[&quot;반환값 → JSON&lt;br/&gt;(메시지 변환기)&quot;]
+</code></pre>
+<p>주소와 HTTP 메서드가 맞는 핸들러가 없으면 404, 주소는 있는데 메서드가 다르면 405(<code>Method Not Allowed</code>)가 난다. 둘을 헷갈리지 않는 것이 문제를 빨리 찾는 첫걸음이다.</p>
+<h2>값 받기 — 경로·쿼리·본문</h2>
+<pre><code class="language-java">@RestController
+@RequestMapping(&quot;/posts&quot;)
+class PostController {
+    private final PostService posts;
+    PostController(PostService posts) { this.posts = posts; }
+
+    @GetMapping(&quot;/{id}&quot;)
+    PostView one(@PathVariable long id) { return posts.find(id); }
+
+    @GetMapping
+    List&lt;PostView&gt; list(@RequestParam(defaultValue = &quot;20&quot;) int size,
+                        @RequestParam(required = false) String q) { … }
+
+    @PostMapping
+    ResponseEntity&lt;PostView&gt; create(@RequestBody @Valid PostForm form, LoginMember me) {
+        PostView saved = posts.create(me.id(), form);
+        return ResponseEntity.created(URI.create(&quot;/posts/&quot; + saved.id())).body(saved);
+    }
+}
+record PostForm(@NotBlank String title, @NotBlank String body, Long categoryId) {}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>애너테이션</th>
+<th>어디서</th>
+<th>빠지면</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>@PathVariable</code></td>
+<td>주소 조각 <code>/posts/{id}</code></td>
+<td>그 주소에 맞지 않아 다른 핸들러·404</td>
+</tr>
+<tr>
+<td><code>@RequestParam</code></td>
+<td>쿼리 <code>?size=20</code>·폼 값</td>
+<td>기본 <code>required=true</code> 라 400</td>
+</tr>
+<tr>
+<td><code>@RequestBody</code></td>
+<td>본문 JSON</td>
+<td>본문이 없으면 400, Content-Type 이 JSON 이 아니면 415</td>
+</tr>
+<tr>
+<td><code>@RequestHeader</code>·<code>@CookieValue</code></td>
+<td>헤더·쿠키</td>
+<td>기본 필수라 400</td>
+</tr>
+</tbody></table>
+<p><code>@RequestParam</code> 은 <strong>기본이 필수</strong>다. 고를 수 있는 값이면 <code>required = false</code>(그러면 없을 때 null 이므로 원시 <code>int</code> 가 아니라 <code>Integer</code>)나 <code>defaultValue</code> 를 준다. 숫자 칸에 <code>?size=abc</code> 처럼 글자가 오면 형 변환 실패로 400 이 난다. 요청 본문은 메서드에 <strong>하나만</strong> 읽을 수 있다 — 본문은 한 번 흐르는 스트림이라 <code>@RequestBody</code> 를 두 개 둘 수 없고, 필요한 칸은 DTO 하나에 모은다.</p>
+<p><code>LoginMember me</code> 처럼 스프링이 모르는 타입은 <strong>인자 해석기</strong>(<code>HandlerMethodArgumentResolver</code>)를 만들어 등록하면 받을 수 있다. 필터가 토큰을 검증해 요청 속성에 넣어 둔 회원 정보를 해석기가 꺼내 주는 식이다. 컨트롤러마다 토큰을 직접 읽는 코드를 반복하지 않게 된다.</p>
+<h2>엔티티를 그대로 받거나 주지 않는다</h2>
+<p>요청 본문을 DB 엔티티로 바로 받으면 <strong>대량 할당</strong>(mass assignment) 문제가 생긴다. 회원 수정 요청에 <code>&quot;role&quot;:&quot;ADMIN&quot;</code> 을 끼워 보내면 엔티티의 <code>role</code> 칸까지 채워진다. 받는 쪽은 바꿀 수 있는 칸만 가진 DTO(레코드)로 받는다.</p>
+<p>돌려줄 때도 엔티티를 그대로 쓰면 비밀번호 해시 같은 칸이 새고, JPA 지연 로딩 칸 때문에 예외가 나거나(07 목차) 양방향 관계가 서로를 끝없이 따라가 JSON 이 무한히 길어진다. <strong>응답도 화면에 필요한 칸만 담은 DTO</strong> 로 만든다. DTO 는 화면이 바뀌어도 DB 표를 건드리지 않게 해 주는 완충재이기도 하다.</p>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>문제</th>
+<th>해결</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>엔티티로 받기</td>
+<td>보내면 안 되는 칸이 채워짐</td>
+<td>수정 가능한 칸만 있는 요청 DTO</td>
+</tr>
+<tr>
+<td>엔티티로 주기</td>
+<td>비밀 칸 노출·지연 로딩 예외·순환</td>
+<td>응답 DTO</td>
+</tr>
+<tr>
+<td><code>boolean</code> 으로 받기</td>
+<td>빠진 칸과 false 를 구분 못 함</td>
+<td>빠질 수 있으면 <code>Boolean</code></td>
+</tr>
+<tr>
+<td><code>long</code> id 를 JSON 숫자로</td>
+<td>JS 는 2^53 넘는 정수를 잃음</td>
+<td>큰 id 는 문자열로</td>
+</tr>
+</tbody></table>
+<p>Spring Boot 가 설정한 Jackson 은 <strong>모르는 칸이 와도 무시</strong>하고, 날짜(<code>LocalDateTime</code>)는 숫자 배열이 아니라 <code>&quot;2026-10-23T10:00:00&quot;</code> 같은 ISO 글자로 쓴다. 모르는 칸 무시는 화면이 칸을 하나 더 보내도 깨지지 않게 하는 장점이 있지만, 칸 이름 오타(<code>titel</code>)도 조용히 무시되므로 필수 칸에는 검증(04 목차)을 붙인다.</p>
+<h2>응답 상태와 ResponseEntity</h2>
+<p>메서드가 객체를 돌려주면 200 이 기본이다. 다른 상태가 필요하면 <code>ResponseEntity</code> 로 상태·헤더·본문을 함께 정한다.</p>
+<pre><code class="language-java">return ResponseEntity.created(location).body(view);        // 201 + Location
+return ResponseEntity.noContent().build();                  // 204
+return ResponseEntity.ok().header(&quot;Cache-Control&quot;, &quot;no-store&quot;).body(view);
+</code></pre>
+<p><code>@ResponseStatus(HttpStatus.CREATED)</code> 를 메서드에 붙이는 방법도 있지만 헤더를 함께 정해야 하면 <code>ResponseEntity</code> 가 편하다. 없는 자원을 찾았을 때 <code>null</code> 을 돌려주면 <strong>200 에 빈 본문</strong>이 나가 화면이 헷갈린다. 서비스에서 <code>orElseThrow(() -&gt; new ApiException(404, &quot;POST_NOT_FOUND&quot;))</code> 처럼 예외를 던지고 예외 처리기(04 목차)가 상태로 바꾸게 한다.</p>
+<h2>주소 설계와 자주 하는 실수</h2>
+<ul>
+<li><strong>동작은 메서드로</strong>: <code>GET /posts/3/delete</code> 는 링크 미리보기·크롤러가 눌러도 지워진다. 지우기는 <code>DELETE /posts/3</code>(REST 설계는 web 08 목차)</li>
+<li><strong>목록에는 상한</strong>: <code>size</code> 를 그대로 믿으면 <code>?size=1000000</code> 한 번에 서버가 버거워진다. <code>Math.min(size, 100)</code> 처럼 자른다</li>
+<li><strong>정렬 키는 허용 목록</strong>: <code>?sort=</code> 값을 SQL 에 이어 붙이면 주입이 된다. 정해 둔 칸 이름과만 맞춘다</li>
+<li><strong>끝의 <code>/</code></strong>: 글 쓴 때(2026) 기준 Spring 6 부터 <code>/posts/</code> 와 <code>/posts</code> 를 같은 주소로 보던 기본 동작이 꺼졌다. 화면과 주소 모양을 하나로 맞춘다</li>
+<li><strong>권한은 컨트롤러가 아니라 서비스까지</strong>: <code>/posts/{id}</code> 수정에서 그 글이 로그인한 회원 것인지 서비스가 <code>WHERE id = ? AND member_id = ?</code> 로 확인한다. 주소의 id 는 누구나 바꿔 보낼 수 있다</li>
+</ul>
+<p>컨트롤러는 <strong>얇게</strong> 둔다. 요청을 DTO 로 받고, 서비스를 부르고, 결과를 응답 모양으로 바꾸는 일만 한다. 규칙(글자 수 제한 넘었는지, 포인트가 모자란지)은 서비스에 두어야 다른 입구(예약 작업·관리 화면)에서도 같은 규칙이 지켜진다.</p>

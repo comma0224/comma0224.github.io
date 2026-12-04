@@ -1,0 +1,175 @@
+<h2>InnoDB 인덱스의 모양</h2>
+<p>인덱스가 B+트리라는 원리는 db 08 목차에서 다뤘다. 실무 설계에 필요한 것은 <strong>InnoDB 가 데이터를 어떻게 놓는가</strong>다.</p>
+<p>InnoDB 표는 <strong>기본 키 순서로 정렬된 B+트리 자체</strong>다. 잎 칸에 행 전체가 들어 있다. 이것을 <strong>클러스터드 인덱스</strong>라 한다. 기본 키로 찾으면 트리를 한 번 내려가 바로 행을 얻는다. 기본 키가 없으면 InnoDB 는 첫 UNIQUE NOT NULL 칸을, 그것도 없으면 숨은 행 id 를 기본 키로 쓴다.</p>
+<p>그 밖의 인덱스(<strong>보조 인덱스</strong>)의 잎에는 인덱스 칸 값과 <strong>그 행의 기본 키 값</strong>이 들어 있다. 보조 인덱스로 찾으면 ① 보조 인덱스에서 기본 키를 얻고 ② 그 기본 키로 클러스터드 인덱스를 다시 내려가 행을 읽는다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[&quot;보조 인덱스 (member_id, id)&quot;] --&gt;|기본 키 id 를 얻음| B[&quot;클러스터드 인덱스 (id → 행 전체)&quot;]
+  B --&gt; C[칸 값 읽기]
+</code></pre>
+<p>이 두 번째 단계를 줄이는 것이 인덱스 설계의 큰 축이다. 찾은 행이 수천 개면 기본 키 찾기도 수천 번, 그것도 흩어진 위치를 읽는다. 그래서 옵티마이저는 조건에 맞는 행이 표의 상당 부분이면 인덱스를 버리고 표 전체를 차례로 읽는 편을 고르기도 한다.</p>
+<p><strong>커버링 인덱스</strong>는 쿼리가 쓰는 칸이 모두 인덱스 안에 있어 두 번째 단계가 필요 없는 경우다. EXPLAIN 의 Extra 에 <code>Using index</code> 로 나온다. 보조 인덱스에는 기본 키가 늘 들어 있으므로, <code>(member_id)</code> 인덱스는 <code>SELECT id FROM posts WHERE member_id = ?</code> 를 커버한다.</p>
+<h2>복합 인덱스와 칸 순서</h2>
+<p>여러 칸 인덱스 <code>(a, b, c)</code> 는 a 로 정렬하고, a 가 같으면 b, b 도 같으면 c 로 정렬한 목록이다. 전화번호부가 성 → 이름 순인 것과 같다. 그래서 <strong>왼쪽부터 차례로</strong> 쓸 수 있다.</p>
+<table>
+<thead>
+<tr>
+<th>조건 (인덱스 <code>(a, b, c)</code>)</th>
+<th>인덱스로 좁히는 칸</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>a = 1</code></td>
+<td>a</td>
+</tr>
+<tr>
+<td><code>a = 1 AND b = 2</code></td>
+<td>a, b</td>
+</tr>
+<tr>
+<td><code>a = 1 AND b = 2 AND c = 3</code></td>
+<td>a, b, c</td>
+</tr>
+<tr>
+<td><code>b = 2</code></td>
+<td>없음 (a 를 건너뜀)</td>
+</tr>
+<tr>
+<td><code>a = 1 AND c = 3</code></td>
+<td>a 만 (c 는 거르기에만)</td>
+</tr>
+<tr>
+<td><code>a = 1 AND b &gt; 2 AND c = 3</code></td>
+<td>a, b (범위 뒤 c 는 좁히지 못함)</td>
+</tr>
+<tr>
+<td><code>a &gt; 1 AND b = 2</code></td>
+<td>a 만</td>
+</tr>
+</tbody></table>
+<p>범위 조건(<code>&gt;</code>, <code>&lt;</code>, <code>BETWEEN</code>, <code>LIKE &#39;x%&#39;</code>) 뒤의 칸은 트리를 내려가는 데 쓰지 못한다. b 가 범위면 그 범위 안에서 c 는 정렬되어 있지 않기 때문이다. 다만 MariaDB 는 인덱스 안의 c 값으로 행을 미리 거르는 <strong>인덱스 조건 푸시다운</strong>(Extra: <code>Using index condition</code>)을 써서 클러스터드 인덱스 읽기를 줄인다.</p>
+<p>칸 순서를 정하는 실무 규칙은 다음과 같다.</p>
+<ol>
+<li><strong>같다(=) 조건 칸을 앞에</strong>, 범위 조건 칸을 뒤에 둔다.</li>
+<li><strong>정렬(ORDER BY)</strong> 까지 인덱스로 하려면 같다 칸 다음에 정렬 칸을 둔다.</li>
+<li>같다 칸이 여럿이면 순서는 크게 중요하지 않다 — 다른 쿼리에서 혼자 쓰이는 칸을 앞에 두면 그 쿼리도 같은 인덱스를 쓴다.</li>
+</ol>
+<pre><code class="language-sql">-- 자주 쓰는 쿼리: 한 회원의 공개 글을 최신순 20개
+SELECT id, title, created_at FROM posts
+WHERE member_id = ? AND status = &#39;ACTIVE&#39;
+ORDER BY created_at DESC LIMIT 20;
+
+-- 알맞은 인덱스: 같다 두 칸 → 정렬 칸
+CREATE INDEX ix_posts_member_status_created ON posts (member_id, status, created_at);
+</code></pre>
+<p>이 인덱스로는 조건에 맞는 범위가 이미 created_at 순서로 놓여 있어, 뒤에서부터 20개만 읽고 멈춘다. 정렬 작업(<code>Using filesort</code>)이 없고 LIMIT 이 실제로 읽는 양을 줄인다. 반대로 <code>(created_at, member_id, status)</code> 순서면 전체 글을 최신순으로 읽으며 회원·상태를 걸러야 한다.</p>
+<p>&quot;선택도가 높은 칸(값 종류가 많은 칸)을 앞에&quot; 라는 말이 있지만, 같다 조건끼리라면 앞뒤로 바꿔도 좁혀지는 결과가 같다. 칸 순서는 <strong>어떤 쿼리 모양을 받쳐야 하는가</strong>로 정하는 것이 먼저다.</p>
+<h2>인덱스를 못 쓰는 모양</h2>
+<p>인덱스는 칸 값의 정렬 순서다. 조건이 그 순서를 쓸 수 없게 바뀌면 인덱스가 소용없다.</p>
+<table>
+<thead>
+<tr>
+<th>모양</th>
+<th>왜 안 되나</th>
+<th>고친 모양</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>WHERE DATE(created_at) = &#39;2026-10-01&#39;</code></td>
+<td>칸에 함수</td>
+<td><code>created_at &gt;= &#39;2026-10-01&#39; AND created_at &lt; &#39;2026-10-02&#39;</code></td>
+</tr>
+<tr>
+<td><code>WHERE id + 1 = 10</code></td>
+<td>칸에 계산</td>
+<td><code>id = 9</code></td>
+</tr>
+<tr>
+<td><code>WHERE phone = 01012345678</code> (VARCHAR)</td>
+<td>칸이 형 변환됨</td>
+<td><code>phone = &#39;01012345678&#39;</code></td>
+</tr>
+<tr>
+<td><code>WHERE name LIKE &#39;%철수&#39;</code></td>
+<td>앞이 정해지지 않음</td>
+<td>전문 검색·뒤집은 칸</td>
+</tr>
+<tr>
+<td><code>WHERE a = 1 OR b = 2</code></td>
+<td>칸이 다른 OR</td>
+<td>칸마다 인덱스(인덱스 병합) 또는 UNION</td>
+</tr>
+</tbody></table>
+<p><code>LIKE &#39;철수%&#39;</code> 처럼 앞이 고정된 패턴은 범위 조건이라 인덱스를 쓴다. 칸에 함수를 꼭 써야 한다면 MariaDB 는 <strong>가상 칸(generated column)</strong> 에 그 식을 두고 가상 칸에 인덱스를 건다(<code>ALTER TABLE t ADD email_lower VARCHAR(100) AS (LOWER(email)) VIRTUAL, ADD INDEX (email_lower)</code>). MySQL 8.0 은 식 자체에 인덱스를 거는 함수 인덱스도 지원한다. 같은 일을 하는 방법이 제품·버전마다 다르니 쓰는 버전 문서를 확인한다.</p>
+<h2>정렬과 그룹을 인덱스로</h2>
+<p>ORDER BY 칸이 인덱스 순서와 맞고, 앞 칸들이 같다 조건으로 고정되어 있으면 정렬 없이 인덱스 순서대로 읽는다. 맞지 않으면 결과를 모은 뒤 정렬하는 <strong>filesort</strong> 가 생긴다. 행이 적으면 filesort 도 빠르지만, 많으면 정렬 메모리를 넘어 디스크를 쓰고 LIMIT 이 있어도 전부 모아야 한다.</p>
+<table>
+<thead>
+<tr>
+<th>인덱스 <code>(member_id, created_at)</code> 일 때</th>
+<th>정렬</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>WHERE member_id = 5 ORDER BY created_at DESC</code></td>
+<td>인덱스를 거꾸로 읽음 — 정렬 없음</td>
+</tr>
+<tr>
+<td><code>WHERE member_id IN (5, 6) ORDER BY created_at</code></td>
+<td>두 범위를 합쳐야 해 filesort</td>
+</tr>
+<tr>
+<td><code>ORDER BY member_id, created_at DESC</code></td>
+<td>방향이 섞임 — 내림차순 인덱스가 없으면 filesort</td>
+</tr>
+<tr>
+<td><code>WHERE member_id &gt; 5 ORDER BY created_at</code></td>
+<td>앞 칸이 범위 — filesort</td>
+</tr>
+</tbody></table>
+<p>InnoDB 는 인덱스를 거꾸로 읽을 수 있어 한 방향 정렬은 내림차순도 된다. 칸마다 방향이 섞인 정렬은 그 방향대로 만든 내림차순 인덱스가 필요하며, 이를 실제로 지원하는지는 제품·버전마다 다르다(MySQL 8.0, MariaDB 는 10.8 부터).</p>
+<h2>기본 키 고르기</h2>
+<p>기본 키는 모든 보조 인덱스에 복사되어 들어가므로 <strong>짧을수록</strong> 좋다. 그리고 클러스터드 인덱스의 순서이므로 <strong>늘어나는 값</strong>일수록 넣기가 싸다.</p>
+<table>
+<thead>
+<tr>
+<th>기본 키</th>
+<th>넣을 때</th>
+<th>크기</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>BIGINT AUTO_INCREMENT</code></td>
+<td>늘 끝에 붙음</td>
+<td>8바이트</td>
+<td>기본 선택</td>
+</tr>
+<tr>
+<td>UUID v4 문자열 <code>CHAR(36)</code></td>
+<td>무작위 자리 → 페이지 쪼개짐</td>
+<td>36바이트 이상</td>
+<td>보조 인덱스 모두 커짐</td>
+</tr>
+<tr>
+<td>UUID <code>BINARY(16)</code></td>
+<td>무작위 자리</td>
+<td>16바이트</td>
+<td>크기는 해결, 순서는 아님</td>
+</tr>
+<tr>
+<td>시간순 UUID(v7 등) <code>BINARY(16)</code></td>
+<td>거의 끝에 붙음</td>
+<td>16바이트</td>
+<td>밖에 보여 줄 id 로 쓸 만함</td>
+</tr>
+</tbody></table>
+<p>무작위 키는 새 행이 트리 곳곳에 끼어들어 페이지를 쪼개고, 버퍼에 자주 쓰는 페이지만 두는 효과를 떨어뜨린다. 밖에 드러나는 id 를 추측하기 어렵게 하고 싶다면 내부 기본 키는 AUTO_INCREMENT 로 두고 공개용 UUID 칸을 따로 UNIQUE 로 두는 방법이 흔하다.</p>
+<h2>인덱스는 공짜가 아니다</h2>
+<p>인덱스는 읽기를 빠르게 하지만 INSERT·UPDATE·DELETE 때마다 함께 고쳐야 하고, 디스크와 버퍼 메모리를 차지한다. 그래서 &quot;느린 쿼리마다 인덱스 하나&quot; 가 아니라 <strong>적은 수의 인덱스로 주요 쿼리 모양을 받치는 것</strong>이 목표다.</p>
+<ul>
+<li><code>(a)</code> 와 <code>(a, b)</code> 가 함께 있으면 <code>(a)</code> 는 대개 쓸모없다 — <code>(a, b)</code> 가 a 만 쓰는 쿼리도 받친다(중복 인덱스).</li>
+<li>값 종류가 몇 개 없는 칸(성별, 삭제 여부) 하나만의 인덱스는 거르는 힘이 약하다. 다른 칸과 묶은 복합 인덱스의 일부로 쓴다.</li>
+<li>쓰지 않는 인덱스는 지운다. 지우기 전에는 MariaDB 의 <code>IGNORED</code>(10.6 부터)나 MySQL 의 <code>INVISIBLE</code> 로 먼저 숨겨 보고 문제가 없으면 지운다(12 목차).</li>
+<li>UNIQUE 인덱스는 성능 도구이기 전에 <strong>데이터 규칙</strong>이다. 이메일 중복 금지처럼 지켜야 하는 규칙이면 앱 검사가 아니라 UNIQUE 로 건다.</li>
+</ul>
+<p>인덱스를 새로 만들 때는 그 쿼리의 EXPLAIN(07 목차)이 실제로 그 인덱스를 고르는지, 같은 표의 다른 쿼리 계획이 나빠지지 않는지 함께 확인한다.</p>

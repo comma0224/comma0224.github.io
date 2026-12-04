@@ -1,0 +1,130 @@
+<h2>문법은 맞아도 뜻이 틀린 코드</h2>
+<p>파서를 통과했다고 프로그램이 옳은 것은 아니다. <code>print y;</code> 는 문법상 완벽하지만 <code>y</code> 를 선언한 적이 없으면 뜻이 없다. <code>let n = &quot;3&quot; * true;</code> 도 문법은 맞지만 많은 언어에서 허용되지 않는다. 이런 <strong>뜻의 규칙</strong>을 검사하는 단계가 <strong>의미 분석</strong>(semantic analysis)이다. 주로 하는 일은 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>검사</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>이름 해결</td>
+<td>쓰는 이름이 어디서 선언됐는지 찾기, 없으면 오류</td>
+</tr>
+<tr>
+<td>중복 선언</td>
+<td>같은 스코프에 <code>let x</code> 가 두 번</td>
+</tr>
+<tr>
+<td>타입 검사</td>
+<td>숫자 자리에 문자열, 인자 개수 틀림</td>
+</tr>
+<tr>
+<td>기타 규칙</td>
+<td>함수 밖의 <code>return</code>, 반복문 밖의 <code>break</code>, 상수에 대입</td>
+</tr>
+</tbody></table>
+<p>의미 분석은 AST 를 순회하며 이런 규칙을 보고, 그 결과(각 이름이 가리키는 선언, 각 식의 타입)를 AST 에 붙이거나 따로 표로 남긴다. 뒤 단계(실행·코드 생성)는 이 정보를 믿고 일한다.</p>
+<h2>스코프와 심볼 테이블</h2>
+<p><strong>스코프</strong>(scope)는 이름이 보이는 범위다. 대부분 언어는 코드의 글자 구조(블록·함수)로 스코프를 정하는 <strong>정적(어휘적) 스코프</strong>를 쓴다. 이름을 찾을 때는 가장 안쪽 스코프부터 바깥으로 올라가며 찾는다.</p>
+<p>이를 위한 자료 구조가 <strong>심볼 테이블</strong>(symbol table)이다. 스코프 하나를 <code>Map</code> 하나로 두고, 스코프에 들어갈 때 새 <code>Map</code> 을 쌓고 나올 때 버린다.</p>
+<pre><code class="language-ts">class Scope {
+  private names = new Map&lt;string, Symbol&gt;();
+  constructor(readonly parent: Scope | null) {}
+
+  declare(name: string, sym: Symbol) {
+    if (this.names.has(name)) throw new Error(`&#39;${name}&#39; 를 이미 선언했다`);
+    this.names.set(name, sym);
+  }
+  lookup(name: string): Symbol | undefined {
+    return this.names.get(name) ?? this.parent?.lookup(name);   // 바깥으로 올라가며 찾기
+  }
+}
+</code></pre>
+<pre><code class="language-text">let x = 1;            // 바깥 스코프: x
+fn f(y) {             // f 의 스코프: y   (부모: 바깥)
+  let x = y * 2;      // 안쪽 x 가 바깥 x 를 가린다(shadowing)
+  return x + y;       // x → 안쪽 x, y → 매개변수
+}
+print x;              // 바깥 x = 1
+</code></pre>
+<p>안쪽에서 같은 이름을 다시 선언해 바깥 것을 가리는 것을 <strong>가림</strong>(shadowing)이라 한다. 언어마다 허용 여부가 다르고, 허용하더라도 린터가 경고하는 경우가 많다. 해시 맵 자체는 ds 과목 &#39;해시 테이블&#39; 에서 다뤘다.</p>
+<p>선언보다 먼저 쓰는 것을 어떻게 볼지도 정해야 한다. JavaScript 의 <code>let</code> 은 선언 줄 전에 쓰면 실행 중 오류(TDZ)가 나고, 함수 선언은 끌어올려져(hoisting) 위에서도 부를 수 있다. 서로를 부르는 함수 두 개를 허용하려면, 의미 분석이 먼저 한 번 돌며 <strong>모든 함수 이름을 등록</strong>하고, 두 번째로 돌며 본문을 검사하는 <strong>두 번 도는</strong> 방식을 쓴다.</p>
+<h2>타입 검사의 모양</h2>
+<p>타입 검사기는 &quot;식을 받아 그 식의 타입을 돌려주는 함수&quot;로 만든다. 규칙은 자식의 타입으로 부모의 타입을 정하는 방식이다.</p>
+<pre><code class="language-ts">type Ty = &#39;number&#39; | &#39;string&#39; | &#39;bool&#39;;
+
+function check(e: Expr, env: Scope): Ty {
+  switch (e.type) {
+    case &#39;num&#39;: return &#39;number&#39;;
+    case &#39;str&#39;: return &#39;string&#39;;
+    case &#39;var&#39;: {
+      const s = env.lookup(e.name);
+      if (!s) throw err(e.span, `&#39;${e.name}&#39; 를 찾을 수 없다`);
+      return s.ty;
+    }
+    case &#39;bin&#39;: {
+      const l = check(e.left, env), r = check(e.right, env);
+      if (e.op === &#39;+&#39; &amp;&amp; l === &#39;string&#39; &amp;&amp; r === &#39;string&#39;) return &#39;string&#39;;
+      if (l !== &#39;number&#39; || r !== &#39;number&#39;) throw err(e.span, `&#39;${e.op}&#39; 에 ${l}, ${r} 를 쓸 수 없다`);
+      return e.op === &#39;==&#39; ? &#39;bool&#39; : &#39;number&#39;;
+    }
+  }
+}
+</code></pre>
+<p>함수 호출은 &quot;인자 개수가 매개변수 개수와 같은가, 각 인자의 타입이 매개변수 타입에 들어가는가&quot;를 보고, 결과 타입은 함수의 반환 타입이다. 오류를 하나 만났다고 멈추면 사용자가 하나씩 고쳐야 하므로, 실제 검사기는 오류를 목록에 모으고 그 식의 타입을 &#39;오류 타입&#39;(TypeScript 의 <code>any</code> 비슷한 것)으로 두어 연쇄 오류를 막으며 계속 검사한다.</p>
+<h2>정적·동적 타입, 강한·약한 타입</h2>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>정적 타입</td>
+<td>실행 전에 타입을 검사</td>
+<td>Java, TypeScript, Rust</td>
+</tr>
+<tr>
+<td>동적 타입</td>
+<td>실행 중 값에 붙은 타입을 그때 검사</td>
+<td>JavaScript, Python</td>
+</tr>
+<tr>
+<td>약한 타입(암묵 변환이 많음)</td>
+<td>맞지 않는 타입을 알아서 바꿈</td>
+<td>JS 의 <code>&quot;3&quot; * 2</code> → 6</td>
+</tr>
+<tr>
+<td>강한 타입</td>
+<td>맞지 않으면 오류</td>
+<td>Python 의 <code>&quot;3&quot; * &quot;2&quot;</code> → 오류</td>
+</tr>
+</tbody></table>
+<p>TypeScript 는 정적 타입 검사를 하지만 결과 JavaScript 는 동적 타입으로 돈다. 검사가 끝나면 타입 정보를 <strong>지우고</strong>(type erasure) 내보내기 때문이다. 그래서 <code>as</code> 단언으로 검사기를 속이면 실행 중에는 아무도 막지 않고, 서버 응답처럼 바깥에서 온 값은 실행 중에 따로 검증(zod 등)해야 한다. Java 의 제네릭도 컴파일 후 지워져 실행 중 <code>List&lt;String&gt;</code> 과 <code>List&lt;Integer&gt;</code> 를 구분하지 못한다(제네릭은 lang 과목 &#39;제네릭과 예외&#39;). 반면 Java 의 일반 객체는 실행 중에도 자기 클래스를 알아서, 잘못된 형 변환은 <code>ClassCastException</code> 으로 잡힌다.</p>
+<h2>구조적 타입과 명목적 타입</h2>
+<p>두 타입이 &quot;같은가, 들어갈 수 있는가&quot;를 정하는 기준도 언어마다 다르다.</p>
+<pre><code class="language-ts">interface Point { x: number; y: number }
+interface Vec   { x: number; y: number }
+const p: Point = { x: 1, y: 2 };
+const v: Vec = p;           // TypeScript: 통과 — 모양이 같으면 같다(구조적)
+</code></pre>
+<pre><code class="language-java">record Point(int x, int y) {}
+record Vec(int x, int y) {}
+Vec v = new Point(1, 2);    // Java: 오류 — 이름이 다르면 다르다(명목적)
+</code></pre>
+<p>TypeScript 는 <strong>구조적 타입</strong>(structural typing)으로, 필요한 칸을 모두 가지고 있으면 들어갈 수 있다. JavaScript 객체가 클래스 없이 만들어지는 일이 많아서 고른 방식이다. Java 는 <strong>명목적 타입</strong>(nominal typing)으로, 선언한 이름과 상속 관계가 같아야 한다. 구조적 타입에서 &#39;같은 모양이지만 섞이면 안 되는 값&#39;(회원 id 와 글 id 둘 다 number)을 구분하고 싶으면 <code>type MemberId = number &amp; { __brand: &#39;member&#39; }</code> 같은 브랜드 타입을 쓴다.</p>
+<h2>타입 추론과 좁히기</h2>
+<p>모든 변수에 타입을 적게 하면 번거롭다. <strong>타입 추론</strong>(type inference)은 적지 않은 타입을 검사기가 알아내는 것이다. <code>let n = 1 + 2;</code> 는 오른쪽 식의 타입이 <code>number</code> 이므로 <code>n</code> 도 <code>number</code> 다. 앞의 <code>check</code> 함수가 돌려주는 타입을 그대로 변수 타입으로 쓰면 된다. TypeScript·Java(<code>var</code>)·Kotlin 은 주로 이런 <strong>지역 추론</strong>을 하고, OCaml·Haskell 은 함수 매개변수 타입까지 쓰임새에서 거꾸로 알아내는 더 강한 추론(Hindley–Milner)을 한다. 그래서 TypeScript 는 함수 매개변수에 타입을 적어야 하는 경우가 많다.</p>
+<p>TypeScript 에는 <strong>흐름 분석</strong>(control flow analysis)도 있다. 같은 변수라도 코드 위치에 따라 타입이 <strong>좁혀진다</strong>.</p>
+<pre><code class="language-ts">function len(v: string | number[] | null) {
+  if (v === null) return 0;      // 여기서 v: null
+  if (typeof v === &#39;string&#39;) {
+    return v.length;             // 여기서 v: string
+  }
+  return v.length;               // 여기서 v: number[]
+}
+</code></pre>
+<p>검사기는 <code>if</code> 의 조건과 <code>return</code> 을 따라가며 갈래마다 가능한 타입을 줄인다. 앞 목차의 판별 유니온 <code>switch (e.type)</code> 도 이 좁히기 덕분에 동작한다. 의미 분석은 이처럼 단순한 &#39;틀림 찾기&#39;를 넘어, 편집기의 자동 완성·이름 바꾸기·정의로 이동 같은 기능의 바탕 정보가 된다.</p>

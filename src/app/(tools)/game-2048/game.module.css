@@ -1,0 +1,29 @@
+/* 2048 숫자 움직임 — 밀기(이동) 뒤에 생김·합쳐짐이 이어진다 */
+
+.layer { position: absolute; inset: var(--spacing-inline); }
+
+.tile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc((100% - 3 * var(--spacing-inline)) / 4);
+  aspect-ratio: 1;
+  transition: transform 100ms ease-in-out;
+}
+
+.tile[data-state='new'] > * { animation: appear 150ms ease-out 100ms backwards; }
+.tile[data-state='merged'] > * { animation: pop 150ms ease-out 100ms backwards; }
+
+@keyframes appear {
+  from { opacity: 0; transform: scale(0); }
+}
+
+@keyframes pop {
+  0% { transform: scale(0); }
+  60% { transform: scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile { transition: none; }
+  .tile > * { animation: none !important; }
+}

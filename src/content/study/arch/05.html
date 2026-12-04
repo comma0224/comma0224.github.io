@@ -1,0 +1,197 @@
+<h2>데이터패스와 제어 장치</h2>
+<p>CPU 는 <strong>데이터패스(datapath)</strong> 와 <strong>제어 장치(control unit)</strong> 로 나뉜다. 데이터패스는 값이 실제로 흐르며 처리되는 하드웨어 — 레지스터 파일, ALU, 메모리 접근 회로, 그리고 이들을 잇는 멀티플렉서와 배선이다. 제어 장치는 명령어를 보고 데이터패스의 각 요소에 &quot;이번 클럭에 무엇을 하라&quot;는 <strong>제어 신호</strong>를 보낸다. 앞 목차의 비유로 말하면 데이터패스는 조합 회로와 레지스터의 모음이고, 제어 장치는 그 조합 회로의 선택선을 조종하는 FSM 또는 디코더다.</p>
+<p>데이터패스를 이루는 요소는 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>요소</th>
+<th>역할</th>
+<th>종류</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>PC</td>
+<td>현재 명령어 주소</td>
+<td>레지스터(상태)</td>
+</tr>
+<tr>
+<td>명령어 메모리</td>
+<td>PC 주소의 명령어를 내준다</td>
+<td>읽기 전용으로 취급</td>
+</tr>
+<tr>
+<td>레지스터 파일</td>
+<td>번호로 레지스터 2개 읽기·1개 쓰기</td>
+<td>상태</td>
+</tr>
+<tr>
+<td>ALU</td>
+<td>덧셈·뺄셈·AND·OR·비교, 주소 계산</td>
+<td>조합</td>
+</tr>
+<tr>
+<td>데이터 메모리</td>
+<td>load 읽기 · store 쓰기</td>
+<td>상태</td>
+</tr>
+<tr>
+<td>부호 확장기</td>
+<td>16비트 즉시값 → 32비트</td>
+<td>조합</td>
+</tr>
+<tr>
+<td>가산기</td>
+<td>PC + 4, 분기 목적지 PC + 변위</td>
+<td>조합</td>
+</tr>
+<tr>
+<td>MUX 들</td>
+<td>경로 선택</td>
+<td>조합</td>
+</tr>
+</tbody></table>
+<h2>단일 사이클 데이터패스</h2>
+<p>가장 단순한 설계는 <strong>명령어 하나를 클럭 한 번에</strong> 끝내는 단일 사이클 방식이다. 모든 명령어가 같은 경로를 따라 흐르며, 명령어 종류에 따라 MUX 가 길을 바꿔 준다.</p>
+<pre><code class="language-mermaid">graph LR
+  PC[PC] --&gt; IM[명령어 메모리]
+  PC --&gt; ADD4[&quot;+4&quot;]
+  IM --&gt; RF[레지스터 파일]
+  IM --&gt; SE[부호 확장]
+  RF --&gt; ALU
+  SE --&gt; MUXB{ALUSrc} --&gt; ALU
+  RF --&gt; MUXB
+  ALU --&gt; DM[데이터 메모리]
+  ALU --&gt; MUXW{MemtoReg}
+  DM --&gt; MUXW
+  MUXW --&gt; RF
+  ADD4 --&gt; ADDB[&quot;PC + 변위&quot;]
+  SE --&gt; ADDB
+  ADD4 --&gt; MUXP{PCSrc} --&gt; PC
+  ADDB --&gt; MUXP
+</code></pre>
+<p>명령어 종류별로 값이 흐르는 길을 보면 제어 신호의 뜻이 보인다.</p>
+<ul>
+<li><strong>R 형식(add rd, rs, rt)</strong>: 레지스터 파일에서 rs·rt 를 읽음 → ALU 가 더함(ALUSrc = 레지스터) → 결과를 rd 에 씀(MemtoReg = ALU, RegWrite = 1). 데이터 메모리는 쓰지 않는다</li>
+<li><strong>lw rt, imm(rs)</strong>: rs 를 읽음 → 부호 확장한 imm 과 더해 주소 계산(ALUSrc = 즉시값) → 데이터 메모리 읽기(MemRead = 1) → 읽은 값을 rt 에 씀(MemtoReg = 메모리)</li>
+<li><strong>sw rt, imm(rs)</strong>: rs·rt 를 읽음 → 주소 계산 → rt 값을 메모리에 씀(MemWrite = 1). 레지스터에는 쓰지 않는다(RegWrite = 0)</li>
+<li><strong>beq rs, rt, label</strong>: rs·rt 를 읽음 → ALU 가 뺄셈해 Zero 플래그 생성 → Zero 이면 PCSrc 가 PC + 변위를 고름(Branch = 1), 아니면 PC + 4</li>
+</ul>
+<p>제어 장치는 명령어의 opcode 6비트만 보고 이 신호들을 결정한다. 이것은 입력 6비트 → 출력 10개쯤인 작은 <strong>조합 회로(디코더)</strong> 다. R 형식에서 add 인지 sub 인지는 funct 필드로 ALU 제어기가 따로 정한다(두 단계 해독).</p>
+<table>
+<thead>
+<tr>
+<th>신호</th>
+<th>R 형식</th>
+<th>lw</th>
+<th>sw</th>
+<th>beq</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>RegWrite</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>ALUSrc</td>
+<td>레지스터</td>
+<td>즉시값</td>
+<td>즉시값</td>
+<td>레지스터</td>
+</tr>
+<tr>
+<td>MemRead</td>
+<td>0</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>MemWrite</td>
+<td>0</td>
+<td>0</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr>
+<td>MemtoReg</td>
+<td>ALU</td>
+<td>메모리</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Branch</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>1</td>
+</tr>
+</tbody></table>
+<p>같은 하드웨어에서 이 표의 한 열만 바뀌면 다른 명령어가 된다. 이것이 &quot;제어 신호가 데이터패스를 프로그래밍한다&quot;는 뜻이다.</p>
+<h2>단일 사이클의 한계</h2>
+<p>단일 사이클은 이해하기 쉽지만 실제 CPU 에는 쓰이지 않는다. 클럭 주기가 <strong>가장 느린 명령어</strong> 에 맞춰지기 때문이다. lw 는 명령어 메모리 → 레지스터 읽기 → ALU → 데이터 메모리 → 레지스터 쓰기 를 모두 지나므로 가장 길다. 반면 R 형식은 데이터 메모리를 거치지 않고, beq 는 레지스터 쓰기도 없다. 그런데 클럭은 하나이므로 모든 명령어가 lw 만큼 기다린다.</p>
+<p>예를 들어 메모리 200ps, 레지스터 파일 100ps, ALU 200ps 라면 lw 는 200 + 100 + 200 + 200 + 100 = 800ps, R 형식은 600ps, beq 는 500ps 다. 단일 사이클은 모든 명령어에 800ps 를 쓴다. 명령어마다 필요한 시간만 쓸 수 있다면 평균은 훨씬 짧아진다. 또 단일 사이클에서는 한 명령어 안에서 같은 자원을 두 번 쓸 수 없어 명령어 메모리와 데이터 메모리를 따로 두어야 하고, 가산기도 ALU 와 별개로 PC + 4 용·분기 주소용 둘이 더 필요하다. 자원이 낭비된다.</p>
+<h2>다중 사이클 데이터패스</h2>
+<p><strong>다중 사이클</strong> 설계는 명령어 실행을 여러 <strong>단계(step)</strong> 로 나누고 단계마다 클럭 한 번을 쓴다. 단계 사이의 중간 결과는 내부 레지스터(IR, A, B, ALUOut, MDR)에 담아 다음 클럭으로 넘긴다.</p>
+<ol>
+<li><strong>IF</strong> 명령어 인출: IR ← 메모리[PC], PC ← PC + 4</li>
+<li><strong>ID</strong> 해독·레지스터 읽기: A ← Reg[rs], B ← Reg[rt], ALUOut ← PC + 변위 (분기 목적지를 미리 계산)</li>
+<li><strong>EX</strong> 실행: R 형식이면 ALUOut ← A op B, lw/sw 면 ALUOut ← A + imm, beq 면 A − B 로 Zero 판단 후 PC 결정</li>
+<li><strong>MEM</strong> 메모리: lw 면 MDR ← 메모리[ALUOut], sw 면 메모리[ALUOut] ← B</li>
+<li><strong>WB</strong> 쓰기: lw 면 Reg[rt] ← MDR, R 형식이면 Reg[rd] ← ALUOut</li>
+</ol>
+<p>명령어마다 거치는 단계 수가 다르다. lw 5단계, sw 4, R 형식 4, beq 3. 클럭 주기는 가장 긴 <strong>단계</strong>(메모리 접근 200ps)에 맞추면 되므로 단일 사이클보다 짧다. 자원도 아낄 수 있다. 명령어 인출과 데이터 접근이 다른 클럭에 일어나므로 <strong>메모리 하나</strong>를 같이 쓰고, PC + 4 와 분기 주소 계산도 비어 있는 클럭에 <strong>ALU 하나</strong>로 한다.</p>
+<p>평균 CPI 는 명령어 비율의 가중 평균이다. lw 25%·sw 10%·R 45%·beq 20% 라면 CPI = 0.25×5 + 0.1×4 + 0.45×4 + 0.2×3 = 4.05 이고, 명령어당 시간은 4.05 × 200 = 810ps 로 단일 사이클 800ps 와 비슷하다. 다중 사이클 자체가 빠른 것이 아니라, <strong>단계 사이에 레지스터를 두는 구조</strong> 덕분에 다음 목차의 파이프라이닝으로 바로 이어진다는 점이 중요하다.</p>
+<h2>다중 사이클의 제어 — 유한 상태 기계</h2>
+<p>단일 사이클 제어는 opcode 만 보면 되는 조합 회로였지만, 다중 사이클에서는 <strong>지금 몇 번째 단계인지</strong> 에 따라 신호가 달라진다. 그래서 제어 장치는 <strong>FSM</strong> 이 된다. 상태 = 단계이고, 입력 = opcode, 출력 = 그 단계의 제어 신호다.</p>
+<pre><code class="language-mermaid">stateDiagram-v2
+  [*] --&gt; IF
+  IF --&gt; ID
+  ID --&gt; EX_R : R 형식
+  ID --&gt; EX_MEM : lw / sw
+  ID --&gt; EX_BR : beq
+  EX_R --&gt; WB_R
+  WB_R --&gt; IF
+  EX_MEM --&gt; MEM_R : lw
+  EX_MEM --&gt; MEM_W : sw
+  MEM_R --&gt; WB_L
+  WB_L --&gt; IF
+  MEM_W --&gt; IF
+  EX_BR --&gt; IF
+</code></pre>
+<p>IF 와 ID 는 모든 명령어가 공유하고(아직 opcode 를 모르므로), ID 뒤에 opcode 에 따라 갈라진다. 각 상태에서 내는 신호 중 &quot;레지스터에 써라·메모리에 써라·PC 를 바꿔라&quot; 처럼 <strong>상태를 바꾸는 신호</strong>는 그 상태에서만 1 이어야 한다. 잘못된 상태에서 RegWrite 가 1 이면 엉뚱한 값이 저장된다.</p>
+<h2>하드와이어드 제어와 마이크로프로그램 제어</h2>
+<p>제어 장치를 만드는 방법은 둘이다. <strong>하드와이어드(hardwired)</strong> 제어는 FSM 을 논리 게이트와 플립플롭으로 직접 구현한다. 빠르지만 명령어를 추가하거나 고치려면 회로를 다시 설계해야 한다. RISC 처럼 명령어가 적고 균일하면 이 방식이 알맞다.</p>
+<p><strong>마이크로프로그램(microprogrammed)</strong> 제어는 각 단계의 제어 신호 묶음을 <strong>마이크로명령어</strong>로 적어 CPU 안의 작은 메모리(제어 저장소, control store)에 넣어 둔다. 명령어 하나는 마이크로명령어 여러 개의 순서(마이크로프로그램)로 실행된다. 제어 신호를 바꾸려면 메모리 내용만 바꾸면 되므로 유연하고, 명령어가 수백 개인 CISC 에서 복잡한 명령어를 구현하기 쉽다. 대신 제어 저장소를 읽는 시간이 더해져 느리다. x86 CPU 는 단순한 명령어는 하드와이어드로 바로 μop 으로 바꾸고, 복잡하고 드문 명령어만 마이크로코드로 처리하는 혼합 방식을 쓴다. 출시된 뒤에 발견된 CPU 결함을 <strong>마이크로코드 업데이트</strong>로 고칠 수 있는 것도 이 구조 덕분이다.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>하드와이어드</th>
+<th>마이크로프로그램</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>구현</td>
+<td>게이트·플립플롭</td>
+<td>제어 저장소(ROM/RAM) + 순서기</td>
+</tr>
+<tr>
+<td>속도</td>
+<td>빠름</td>
+<td>메모리 읽기만큼 느림</td>
+</tr>
+<tr>
+<td>변경</td>
+<td>회로 재설계</td>
+<td>메모리 내용 교체</td>
+</tr>
+<tr>
+<td>알맞은 ISA</td>
+<td>RISC(명령어 적음)</td>
+<td>CISC(명령어 많고 복잡)</td>
+</tr>
+</tbody></table>

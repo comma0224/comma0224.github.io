@@ -1,0 +1,136 @@
+<h2>중복이 왜 문제인가</h2>
+<p>같은 코드가 여러 곳에 복사되어 있으면, 규칙이 바뀔 때 모든 곳을 찾아 똑같이 고쳐야 한다. 한 곳이라도 빠뜨리면 같은 일을 하는 두 화면이 서로 다르게 동작하는 버그가 된다. 복사-붙여넣기로 생긴 버그는 &quot;여기는 고쳤는데 저기는 안 고쳤다&quot;는 모양으로 나타난다.</p>
+<p><strong>DRY(Don&#39;t Repeat Yourself)</strong> 원칙은 흔히 &quot;같은 코드를 두 번 쓰지 마라&quot;로 알려져 있지만, 본래 뜻은 &quot;<strong>하나의 지식은 시스템 안에 하나의 표현만 가져야 한다</strong>&quot;이다. 여기서 핵심은 코드 모양이 아니라 <strong>지식(규칙)</strong> 이 중복되었는가이다.</p>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>예</th>
+<th>합칠까</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>지식의 중복</td>
+<td>무료 배송 기준 50,000원이 주문 서비스·장바구니 화면·메일 문구에 따로 적혀 있다</td>
+<td>합친다 — 기준이 바뀌면 모두 함께 바뀌어야 한다</td>
+</tr>
+<tr>
+<td>우연한 중복</td>
+<td>회원 닉네임 검사와 상품 이름 검사가 지금은 둘 다 &quot;2~20자&quot;</td>
+<td>합치지 않는다 — 서로 다른 이유로 따로 바뀐다</td>
+</tr>
+</tbody></table>
+<p>우연한 중복을 억지로 합치면, 한쪽 규칙만 바뀌는 날 공통 함수에 <code>if (type === &#39;product&#39;)</code> 같은 분기가 생긴다. 그런 분기가 쌓이면 아무도 손대지 못하는 함수가 된다. &quot;잘못된 추상화보다 중복이 싸다&quot;는 말이 이 상황을 가리킨다. 합칠지 판단하는 질문은 하나다. <strong>&quot;이 둘은 언제나 함께 바뀌어야 하는가?&quot;</strong></p>
+<p>실용적인 기준으로 <strong>세 번 규칙(Rule of Three)</strong> 도 널리 쓰인다. 처음엔 그냥 쓰고, 두 번째 비슷한 코드는 참고 복사하되, 세 번째에 공통점을 뽑아 합친다. 사례가 셋쯤 모이면 무엇이 같고 무엇이 다른지가 보여 올바른 추상화를 찾기 쉽다.</p>
+<h2>합치는 기법</h2>
+<table>
+<thead>
+<tr>
+<th>기법</th>
+<th>언제</th>
+<th>모양</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>함수 추출</td>
+<td>같은 줄 묶음이 여러 곳에 있다</td>
+<td>공통 부분을 이름 있는 함수로(02)</td>
+</tr>
+<tr>
+<td>함수 매개변수화</td>
+<td>값만 다른 함수가 여럿(<code>tenPercentOff</code>, <code>fivePercentOff</code>)</td>
+<td><code>discount(price, rate)</code> 하나로</td>
+</tr>
+<tr>
+<td>다른 부분을 함수로 넘기기</td>
+<td>앞뒤는 같고 가운데 처리만 다르다</td>
+<td>고차 함수·콜백, 템플릿 메서드(lang 08)</td>
+</tr>
+<tr>
+<td>상수·설정으로</td>
+<td>같은 숫자·문자열이 여러 곳에</td>
+<td><code>FREE_SHIPPING_MIN</code> 상수, 설정 파일</td>
+</tr>
+<tr>
+<td>공통 컴포넌트·훅</td>
+<td>React 에서 같은 화면 덩어리·로직이 반복</td>
+<td><code>&lt;EmptyState /&gt;</code>, <code>usePagedList()</code></td>
+</tr>
+<tr>
+<td>횡단 관심사 분리</td>
+<td>모든 컨트롤러에 같은 로그인 검사·로그</td>
+<td>필터·인터셉터·인자 해석기·AOP</td>
+</tr>
+</tbody></table>
+<pre><code class="language-ts">// 다른 부분(가져오는 함수)만 넘긴다 — fetchPage 는 렌더마다 새로 만들지 않게 useCallback 으로 고정해 넘긴다
+function usePagedList&lt;T&gt;(fetchPage: (page: number) =&gt; Promise&lt;T[]&gt;) {
+  const [items, setItems] = useState&lt;T[]&gt;([]);
+  const [page, setPage] = useState(0);
+  useEffect(() =&gt; { fetchPage(page).then(setItems); }, [fetchPage, page]);
+  return { items, page, setPage };
+}
+</code></pre>
+<p>Spring 에서는 모든 컨트롤러 메서드 첫머리에 토큰을 꺼내 회원을 찾는 코드가 반복되기 쉽다. 이런 <strong>횡단 관심사</strong>는 필터나 인자 해석기(<code>HandlerMethodArgumentResolver</code>)로 한 번만 쓰고, 컨트롤러는 <code>LoginMember member</code> 인자만 받게 한다(spring 03).</p>
+<h2>합친 뒤 동작이 같은가</h2>
+<p>중복을 합치는 리팩터링은 &quot;거의 같은&quot; 코드를 하나로 만드는 일이라, <strong>작은 차이</strong>를 놓치면 동작이 바뀐다.</p>
+<pre><code class="language-java">long price = 1999; int rate = 10;
+price - price * rate / 100        // 1999 - 199 = 1800
+price * (100 - rate) / 100        // 179910 / 100 = 1799
+price * (90 / 100)                // 90 / 100 이 정수 나눗셈으로 0 → 0
+</code></pre>
+<p>두 화면이 할인 금액을 서로 다른 식으로 계산하고 있었다면, 하나로 합치는 순간 한쪽 화면의 금액이 1원 달라진다. 어느 쪽이 맞는지 정하고(대개 기획 규칙: &quot;할인액을 버림&quot; 등), 합친 함수에 테스트로 고정한다. 정수 나눗셈은 계산 순서에 따라 버림 위치가 달라진다는 점도 기억한다. TypeScript 에서는 <code>100 * 1.1</code> 이 <code>110.00000000000001</code> 이 되어 <code>100 + 100 * 0.1</code>(110)과 다르다 — 돈 계산을 실수로 하지 않는 이유다.</p>
+<table>
+<thead>
+<tr>
+<th>합칠 때 놓치기 쉬운 차이</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>앞뒤 공백·대소문자 처리</td>
+<td>한쪽만 <code>trim()</code> 했다</td>
+</tr>
+<tr>
+<td>경계 조건</td>
+<td>한쪽은 <code>&gt;=</code>, 다른 쪽은 <code>&gt;</code></td>
+</tr>
+<tr>
+<td>반올림·버림</td>
+<td>계산 순서, 실수 연산</td>
+</tr>
+<tr>
+<td>오류 처리</td>
+<td>한쪽은 예외, 한쪽은 null</td>
+</tr>
+<tr>
+<td>정렬·중복 제거</td>
+<td>한쪽만 <code>distinct()</code></td>
+</tr>
+</tbody></table>
+<p>비슷한 두 함수를 합치기 전에 <strong>두 함수의 차이를 먼저 목록으로 적고</strong>, 그 차이가 의도인지 실수인지 확인한다. 의도된 차이라면 합치지 않거나 매개변수로 드러낸다. 실수라면 버그 수정과 리팩터링을 <strong>다른 커밋</strong>으로 나눈다.</p>
+<h2>프론트와 백엔드 사이의 중복</h2>
+<p>웹 서비스에서는 같은 규칙이 프론트(TypeScript)와 백엔드(Java)에 따로 적히는 일이 흔하다.</p>
+<table>
+<thead>
+<tr>
+<th>중복</th>
+<th>다루는 방법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>입력 검사(닉네임 2~20자)</td>
+<td><strong>서버 검사가 기준</strong>. 프론트 검사는 빠른 안내용이라 달라도 보안 문제는 없지만, 어긋나면 &quot;화면은 통과했는데 서버가 거부&quot;하는 혼란이 생긴다. 규칙을 한 문서·상수 파일에서 같이 보거나 서버가 규칙을 내려 준다</td>
+</tr>
+<tr>
+<td>응답 타입</td>
+<td>백엔드 DTO 와 프론트 타입을 손으로 맞추면 칸 이름이 어긋난다. OpenAPI 명세에서 타입을 생성하거나, 최소한 한 파일에 모아 둔다</td>
+</tr>
+<tr>
+<td>오류 코드 문구</td>
+<td>서버는 코드(<code>POINT_SHORT</code>)만 주고 문구는 프론트 한 파일이 정한다</td>
+</tr>
+</tbody></table>
+<p>여기서도 &quot;언제나 함께 바뀌어야 하는가&quot;가 기준이다. 검사 규칙은 함께 바뀌어야 하지만, 화면의 안내 문구와 서버 로그 문구는 따로 바뀌어도 된다.</p>
+<h2>테스트 코드와 중복</h2>
+<p>테스트 코드는 <strong>읽기 쉬움이 중복 제거보다 앞선다</strong>. 테스트 하나를 읽고 무엇을 확인하는지 바로 알 수 있어야 하므로, 준비 코드를 지나치게 공통 함수로 감추면 실패했을 때 원인을 찾기 어렵다. 반복되는 객체 만들기는 <code>aMember().banned().build()</code> 같은 작은 도우미로 줄이되, 각 테스트의 핵심 값(입력·기대 결과)은 테스트 안에 그대로 보이게 둔다. 테스트 작성법은 test 과목에서 다룬다.</p>
+<p>중복은 <strong>도구로 찾을 수 있다</strong>. jscpd 같은 복사 코드 탐지기나 IntelliJ 의 중복 검사는 같은 모양의 줄 묶음을 찾아 준다. 다만 도구는 모양만 볼 뿐 지식의 중복인지 우연한 중복인지는 판단하지 못한다. 찾은 결과마다 &quot;함께 바뀌어야 하는가&quot;를 사람이 정한다(swe 09 정적 분석).</p>

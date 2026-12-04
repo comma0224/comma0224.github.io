@@ -1,0 +1,176 @@
+<h2>접근 로그 한 줄 읽기</h2>
+<p>웹 서비스에서 가장 자주 들여다보는 로그는 nginx 같은 앞단 서버의 <strong>접근 로그</strong>(access log)다. 요청 하나가 한 줄이다. 아래는 흔히 쓰는 combined 형식 뒤에 요청 처리 시간(<code>$request_time</code>)을 붙인 예다(주소는 문서용 예시 IP).</p>
+<pre><code class="language-text">203.0.113.7 - - [23/Oct/2026:10:15:32 +0900] &quot;GET /api/posts?page=2 HTTP/1.1&quot; 200 512 &quot;https://example.com/&quot; &quot;Mozilla/5.0 (X11; Linux)&quot; 0.031
+198.51.100.4 - - [23/Oct/2026:10:15:40 +0900] &quot;POST /api/auth/login HTTP/1.1&quot; 401 64 &quot;-&quot; &quot;curl/8.5.0&quot; 0.120
+203.0.113.7 - - [23/Oct/2026:10:16:02 +0900] &quot;GET /api/posts?page=3 HTTP/1.1&quot; 200 498 &quot;-&quot; &quot;Mozilla/5.0 (X11; Linux)&quot; 0.028
+192.0.2.10 - - [23/Oct/2026:10:59:59 +0900] &quot;GET /api/search?q=a%20b HTTP/1.1&quot; 502 157 &quot;-&quot; &quot;Mozilla/5.0&quot; 2.004
+203.0.113.7 - - [23/Oct/2026:11:00:01 +0900] &quot;GET /favicon.ico HTTP/1.1&quot; 404 0 &quot;-&quot; &quot;Mozilla/5.0 (X11; Linux)&quot; 0.001
+198.51.100.4 - - [23/Oct/2026:11:02:13 +0900] &quot;POST /api/auth/login HTTP/1.1&quot; 401 64 &quot;-&quot; &quot;curl/8.5.0&quot; 0.115
+</code></pre>
+<p>awk 로 공백마다 자르면 칸 번호가 이렇게 된다.</p>
+<table>
+<thead>
+<tr>
+<th>칸</th>
+<th>내용</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>$1</code></td>
+<td>클라이언트 IP</td>
+<td>203.0.113.7</td>
+</tr>
+<tr>
+<td><code>$4</code></td>
+<td>시각(앞에 <code>[</code> 가 붙음)</td>
+<td><code>[23/Oct/2026:10:15:32</code></td>
+</tr>
+<tr>
+<td><code>$6</code></td>
+<td>메서드(앞에 <code>&quot;</code> 가 붙음)</td>
+<td><code>&quot;GET</code></td>
+</tr>
+<tr>
+<td><code>$7</code></td>
+<td>경로 + 쿼리</td>
+<td>/api/posts?page=2</td>
+</tr>
+<tr>
+<td><code>$9</code></td>
+<td>상태 코드</td>
+<td>200</td>
+</tr>
+<tr>
+<td><code>$10</code></td>
+<td>보낸 바이트</td>
+<td>512</td>
+</tr>
+<tr>
+<td><code>$NF</code></td>
+<td>마지막 칸 — 처리 시간(초)</td>
+<td>0.031</td>
+</tr>
+</tbody></table>
+<p>User-Agent 처럼 <strong>안에 공백이 있는 칸</strong> 때문에 그 뒤의 칸 번호는 줄마다 달라진다. 위 예에서 칸 수는 13 인 줄과 15 인 줄이 섞여 있다. 그래서 뒤쪽 값은 <code>$NF</code> 로 끝에서 세거나, 따옴표를 구분자로 써서(<code>awk -F&#39;&quot;&#39;</code>) 꺼낸다. 따옴표로 자르면 <code>$2</code> 가 요청 줄, <code>$4</code> 가 Referer, <code>$6</code> 이 User-Agent 다.</p>
+<p>실제 서버의 로그에는 회원 IP 같은 개인정보가 들어 있다. 연습은 이처럼 만든 예로 하고, 남에게 보여 줄 때는 IP 를 가린다.</p>
+<h2>자주 묻는 질문과 한 줄 답</h2>
+<table>
+<thead>
+<tr>
+<th>알고 싶은 것</th>
+<th>명령</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>상태 코드 분포</td>
+<td><code>awk &#39;{print $9}&#39; access.log | sort | uniq -c | sort -rn</code></td>
+</tr>
+<tr>
+<td>5xx 만</td>
+<td><code>awk &#39;$9 ~ /^5/&#39; access.log</code></td>
+</tr>
+<tr>
+<td>오류 경로</td>
+<td><code>awk &#39;$9 &gt;= 400 {print $9, $7}&#39; access.log</code></td>
+</tr>
+<tr>
+<td>요청 많은 IP 상위 10</td>
+<td><code>awk &#39;{print $1}&#39; access.log | sort | uniq -c | sort -rn | head</code></td>
+</tr>
+<tr>
+<td>경로별(쿼리 빼고)</td>
+<td><code>awk &#39;{p=$7; sub(/\?.*/, &quot;&quot;, p); print p}&#39; access.log | sort | uniq -c | sort -rn</code></td>
+</tr>
+<tr>
+<td>시(hour)별 요청 수</td>
+<td><code>awk &#39;{print substr($4, 14, 2)}&#39; access.log | sort | uniq -c</code></td>
+</tr>
+<tr>
+<td>평균 처리 시간</td>
+<td><code>awk &#39;{s+=$NF; n++} END {printf &quot;%.3f\n&quot;, s/n}&#39; access.log</code></td>
+</tr>
+<tr>
+<td>1초 넘은 요청</td>
+<td><code>awk &#39;$NF &gt; 1 {print $7, $NF}&#39; access.log</code></td>
+</tr>
+<tr>
+<td>보낸 바이트 합</td>
+<td><code>awk &#39;{s+=$10} END {print s}&#39; access.log</code></td>
+</tr>
+<tr>
+<td>User-Agent 분포</td>
+<td><code>awk -F&#39;&quot;&#39; &#39;{print $6}&#39; access.log | sort | uniq -c | sort -rn</code></td>
+</tr>
+</tbody></table>
+<p>위 여섯 줄로 실행하면 상태 코드는 401·200 이 2번씩, 502·404 가 1번씩이고, 가장 많이 요청한 IP 는 203.0.113.7(3번), 평균 처리 시간은 0.383초, 1초 넘은 요청은 <code>/api/search?q=a%20b 2.004</code> 하나다.</p>
+<p><code>substr($4, 14, 2)</code> 는 <code>[23/Oct/2026:10:15:32</code> 의 14번째 글자부터 두 글자, 곧 시(10)다. 분 단위로 보려면 <code>substr($4, 2, 17)</code> 로 <code>23/Oct/2026:10:15</code> 까지 자른다.</p>
+<p>같은 질문에 grep 만으로 답할 수도 있지만 칸을 가리지 못해 실수하기 쉽다. <code>grep &#39; 401 &#39;</code> 은 보낸 바이트가 401 인 줄도 잡는다. 상태 코드처럼 <strong>자리가 정해진 값은 awk 로 칸을 지정</strong>하는 편이 정확하다.</p>
+<h2>시간 범위 자르기</h2>
+<p>장애가 난 시각 앞뒤만 보고 싶을 때가 많다.</p>
+<pre><code class="language-bash">sed -n &#39;/23\/Oct\/2026:10:59/,/23\/Oct\/2026:11:00/p&#39; access.log
+</code></pre>
+<p>sed 범위는 시작 패턴이 처음 맞는 줄부터 끝 패턴이 맞는 줄까지다. 편하지만 함정이 있다. 시작 패턴과 맞는 줄이 없으면(그 분에 요청이 없었다면) <strong>아무것도 나오지 않고</strong>, 끝 패턴이 없으면 파일 끝까지 나온다. 경로의 <code>/</code> 는 <code>\/</code> 로 이스케이프한다.</p>
+<p>awk 의 글자 비교로 <code>$4 &gt;= &quot;[23/Oct/2026:10:16&quot;</code> 처럼 자를 수도 있다. 같은 날 안에서는 글자 순서가 시간 순서와 같아서 잘 동작한다. 하지만 <code>dd/Mon/yyyy</code> 꼴은 날이나 달이 바뀌면 글자 순서와 시간 순서가 어긋난다(<code>01/Nov</code> 가 <code>31/Oct</code> 보다 앞선다). 여러 날을 다룰 때는 시각을 숫자로 바꾸거나, 처음부터 ISO 8601 형식(<code>2026-10-23T10:15:32+09:00</code>, nginx <code>$time_iso8601</code>)으로 남기는 편이 좋다. ISO 형식은 글자 순서가 곧 시간 순서다.</p>
+<h2>정규식으로 한 줄 통째로 나누기</h2>
+<p>칸 번호에 기대지 않으려면 한 줄 전체를 정규식으로 나눈다. Python 의 이름 있는 그룹으로 쓰면 읽기 쉽다.</p>
+<pre><code class="language-python">import re
+from collections import Counter
+
+LINE = re.compile(
+    r&#39;(?P&lt;ip&gt;\S+) \S+ \S+ \[(?P&lt;time&gt;[^\]]+)\] &#39;
+    r&#39;&quot;(?P&lt;method&gt;[A-Z]+) (?P&lt;path&gt;[^ ?&quot;]*)(?:\?[^ &quot;]*)? [^&quot;]*&quot; &#39;
+    r&#39;(?P&lt;status&gt;\d{3}) (?P&lt;bytes&gt;\d+|-) &quot;[^&quot;]*&quot; &quot;(?P&lt;ua&gt;[^&quot;]*)&quot; (?P&lt;rt&gt;[\d.]+)&#39;
+)
+paths, bad = Counter(), 0
+for line in open(&#39;access.log&#39;):
+    m = LINE.match(line)
+    if not m:
+        bad += 1               # 형식이 다른 줄은 세어 두고 넘어간다
+        continue
+    paths[m[&#39;path&#39;]] += 1
+print(paths.most_common(2), bad)
+</code></pre>
+<p>이 정규식의 요령은 <code>.*</code> 대신 <strong>부정 집합</strong>(<code>[^\]]+</code>, <code>[^&quot;]*</code>)으로 칸 경계를 넘지 못하게 한 것이다. 그래야 빠르고, User-Agent 안의 공백·괄호에도 흔들리지 않는다. 형식이 깨진 줄(잘못된 요청은 요청 줄이 <code>&quot;-&quot;</code> 로 남는다)은 맞지 않으므로 버리지 말고 따로 센다. 맞지 않는 줄이 갑자기 늘면 로그 형식이 바뀌었거나 이상한 요청이 몰린 것이다.</p>
+<h2>애플리케이션 로그와 여러 줄 오류</h2>
+<p>Spring Boot 같은 애플리케이션 로그는 한 줄 앞머리가 시각·수준·스레드·로거 순이고, 예외가 나면 <strong>스택 추적이 여러 줄</strong>로 이어진다.</p>
+<pre><code class="language-text">2026-10-23T10:00:01.123+09:00 ERROR 1 --- [nio-8080-exec-1] c.e.PostService : save failed
+java.lang.IllegalStateException: boom
+	at c.e.PostService.save(PostService.java:42)
+Caused by: java.sql.SQLException: timeout
+	at x.y(Z.java:1)
+2026-10-23T10:00:02.000+09:00  INFO 1 --- [main] c.e.App : ok
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>하려는 일</th>
+<th>명령</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>오류 줄과 뒤 몇 줄</td>
+<td><code>grep -A5 &#39; ERROR &#39; app.log</code></td>
+</tr>
+<tr>
+<td>근본 원인만</td>
+<td><code>grep &#39;^Caused by:&#39; app.log | sort | uniq -c</code></td>
+</tr>
+<tr>
+<td>오류 덩어리 통째로</td>
+<td><code>awk &#39;/ ERROR /{p=1; print; next} /^[0-9]{4}-/{p=0} p&#39; app.log</code></td>
+</tr>
+<tr>
+<td>수준별 수</td>
+<td><code>grep -oE &#39;^\S+ +[A-Z]+&#39; app.log | awk &#39;{print $2}&#39; | sort | uniq -c</code></td>
+</tr>
+</tbody></table>
+<p>마지막 awk 는 &quot;ERROR 줄을 만나면 출력을 켜고, 새 로그 줄(날짜로 시작)을 만나면 끈다&quot; 는 상태 기계다. <code>grep -A5</code> 는 스택 길이를 모르니 덜 나오거나 다음 로그까지 섞일 수 있다.</p>
+<h2>운영에서 로그 다루는 습관</h2>
+<ul>
+<li><strong>돌아간 로그</strong> — 오래된 로그는 <code>access.log.1</code>, <code>access.log.2.gz</code> 처럼 나뉘고 압축된다. 압축 파일은 <code>zgrep</code>·<code>zcat … | awk</code> 로 푼다</li>
+<li><strong>실시간 보기</strong> — <code>tail -f access.log | grep --line-buffered &#39; 50[0-9] &#39;</code>. 파이프 중간의 grep 은 출력을 모아서 내보내므로 <code>--line-buffered</code> 를 줘야 바로 보인다</li>
+<li><strong>컨테이너 로그</strong> — <code>docker logs 컨테이너 2&gt;&amp;1 | grep ERROR</code>. 표준 오류로 나오는 로그는 <code>2&gt;&amp;1</code> 이 있어야 파이프로 넘어간다</li>
+<li><strong>가리기</strong> — 남에게 보낼 때 <code>sed -E &#39;s/^([0-9]+\.[0-9]+)\.[0-9]+\.[0-9]+/\1.x.x/&#39;</code> 처럼 IP 뒤쪽을 가린다</li>
+<li><strong>큰 파일</strong> — 한 줄씩 흐르는 grep·awk 는 메모리를 거의 쓰지 않는다. 파일 전체를 편집기나 <code>readlines()</code> 로 올리지 않는다. 처음 거를 수 있는 조건(날짜·상태 코드)을 파이프 앞쪽에 둔다</li>
+</ul>

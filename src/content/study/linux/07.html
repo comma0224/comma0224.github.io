@@ -1,0 +1,86 @@
+<h2>프로세스는 복제로 태어난다</h2>
+<p>유닉스에서 새 프로세스를 만드는 방법은 하나뿐이다. 이미 있는 프로세스가 <strong>자기 자신을 복제</strong>하는 것, 즉 <code>fork</code> 다. &quot;새 프로그램을 띄우는&quot; 일은 복제한 뒤 그 복제본의 내용물을 다른 프로그램으로 <strong>갈아 끼우는</strong> <code>exec</code> 와 조합해서 이룬다. 다른 운영체제의 <code>CreateProcess</code> 처럼 한 번에 하는 함수가 없는 대신, 복제와 교체 사이에 자식의 환경(fd·디렉터리·시그널·권한)을 자유롭게 손볼 수 있다는 것이 이 설계의 장점이다.</p>
+<pre><code class="language-c">#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+
+pid_t pid = fork();
+if (pid == -1) { perror(&quot;fork&quot;); exit(1); }
+if (pid == 0) {
+    // 자식: fork 가 0 을 돌려준다
+    execlp(&quot;ls&quot;, &quot;ls&quot;, &quot;-l&quot;, (char *)NULL);
+    perror(&quot;exec&quot;);          // exec 는 성공하면 돌아오지 않는다
+    _exit(127);
+}
+// 부모: fork 가 자식의 PID 를 돌려준다
+int status;
+waitpid(pid, &amp;status, 0);
+if (WIFEXITED(status)) printf(&quot;종료 코드 %d\n&quot;, WEXITSTATUS(status));
+</code></pre>
+<h2>fork — 한 번 부르면 두 번 돌아온다</h2>
+<p><code>fork</code> 는 호출한 프로세스를 통째로 복사한다. 코드·데이터·힙·스택·열린 fd·현재 디렉터리·환경 변수·시그널 설정이 모두 복제되어 자식은 <strong>fork 다음 줄부터</strong> 부모와 똑같이 실행을 이어 간다. 둘을 구분하는 유일한 단서가 반환값이다. 부모에게는 자식의 PID(양수)가, 자식에게는 0 이 돌아오고, 실패하면 −1 이다. 자식은 <code>getpid()</code> 로 자기 PID 를, <code>getppid()</code> 로 부모 PID 를 알 수 있다.</p>
+<p>복제라고 해서 메모리를 정말 전부 복사하면 수 GB 프로세스는 fork 가 몹시 느릴 것이다. 실제로는 <strong>쓰기 시 복사</strong>(copy-on-write, COW)를 쓴다. 부모와 자식이 같은 물리 페이지를 읽기 전용으로 공유하다가 어느 쪽이든 <strong>쓰려는 순간</strong>에만 그 페이지를 복사한다. 그래서 fork 직후 exec 하는 흔한 패턴은 거의 아무것도 복사하지 않고 끝난다.</p>
+<p>복사되지 않는 것도 있다. 자식의 PID 와 PPID 는 새로 정해지고, 대기 중이던 시그널은 비워지며, 부모가 <code>fcntl</code> 로 걸어 둔 레코드 잠금은 넘어가지 않는다(<code>flock</code> 잠금은 열린 파일 표 항목에 붙어 있어 자식과 공유된다). 스레드가 여럿인 프로세스에서 fork 하면 <strong>호출한 스레드 하나만</strong> 자식에 복제되어, 다른 스레드가 잡고 있던 뮤텍스가 영원히 잠긴 채 남을 수 있다. 멀티스레드 프로그램에서는 fork 직후 바로 exec 만 하는 것이 안전하다.</p>
+<p>6장에서 본 대로 fd 는 <strong>같은 열린 파일 표 항목</strong>을 가리키며 복제되어 부모·자식이 오프셋을 공유한다. stdio 버퍼도 복사되므로 fork 전에 <code>fflush</code> 하지 않으면 출력이 두 번 찍힌다.</p>
+<h2>exec — 몸은 그대로, 내용물만 교체</h2>
+<p><code>exec</code> 계열은 <strong>현재 프로세스의 메모리를 버리고</strong> 지정한 프로그램을 새로 올린다. PID 는 그대로이고 새 프로세스가 생기지 않는다. 성공하면 호출 지점으로 <strong>돌아오지 않는다</strong>. 새 프로그램의 <code>main</code> 이 처음부터 시작되기 때문이다. 그래서 <code>exec</code> 바로 다음 줄은 실패했을 때만 실행되며 보통 <code>perror</code> 와 종료다.</p>
+<table>
+<thead>
+<tr>
+<th>함수</th>
+<th>인자 전달</th>
+<th>PATH 검색</th>
+<th>환경 지정</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>execl(path, arg0, ..., NULL)</code></td>
+<td>가변 인자 나열</td>
+<td>안 함</td>
+<td>상속</td>
+</tr>
+<tr>
+<td><code>execv(path, argv)</code></td>
+<td>배열</td>
+<td>안 함</td>
+<td>상속</td>
+</tr>
+<tr>
+<td><code>execlp</code> / <code>execvp</code></td>
+<td>l 나열 / v 배열</td>
+<td><strong>함</strong> (p)</td>
+<td>상속</td>
+</tr>
+<tr>
+<td><code>execle</code> / <code>execve</code></td>
+<td>l / v</td>
+<td>안 함</td>
+<td><strong>직접 지정</strong> (e)</td>
+</tr>
+</tbody></table>
+<p>이름의 글자가 규칙이다. <code>l</code> 은 list(인자 나열), <code>v</code> 는 vector(배열), <code>p</code> 는 PATH 에서 찾기, <code>e</code> 는 환경 배열을 넘기기. 진짜 시스템 콜은 <code>execve</code> 하나이고 나머지는 libc 가 편의로 감싼 것이다. 첫 인자 <code>arg0</code> 은 관례상 프로그램 이름이며 새 프로그램의 <code>argv[0]</code> 이 된다. 인자 목록은 반드시 <code>NULL</code> 로 끝나야 한다.</p>
+<p>exec 를 지나도 <strong>열린 fd 는 유지된다</strong>. 그래서 셸이 자식에서 <code>dup2</code> 로 fd 1 을 파일에 연결하고 exec 하면 새 프로그램이 그 파일에 쓰게 된다. 반대로 자식에게 넘기고 싶지 않은 fd(DB 연결, 잠금 파일 등)는 <code>O_CLOEXEC</code> 플래그로 열거나 <code>fcntl(fd, F_SETFD, FD_CLOEXEC)</code> 를 걸어 두면 exec 순간 자동으로 닫힌다. 요즘은 서버 프로그램에서 거의 모든 fd 를 CLOEXEC 로 여는 것이 관례다.</p>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant S as 셸 (PID 100)
+  participant C as 자식 (PID 101)
+  S-&gt;&gt;C: fork() — 셸의 복제본
+  Note over C: dup2 로 리다이렉션 설정
+  C-&gt;&gt;C: execvp(&quot;ls&quot;) — 메모리를 ls 로 교체, PID 101 유지
+  Note over S: waitpid(101) 로 대기
+  C--&gt;&gt;S: exit(0) → 종료 상태 전달
+  Note over S: 종료 코드 꺼내 $? 에 넣음
+</code></pre>
+<h2>wait — 자식의 마지막을 거두기</h2>
+<p>자식이 끝나면 커널은 종료 상태를 보관하고 부모에게 <code>SIGCHLD</code> 를 보낸다. 부모가 <code>wait</code> 또는 <code>waitpid</code> 를 불러 그 상태를 가져가야 프로세스 표 항목이 비워진다. 끝났지만 아직 거두지 않은 자식이 <strong>좀비</strong>다(3장). 좀비는 메모리를 쓰지 않지만 PID 를 차지하므로, 자식을 많이 만드는 서버가 wait 를 빼먹으면 결국 PID 가 바닥난다.</p>
+<pre><code class="language-c">int status;
+pid_t done = wait(&amp;status);              // 아무 자식이나 끝날 때까지 블록
+pid_t done = waitpid(pid, &amp;status, 0);   // 특정 자식
+pid_t done = waitpid(-1, &amp;status, WNOHANG);   // 끝난 자식이 없으면 0 반환, 기다리지 않음
+</code></pre>
+<p><code>status</code> 는 비트가 섞인 정수라 매크로로 해석한다. <code>WIFEXITED(status)</code> 가 참이면 정상 종료이고 <code>WEXITSTATUS(status)</code> 가 0~255 종료 코드다. <code>WIFSIGNALED</code> 가 참이면 시그널로 죽은 것이고 <code>WTERMSIG</code> 가 어떤 시그널인지 알려 준다. 셸이 <code>$?</code> 에 128 + 시그널 번호(SIGKILL 이면 137)를 넣는 것은 이 두 경우를 한 숫자로 합치기 위해서다.</p>
+<p>자식을 여럿 띄우고 끝날 때마다 바로 거두려면 <code>SIGCHLD</code> 핸들러에서 <code>while (waitpid(-1, &amp;st, WNOHANG) &gt; 0);</code> 처럼 <strong>끝난 것이 없을 때까지 반복</strong>한다. 시그널은 겹치면 하나로 합쳐지므로 한 번만 wait 하면 좀비가 남을 수 있다. 자식에 전혀 관심이 없다면 <code>signal(SIGCHLD, SIG_IGN)</code> 으로 커널이 자동으로 거두게 할 수도 있다.</p>
+<p><strong>부모가 먼저 죽으면</strong> 자식은 <strong>고아</strong>가 되고 PID 1(또는 서브리퍼로 지정된 조상)에게 입양된다. PID 1 은 주기적으로 wait 를 하므로 고아는 좀비로 남지 않는다. 컨테이너 안에서 애플리케이션이 PID 1 로 돌면 이 역할을 아무도 하지 않아 좀비가 쌓이는데, <code>tini</code> 같은 작은 init 을 앞에 두거나 docker 의 <code>--init</code> 을 쓰는 이유다.</p>
+<h2>종료 — exit 와 _exit</h2>
+<p>프로세스는 <code>main</code> 이 return 하거나 <code>exit(code)</code> 를 부르면 끝난다. <code>exit</code> 는 libc 함수로 <code>atexit</code> 에 등록된 함수를 부르고 <strong>stdio 버퍼를 비운 뒤</strong> 시스템 콜 <code>_exit</code> 를 호출한다. <code>_exit</code> 는 그런 정리 없이 즉시 커널로 간다. fork 한 <strong>자식에서 exec 가 실패했을 때는 <code>_exit</code> 를 써야</strong> 한다. <code>exit</code> 를 쓰면 부모에게서 복사된 stdio 버퍼를 자식이 또 비워 출력이 중복되고 부모의 atexit 핸들러까지 실행되기 때문이다.</p>
+<p>종료 코드는 0~255 만 전달된다. <code>exit(256)</code> 은 0 으로 보인다. 관례상 0 이 성공이고, exec 실패는 127(명령 없음)·126(실행 불가)을 쓴다. 커널은 프로세스가 끝나면 열린 fd 를 모두 닫고 메모리를 돌려받으며, 그 프로세스의 자식들을 PID 1 에게 넘기고 부모에게 SIGCHLD 를 보낸다.</p>
+<h2>간편한 조합 — system 과 popen</h2>
+<p>매번 fork·exec·wait 를 적는 대신 <code>system(&quot;ls -l&quot;)</code> 은 <code>/bin/sh -c</code> 로 명령을 실행하고 끝날 때까지 기다린다. <code>popen(&quot;ls -l&quot;, &quot;r&quot;)</code> 은 명령을 실행하고 그 stdout 을 읽을 수 있는 <code>FILE *</code> 를 돌려준다(쓰기 방향은 <code>&quot;w&quot;</code>). 편하지만 <strong>셸을 거치므로</strong> 사용자 입력을 그대로 끼워 넣으면 <code>; rm -rf ~</code> 같은 <strong>명령 주입</strong>이 된다. 외부 입력이 들어가는 자리에서는 셸 없이 <code>fork</code> + <code>execvp</code> 로 인자 배열을 직접 넘겨야 안전하다. 또 <code>system</code> 은 셸 프로세스 하나가 더 뜨고, 기다리는 동안 SIGINT·SIGQUIT 를 무시하는 등 부수 효과가 있다. 최근 glibc 에는 fork 와 exec 를 한 번에 하며 그 사이 설정을 선언적으로 적는 <code>posix_spawn</code> 도 있어 성능이 중요하면 이쪽을 쓴다.</p>

@@ -1,0 +1,88 @@
+<h2>분산 시스템에서 시계가 믿기 어려운 이유</h2>
+<p>한 대짜리 프로그램에서는 &quot;A 가 B 보다 먼저 일어났다&quot;를 알고 싶으면 시각을 비교하면 된다. 하지만 노드가 여러 대면 노드마다 <strong>자기 시계</strong>가 있고, 이 시계들은 서로 조금씩 다르다.</p>
+<p>컴퓨터 시계는 수정 진동자(쿼츠)로 돈다. 온도·제조 편차 때문에 맞추지 않고 두면 하루에 수백 ms~수 초씩 어긋나며(드리프트, drift — 보통 수십 ppm), 이렇게 쌓인 차이를 <strong>클록 스큐(clock skew)</strong> 라 한다. NTP(Network Time Protocol)로 주기적으로 맞추지만 네트워크 지연이 들쭉날쭉해 보통 수 ms, 혼잡하면 수십 ms 오차가 남는다. 결정적으로 NTP 가 시계를 <strong>뒤로 되돌릴 수도</strong> 있다. 그래서 &quot;타임스탬프가 더 큰 쪽이 나중&quot;이라는 판단은 서로 다른 노드 사이에서는 틀릴 수 있다.</p>
+<p>시계는 두 종류로 나뉜다.</p>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>뜻</th>
+<th>쓰임</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>벽시계(wall clock, time-of-day)</td>
+<td>1970년 이후 흐른 시간 — <code>System.currentTimeMillis()</code>, <code>Date.now()</code></td>
+<td>로그 시각, 만료 시각, 사용자에게 보여 줄 시각</td>
+<td>NTP 가 되돌릴 수 있어 <strong>경과 시간 측정에 쓰면 안 됨</strong></td>
+</tr>
+<tr>
+<td>단조 시계(monotonic clock)</td>
+<td>임의의 기준점에서 계속 증가만 하는 값 — <code>System.nanoTime()</code>, <code>performance.now()</code></td>
+<td>타임아웃·소요 시간 측정</td>
+<td>절대 시각이 아니고 노드끼리 비교할 수 없음</td>
+</tr>
+</tbody></table>
+<p>실수의 전형은 <code>Date.now()</code> 로 시작·끝을 재 소요 시간을 구하는 것이다. 그 사이에 NTP 가 시계를 되돌리면 소요 시간이 음수가 된다. 타임아웃·시간 측정은 반드시 단조 시계로 한다.</p>
+<h2>happens-before 관계</h2>
+<p>물리 시계를 믿을 수 없다면 &quot;먼저 일어났다&quot;를 어떻게 정의하는가. Lamport 는 1978년 논문에서 시계 없이 사건의 순서를 정의하는 <strong>happens-before(→)</strong> 관계를 제안했다.</p>
+<ol>
+<li>같은 프로세스 안에서 a 가 b 보다 먼저 실행되면 a → b</li>
+<li>a 가 메시지를 보내는 사건이고 b 가 그 메시지를 받는 사건이면 a → b</li>
+<li>a → b 이고 b → c 이면 a → c (추이성)</li>
+</ol>
+<p>이 셋으로 이어지지 않는 두 사건은 <strong>동시(concurrent)</strong> 라고 한다. 동시란 &quot;같은 시각에 일어났다&quot;가 아니라 <strong>어느 쪽도 상대에 영향을 줄 수 없었다</strong>는 뜻이다. 서울 노드가 10:00:00 에 쓴 값과 도쿄 노드가 10:00:01 에 쓴 값은 그 사이 메시지 교환이 없었다면 동시 사건이다 — 벽시계 1초 차이는 의미가 없다.</p>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant P1
+  participant P2
+  participant P3
+  P1-&gt;&gt;P1: a
+  P1-&gt;&gt;P2: b (송신) → c (수신)
+  P2-&gt;&gt;P2: d
+  P3-&gt;&gt;P3: e
+  Note over P1,P3: a→b→c→d 는 순서가 있음. e 는 모두와 동시
+</code></pre>
+<h2>Lamport 논리 시계</h2>
+<p>happens-before 를 숫자로 표현한 것이 <strong>Lamport 시계</strong>다. 각 프로세스는 정수 카운터 하나를 가진다.</p>
+<ul>
+<li>사건이 일어날 때마다 카운터를 1 올린다</li>
+<li>메시지를 보낼 때 카운터 값을 함께 보낸다</li>
+<li>메시지를 받으면 <code>카운터 = max(내 카운터, 받은 값) + 1</code></li>
+</ul>
+<p>이렇게 하면 <strong>a → b 이면 반드시 L(a) &lt; L(b)</strong> 가 보장된다. 하지만 <strong>역은 성립하지 않는다</strong>. L(a) &lt; L(b) 라고 해서 a → b 인 것은 아니다 — 두 사건이 동시여도 숫자는 어느 한쪽이 작기 때문이다. 즉 Lamport 시계로는 &quot;순서가 있다&quot;는 것은 잡아내지만 &quot;동시다&quot;는 것은 알아낼 수 없다.</p>
+<p>프로세스 번호를 덧붙여 <code>(카운터, 프로세스 id)</code> 로 비교하면 모든 사건에 전순서(total order)를 매길 수 있어, 분산 락이나 메시지 처리 순서를 모든 노드가 같게 정하는 데 쓰인다.</p>
+<h2>벡터 시계</h2>
+<p>동시성까지 알아내려면 <strong>벡터 시계(vector clock)</strong> 가 필요하다. 프로세스가 n 개면 각 프로세스가 길이 n 인 정수 배열을 가진다.</p>
+<ul>
+<li>내 사건이 일어나면 내 칸을 1 올린다</li>
+<li>메시지에 벡터 전체를 실어 보낸다</li>
+<li>받으면 칸마다 <code>max(내 값, 받은 값)</code> 을 취한 뒤 내 칸을 1 올린다</li>
+</ul>
+<p>두 벡터 V(a), V(b) 를 비교한다.</p>
+<ul>
+<li>모든 칸에서 V(a) ≤ V(b) 이고 한 칸이라도 작으면 a → b</li>
+<li>어떤 칸은 a 가 크고 어떤 칸은 b 가 크면 <strong>동시</strong></li>
+</ul>
+<p>예를 들어 <code>[2, 1, 0]</code> 과 <code>[2, 3, 0]</code> 은 앞이 뒤보다 먼저다. <code>[2, 1, 0]</code> 과 <code>[1, 2, 0]</code> 은 첫 칸은 앞이 크고 둘째 칸은 뒤가 커서 동시다. 동시 쓰기를 감지해 충돌로 보고하는 저장소(Dynamo 계열 — Riak 등)가 이 방식을 썼다. 단점은 노드 수만큼 벡터가 커지고, 클라이언트까지 포함하면 길이가 계속 늘어난다는 점이다.</p>
+<h2>물리 시계와 논리 시계의 결합</h2>
+<p>논리 시계는 &quot;사용자에게 보여 줄 시각&quot;을 주지 못하고, 물리 시계는 순서를 보장하지 못한다. 그래서 둘을 합친 방식이 쓰인다.</p>
+<ul>
+<li><strong>하이브리드 논리 시계(HLC)</strong>: 물리 시각을 기본으로 하되 같은 물리 시각 안에서 논리 카운터로 순서를 매긴다. 벽시계와 가깝게 읽히면서 happens-before 도 지킨다. CockroachDB 가 쓴다.</li>
+<li><strong>TrueTime</strong>: Google Spanner 가 쓰는 방식. 각 데이터센터에 GPS 와 원자시계를 두고, 시각을 하나의 값이 아니라 <strong>불확실 구간 [earliest, latest]</strong> 로 돌려준다. 트랜잭션을 커밋할 때 이 구간이 지날 때까지(보통 몇 ms) 일부러 기다려 &quot;타임스탬프가 작으면 정말 먼저&quot;임을 보장한다. 비싼 하드웨어가 필요해 아무나 쓸 수는 없다.</li>
+</ul>
+<h2>타임스탬프로 순서를 정할 때의 함정</h2>
+<p>여러 노드가 같은 키에 쓴 값 중 어느 것을 남길지 정할 때 &quot;타임스탬프가 가장 큰 값이 이긴다&quot;는 <strong>Last-Write-Wins(LWW)</strong> 를 흔히 쓴다. 단순하지만 위험하다.</p>
+<ul>
+<li>시계가 빠른 노드의 쓰기는 실제로는 나중에 들어온 쓰기를 눌러 버린다. 데이터가 <strong>조용히 사라지고</strong> 오류조차 나지 않는다</li>
+<li>벡터 시계라면 &quot;동시&quot;로 판별해 두 값을 모두 보존하고 충돌을 알릴 수 있다</li>
+</ul>
+<pre><code class="language-python">start = time.time()                  # 위험: 벽시계로 소요 시간 측정
+do_work()
+elapsed = time.time() - start      # NTP 가 되돌리면 음수 가능
+
+start = time.monotonic()             # 안전: 단조 시계
+do_work()
+elapsed = time.monotonic() - start
+</code></pre>
+<p>정리하면 ① 소요 시간·타임아웃은 단조 시계 ② 노드 사이 &quot;먼저·나중&quot; 판단은 논리 시계(또는 TrueTime 같은 보장된 물리 시계) ③ 벽시계는 사람이 읽는 용도와 대략의 만료 판정에만 쓴다. 분산 시스템에서 시계는 <strong>사실이 아니라 추정값</strong>으로 다뤄야 한다.</p>

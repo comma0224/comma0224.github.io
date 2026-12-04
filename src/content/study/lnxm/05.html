@@ -1,0 +1,272 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 KAIT(한국정보통신진흥협회) 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>사용자 정보 파일 — /etc/passwd 와 /etc/shadow</h2>
+<p>리눅스는 사용자를 이름이 아니라 <strong>UID</strong> 숫자로 구분한다. UID 0 은 root(관리자)이고, 1–999(오래된 배포판은 1–499)는 데몬이 쓰는 시스템 계정, 1000 부터(옛날엔 500 부터)가 일반 사용자다. 이 경계는 <code>/etc/login.defs</code> 의 <code>UID_MIN</code> 으로 정한다.</p>
+<p><code>/etc/passwd</code> 는 누구나 읽을 수 있고(권한 644), 한 줄에 콜론으로 나눈 일곱 칸이다.</p>
+<pre><code class="language-text">kim:x:1001:1001:Kim Minsu:/home/kim:/bin/bash
+ 1  2  3    4      5         6         7
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>칸</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>사용자 이름</td>
+</tr>
+<tr>
+<td>2</td>
+<td>비밀번호 자리 — <code>x</code> 면 실제 값은 <code>/etc/shadow</code> 에</td>
+</tr>
+<tr>
+<td>3</td>
+<td>UID</td>
+</tr>
+<tr>
+<td>4</td>
+<td>기본 그룹 GID</td>
+</tr>
+<tr>
+<td>5</td>
+<td>설명(GECOS) — 이름·연락처, <code>chfn</code> 으로 바꿈</td>
+</tr>
+<tr>
+<td>6</td>
+<td>홈 디렉터리</td>
+</tr>
+<tr>
+<td>7</td>
+<td>로그인 셸 — <code>/sbin/nologin</code>·<code>/bin/false</code> 면 로그인 불가</td>
+</tr>
+</tbody></table>
+<p>암호화한 비밀번호는 root 만 읽을 수 있는 <code>/etc/shadow</code> 에 둔다(권한 000 또는 400·640). 아홉 칸이다.</p>
+<pre><code class="language-text">kim:$6$Ab…$Xy…:20380:0:90:7:14:20800:
+ 1      2        3   4  5  6  7    8   9
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>칸</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>사용자 이름</td>
+</tr>
+<tr>
+<td>2</td>
+<td>암호화한 비밀번호. <code>$6$</code> 는 SHA-512, <code>$5$</code> SHA-256, <code>$1$</code> MD5, <code>$y$</code> yescrypt. <code>!</code>·<code>*</code> 로 시작하면 잠김·비밀번호 없음 로그인 불가</td>
+</tr>
+<tr>
+<td>3</td>
+<td>마지막 변경일 (1970-01-01 부터 센 날 수)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>바꾼 뒤 다시 바꾸기까지 최소 날 수</td>
+</tr>
+<tr>
+<td>5</td>
+<td>비밀번호 최대 사용 날 수</td>
+</tr>
+<tr>
+<td>6</td>
+<td>만료 며칠 전부터 경고할지</td>
+</tr>
+<tr>
+<td>7</td>
+<td>만료 뒤 계정이 비활성화되기까지 유예 날 수</td>
+</tr>
+<tr>
+<td>8</td>
+<td>계정 만료일 (날 수)</td>
+</tr>
+<tr>
+<td>9</td>
+<td>예약 칸</td>
+</tr>
+</tbody></table>
+<p>예전에는 비밀번호를 passwd 에 직접 넣었다. <code>pwconv</code> 는 passwd 의 비밀번호를 shadow 로 옮기고, <code>pwunconv</code> 는 되돌린다. 두 파일이 서로 맞는지는 <code>pwck</code> 로 검사한다.</p>
+<h2>그룹 파일</h2>
+<p><code>/etc/group</code> 은 네 칸이다.</p>
+<pre><code class="language-text">dev:x:1001:kim,lee
+그룹 이름:비밀번호 자리:GID:보조 멤버 목록
+</code></pre>
+<p>넷째 칸에는 이 그룹을 <strong>보조 그룹</strong>으로 가진 사용자만 적힌다. 기본 그룹(passwd 넷째 칸)으로 가진 사용자는 여기에 적히지 않아도 그 그룹 멤버다. 그룹 비밀번호·관리자는 <code>/etc/gshadow</code> 에 있다(이름:비밀번호:관리자:멤버).</p>
+<h2>사용자 만들기·바꾸기·지우기</h2>
+<pre><code class="language-bash">$ useradd -m -s /bin/bash -G wheel kim     # 홈 만들고 셸 지정, 보조 그룹 wheel
+$ useradd -u 2000 -g dev -d /data/lee lee  # UID·기본 그룹·홈 경로 지정
+$ passwd kim                               # 비밀번호 정하기
+$ usermod -aG docker kim                   # 보조 그룹 추가 (-a 없으면 덮어씀)
+$ usermod -l kim2 kim                      # 로그인 이름 바꾸기
+$ usermod -L kim                           # 잠그기 (-U 풀기)
+$ userdel -r kim                           # 홈·메일 스풀까지 지우기
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>옵션 (useradd·usermod)</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>-u</code></td>
+<td>UID</td>
+</tr>
+<tr>
+<td><code>-g</code></td>
+<td>기본 그룹</td>
+</tr>
+<tr>
+<td><code>-G</code></td>
+<td>보조 그룹 목록</td>
+</tr>
+<tr>
+<td><code>-d</code></td>
+<td>홈 디렉터리 경로</td>
+</tr>
+<tr>
+<td><code>-m</code></td>
+<td>홈 디렉터리 만들기 (usermod 에서는 <code>-d</code> 와 함께 옮기기)</td>
+</tr>
+<tr>
+<td><code>-s</code></td>
+<td>로그인 셸</td>
+</tr>
+<tr>
+<td><code>-c</code></td>
+<td>설명(GECOS)</td>
+</tr>
+<tr>
+<td><code>-e</code></td>
+<td>계정 만료일 (YYYY-MM-DD)</td>
+</tr>
+<tr>
+<td><code>-f</code></td>
+<td>비밀번호 만료 뒤 비활성까지 날 수</td>
+</tr>
+</tbody></table>
+<p>useradd 의 기본값은 <code>/etc/default/useradd</code>(기본 홈 위치·셸·skel 위치 — <code>useradd -D</code> 로 보기)와 <code>/etc/login.defs</code>(UID 범위·비밀번호 기간·메일 디렉터리·홈 자동 생성 여부)에서 온다. 새 홈 디렉터리에는 <strong><code>/etc/skel</code></strong> 의 파일(<code>.bashrc</code> 등)이 복사되므로, 모든 새 사용자에게 줄 기본 설정은 여기에 둔다. 레드햇 계열은 사용자를 만들 때 같은 이름의 개인 그룹도 함께 만든다.</p>
+<p>데비안 계열의 <code>adduser</code> 는 useradd 를 감싼 대화형 스크립트다. userdel 은 <code>-r</code> 이 없으면 홈 디렉터리를 남긴다.</p>
+<h2>비밀번호 정책 — passwd·chage</h2>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>passwd</code></td>
+<td>내 비밀번호 바꾸기</td>
+</tr>
+<tr>
+<td><code>passwd kim</code></td>
+<td>(root) kim 의 비밀번호 정하기</td>
+</tr>
+<tr>
+<td><code>passwd -l kim</code> / <code>-u</code></td>
+<td>잠그기 / 풀기 (shadow 비밀번호 앞에 <code>!</code>)</td>
+</tr>
+<tr>
+<td><code>passwd -d kim</code></td>
+<td>비밀번호 지우기</td>
+</tr>
+<tr>
+<td><code>passwd -S kim</code></td>
+<td>상태 보기</td>
+</tr>
+<tr>
+<td><code>passwd -e kim</code></td>
+<td>즉시 만료 — 다음 로그인 때 바꾸게 함</td>
+</tr>
+<tr>
+<td><code>chage -l kim</code></td>
+<td>비밀번호 기한 정보 보기</td>
+</tr>
+<tr>
+<td><code>chage -m 1 -M 90 -W 7 kim</code></td>
+<td>최소 1일·최대 90일·7일 전 경고</td>
+</tr>
+<tr>
+<td><code>chage -E 2026-12-31 kim</code></td>
+<td>계정 만료일</td>
+</tr>
+<tr>
+<td><code>chage -d 0 kim</code></td>
+<td>마지막 변경일을 0 으로 — 다음 로그인 때 바꾸게 함</td>
+</tr>
+</tbody></table>
+<p>새 계정의 기본 기간은 <code>/etc/login.defs</code> 의 <code>PASS_MAX_DAYS</code>·<code>PASS_MIN_DAYS</code>·<code>PASS_WARN_AGE</code> 로 정한다.</p>
+<h2>그룹 관리와 권한 빌리기</h2>
+<pre><code class="language-bash">$ groupadd -g 3000 web     # GID 지정해 그룹 만들기
+$ groupmod -n www web      # 이름 바꾸기
+$ groupdel www             # 지우기 (누군가의 기본 그룹이면 실패)
+$ gpasswd -a kim web       # kim 을 web 에 추가 (-d 빼기, -A 그룹 관리자)
+$ newgrp web               # 이번 셸의 현재 그룹을 web 으로
+$ id kim                   # uid·gid·groups 보기
+$ groups kim               # 속한 그룹 이름만
+</code></pre>
+<p><strong>su</strong> 는 다른 사용자로 셸을 바꾼다. <code>su kim</code> 은 현재 환경 변수를 거의 그대로 두고, <code>su - kim</code>(<code>su -l</code>)은 kim 으로 새로 로그인한 것처럼 그 사용자의 환경과 홈으로 바꾼다. 사용자 이름을 빼면 root 다. <code>su -c &#39;명령&#39; 사용자</code> 는 명령 하나만 실행한다. su 는 <strong>바꿀 사용자의 비밀번호</strong>를 묻는다.</p>
+<p><strong>sudo</strong> 는 허락받은 명령을 root(또는 다른 사용자) 권한으로 실행하며 <strong>자기 비밀번호</strong>를 묻는다. 허락 목록은 <code>/etc/sudoers</code> 이고 문법 검사를 하는 <strong><code>visudo</code></strong> 로만 고친다.</p>
+<pre><code class="language-text">kim     ALL=(ALL)       ALL                       kim 에게 모든 명령 허락
+%wheel  ALL=(ALL)       ALL                       wheel 그룹(앞에 %) 모두
+lee     ALL=(root) NOPASSWD: /usr/bin/systemctl   비밀번호 없이 systemctl 만
+</code></pre>
+<p>레드햇 계열은 <code>wheel</code>, 데비안 계열은 <code>sudo</code> 그룹에 넣으면 sudo 를 쓸 수 있게 되어 있다. <code>sudo -l</code> 은 내가 쓸 수 있는 명령 목록이다.</p>
+<h2>접속 정보 보기</h2>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>보여 주는 것</th>
+<th>읽는 파일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>who</code></td>
+<td>지금 로그인한 사용자</td>
+<td><code>/var/run/utmp</code></td>
+</tr>
+<tr>
+<td><code>w</code></td>
+<td>로그인 사용자와 하는 일·부하</td>
+<td>utmp</td>
+</tr>
+<tr>
+<td><code>whoami</code></td>
+<td>나의 유효 사용자 이름</td>
+<td></td>
+</tr>
+<tr>
+<td><code>users</code></td>
+<td>로그인한 사용자 이름만</td>
+<td>utmp</td>
+</tr>
+<tr>
+<td><code>last</code></td>
+<td>로그인·재부팅 기록</td>
+<td><code>/var/log/wtmp</code></td>
+</tr>
+<tr>
+<td><code>lastb</code></td>
+<td>실패한 로그인 기록</td>
+<td><code>/var/log/btmp</code></td>
+</tr>
+<tr>
+<td><code>lastlog</code></td>
+<td>사용자마다 마지막 로그인</td>
+<td><code>/var/log/lastlog</code></td>
+</tr>
+<tr>
+<td><code>finger</code></td>
+<td>사용자 정보 (설치 필요)</td>
+<td>passwd 등</td>
+</tr>
+</tbody></table>
+<p>wtmp·btmp·utmp 는 텍스트가 아닌 이진 파일이라 cat 이 아니라 위 명령으로 읽는다. <code>write 사용자</code> 는 한 사용자 터미널에, <code>wall</code> 은 로그인한 모두에게 메시지를 보내고, <code>mesg n</code> 은 내 터미널로 오는 메시지를 막는다.</p>

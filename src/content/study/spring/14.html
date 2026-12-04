@@ -1,0 +1,95 @@
+<h2>jar 에서 컨테이너 이미지로</h2>
+<p><code>./gradlew bootJar</code> 가 만든 실행 jar(02 목차)를 Docker 이미지에 넣는 것이 흔한 배포 모양이다(Docker·Compose 일반은 devops 과목). <strong>여러 단계 빌드</strong>(multi-stage)로 빌드 도구는 첫 단계에만 두고, 실행 이미지는 JRE 만 담아 작게 만든다.</p>
+<pre><code class="language-dockerfile">FROM eclipse-temurin:21-jdk AS build
+WORKDIR /src
+COPY gradlew settings.gradle build.gradle ./
+COPY gradle gradle
+RUN ./gradlew dependencies --no-daemon
+COPY src src
+RUN ./gradlew bootJar --no-daemon
+
+FROM eclipse-temurin:21-jre
+RUN useradd -r -u 1000 app
+USER app
+COPY --from=build /src/build/libs/*.jar /app/app.jar
+ENTRYPOINT [&quot;java&quot;, &quot;-Xmx512m&quot;, &quot;-jar&quot;, &quot;/app/app.jar&quot;]
+</code></pre>
+<ul>
+<li><strong>층 순서</strong>: 자주 바뀌지 않는 것(빌드 설정·의존성)을 먼저 복사해 Docker 빌드 캐시를 살린다. 코드 한 줄을 고쳤다고 의존성을 매번 다시 받지 않게 된다. Spring Boot 는 jar 를 의존성·내 코드 층으로 나눠 푸는 기능(layered jar)도 준다</li>
+<li><strong>root 금지</strong>: 컨테이너 안이라도 root 로 돌면 취약점이 생겼을 때 피해가 커지고, 붙인 폴더(bind mount)에 root 소유 파일이 생겨 호스트에서 다루기 불편하다</li>
+<li><strong>exec 형식 ENTRYPOINT</strong>: <code>ENTRYPOINT java -jar …</code>(셸 형식)이면 셸이 PID 1 이 되어 <code>docker stop</code> 의 종료 신호(SIGTERM)가 자바에 닿지 않을 수 있다. 대괄호 배열(exec 형식)로 쓴다. 자바가 다른 프로그램을 띄운다면 Compose 의 <code>init: true</code> 로 좀비 프로세스를 거두는 init 을 둔다</li>
+</ul>
+<h2>컨테이너 메모리 — 힙은 전부가 아니다</h2>
+<p>JVM 이 쓰는 메모리는 <strong>힙 + 그 밖</strong>(메타스페이스·스레드 스택·코드 캐시·직접 버퍼·GC 자료)이다. 컨테이너 메모리 상한을 힙과 똑같이 잡으면 힙 밖 메모리 때문에 상한을 넘어 <strong>커널이 프로세스를 죽인다</strong>(OOMKilled, 종료 코드 137). 이때는 자바 <code>OutOfMemoryError</code> 로그도 남지 않아 원인 찾기가 어렵다.</p>
+<table>
+<thead>
+<tr>
+<th>설정</th>
+<th>뜻</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>-Xmx512m</code></td>
+<td>힙 최대를 고정</td>
+<td>컨테이너 안에서 다른 프로그램(외부 도구)도 메모리를 쓸 때 몫을 확실히 남김</td>
+</tr>
+<tr>
+<td><code>-XX:MaxRAMPercentage=75</code></td>
+<td>컨테이너 상한의 75% 를 힙으로</td>
+<td>앱 하나만 도는 컨테이너</td>
+</tr>
+<tr>
+<td><code>-XX:+ExitOnOutOfMemoryError</code></td>
+<td>힙이 모자라면 바로 종료</td>
+<td>반쯤 망가진 채 도는 것보다 재시작이 낫다</td>
+</tr>
+</tbody></table>
+<p>예: 컨테이너 상한 1280MB, 힙 512MB 고정이면 나머지는 메타스페이스·스레드·외부 프로그램 몫이다. 최근 JDK 는 컨테이너 상한을 알아보므로 아무것도 안 주면 상한의 1/4 정도를 힙 최대로 잡는다(글 쓴 때 기준 기본값). 너무 작게도 너무 크게도 될 수 있으니 명시해 둔다. JVM 메모리·GC 운영은 perf 09 목차.</p>
+<h2>깔끔하게 내리기 — graceful shutdown</h2>
+<p>배포는 &quot;옛 컨테이너 내리기 → 새 컨테이너 올리기&quot; 다. 내릴 때 처리 중인 요청을 끊으면 사용자는 오류를 본다.</p>
+<pre><code class="language-properties">server.shutdown=graceful
+spring.lifecycle.timeout-per-shutdown-phase=20s
+</code></pre>
+<p>graceful 이면 종료 신호를 받은 뒤 <strong>새 요청은 받지 않고</strong> 진행 중인 요청이 끝나기를 제한 시간까지 기다린다(글 쓴 때 기준 Boot 3.4 부터 기본으로 켜짐 — 버전에 따라 직접 켠다). <code>docker stop</code> 은 SIGTERM 을 보내고 기본 <strong>10초</strong> 뒤 SIGKILL 로 강제 종료하므로, 스프링의 기다림 시간이 그보다 길면 결국 잘린다. Compose 의 <code>stop_grace_period</code> 를 스프링 제한 시간보다 길게 맞춘다.</p>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant D as docker stop
+  participant A as Spring 앱
+  D-&gt;&gt;A: SIGTERM
+  A-&gt;&gt;A: 새 요청 거절, 진행 중 요청 마무리 (최대 20s)
+  A-&gt;&gt;A: 빈 소멸(@PreDestroy), 풀 닫기
+  A--&gt;&gt;D: 종료
+  Note over D: stop_grace_period 넘으면 SIGKILL
+</code></pre>
+<p>서버가 한 대면 새 컨테이너가 뜨는 동안(수 초~수십 초) 짧은 공백이 생긴다. 개인 사이트에선 대개 받아들이고, 공백이 문제라면 새 컨테이너를 옆에 먼저 띄워 health 가 UP 이 된 뒤 nginx 가 가리키는 곳을 바꾸는 방식(blue-green)을 쓴다. 되돌리기를 위해 <strong>직전 이미지 태그</strong>를 남겨 둔다 — 단, DB 마이그레이션(08 목차)은 되돌아가지 않으므로 옛 앱이 새 스키마에서도 돌게 늘리기 → 줄이기 순서를 지킨다.</p>
+<h2>리버스 프록시 뒤의 스프링</h2>
+<p>nginx 같은 프록시 뒤에 있으면 앱이 보는 요청의 출발지는 <strong>프록시 주소</strong>고, 원래 HTTPS 였는지도 모른다. 프록시가 붙여 주는 <code>X-Forwarded-For</code>·<code>X-Forwarded-Proto</code> 를 읽어야 진짜 IP(횟수 제한·로그)와 <code>https</code> 주소(리다이렉트·쿠키 Secure)를 안다.</p>
+<table>
+<thead>
+<tr>
+<th>설정·주의</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>server.forward-headers-strategy=native</code>(또는 <code>framework</code>)</td>
+<td>Forwarded 헤더를 읽어 요청의 IP·scheme 을 바꿈</td>
+</tr>
+<tr>
+<td>믿을 프록시만</td>
+<td>앱 포트가 밖에 열려 있으면 누구나 <code>X-Forwarded-For: 1.2.3.4</code> 를 위조해 IP 제한을 피함</td>
+</tr>
+<tr>
+<td>맨 앞 값이 아니라 프록시가 붙인 값</td>
+<td>클라이언트가 보낸 헤더 뒤에 프록시가 덧붙이므로 <strong>가장 오른쪽</strong>(믿는 프록시가 적은) 값을 쓴다</td>
+</tr>
+</tbody></table>
+<p>그래서 앱 포트는 호스트에 공개하지 않고 프록시만 닿는 내부 네트워크에 둔다. 요청 크기 한도도 층마다 있다 — nginx <code>client_max_body_size</code>, 스프링 <code>spring.servlet.multipart.max-file-size</code>·<code>max-request-size</code>, 앱의 규칙. 가장 바깥에서 먼저 막아야 큰 요청이 앱 메모리까지 오지 않는다.</p>
+<h2>시간대와 그 밖의 운영 설정</h2>
+<ul>
+<li><strong>시간대</strong>: 컨테이너 이미지의 기본 시간대는 흔히 UTC 다. JVM 기본 시간대(<code>TZ</code> 환경 변수·<code>-Duser.timezone</code>), DB 연결의 시간대, <code>@Scheduled</code> 의 <code>zone</code>(11 목차)을 <strong>한 기준으로</strong> 맞춘다. 저장은 하나의 기준(UTC 또는 한국 시각)으로 정해 두고, 사람에게 보여 줄 때만 바꾼다</li>
+<li><strong>시작 실패를 반기기</strong>: 비밀 값 누락·마이그레이션 오류는 시작 단계에서 멈추게 하고(02·08 목차), Compose 의 <code>restart: unless-stopped</code> 와 healthcheck 로 죽으면 다시 뜨게 한다. <code>depends_on</code> 에 <code>condition: service_healthy</code> 를 주면 DB 가 준비된 뒤 앱이 뜬다</li>
+<li><strong>스레드·연결 수</strong>: 가상 스레드(<code>spring.threads.virtual.enabled=true</code>)를 켜면 Tomcat 요청 처리도 가상 스레드로 하지만 DB 풀 크기가 상한인 것은 그대로다(05·11 목차)</li>
+<li><strong>바깥 요청의 시간 제한</strong>: 외부 API 클라이언트에 연결·읽기 시간 제한을 꼭 둔다. 없으면 상대가 멈췄을 때 요청 스레드가 끝없이 매달린다</li>
+<li><strong>버전 고정</strong>: 기본 이미지 태그(<code>21-jre</code>), Gradle wrapper, 의존성 버전을 고정해 &quot;어제는 되던 빌드&quot; 가 오늘 깨지지 않게 한다. JDK·Spring Boot 보안 패치는 주기적으로 올린다</li>
+</ul>

@@ -1,0 +1,222 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 시험 범위는 데이터자격검정 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>서브쿼리의 종류</h2>
+<p><strong>서브쿼리</strong>는 SQL 안에 괄호로 넣은 또 하나의 SELECT 다. 놓이는 자리와 돌려주는 모양에 따라 이름이 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>자리</th>
+<th>이름</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>SELECT 절</td>
+<td>스칼라 서브쿼리</td>
+<td>한 행 한 컬럼(값 하나)만 돌려줘야 한다. 행이 없으면 NULL</td>
+</tr>
+<tr>
+<td>FROM 절</td>
+<td>인라인 뷰</td>
+<td>결과를 테이블처럼 쓴다. 안에서 ORDER BY 를 쓸 수 있다</td>
+</tr>
+<tr>
+<td>WHERE·HAVING 절</td>
+<td>중첩 서브쿼리</td>
+<td>비교 조건으로 쓴다</td>
+</tr>
+</tbody></table>
+<p>돌려주는 행 수에 따라서도 나눈다.</p>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>함께 쓰는 연산자</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>단일행 서브쿼리</td>
+<td><code>=</code> <code>&lt;&gt;</code> <code>&gt;</code> <code>&gt;=</code> <code>&lt;</code> <code>&lt;=</code></td>
+<td>결과가 2행 이상이면 실행 오류</td>
+</tr>
+<tr>
+<td>다중행 서브쿼리</td>
+<td><code>IN</code> <code>ANY</code>(<code>SOME</code>) <code>ALL</code> <code>EXISTS</code></td>
+<td>단일행 연산자와 섞으면 오류</td>
+</tr>
+<tr>
+<td>다중컬럼 서브쿼리</td>
+<td><code>(A, B) IN (SELECT A, B …)</code></td>
+<td>오라클은 지원, SQL Server 는 미지원</td>
+</tr>
+</tbody></table>
+<p>다중행 연산자의 뜻은 다음과 같다. 서브쿼리 결과가 (200, 300) 일 때를 예로 든다.</p>
+<table>
+<thead>
+<tr>
+<th>조건</th>
+<th>뜻</th>
+<th>참이 되는 값</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>SAL IN (200, 300)</code></td>
+<td>둘 중 하나와 같다</td>
+<td>200, 300</td>
+</tr>
+<tr>
+<td><code>SAL &gt; ANY (200, 300)</code></td>
+<td>하나라도 보다 크다 = 최솟값보다 크다</td>
+<td>200 초과</td>
+</tr>
+<tr>
+<td><code>SAL &gt; ALL (200, 300)</code></td>
+<td>모두보다 크다 = 최댓값보다 크다</td>
+<td>300 초과</td>
+</tr>
+<tr>
+<td><code>SAL &lt; ANY (…)</code></td>
+<td>최댓값보다 작다</td>
+<td>300 미만</td>
+</tr>
+<tr>
+<td><code>SAL &lt; ALL (…)</code></td>
+<td>최솟값보다 작다</td>
+<td>200 미만</td>
+</tr>
+</tbody></table>
+<p>서브쿼리는 메인 쿼리의 컬럼을 쓸 수 있지만 메인 쿼리는 서브쿼리의 컬럼을 쓸 수 없다(인라인 뷰는 예외로, 결과 컬럼을 바깥에서 쓴다).</p>
+<h2>연관 서브쿼리와 EXISTS</h2>
+<p>서브쿼리가 메인 쿼리의 컬럼을 참조하면 <strong>연관(Correlated) 서브쿼리</strong>다. 메인 쿼리의 행마다 서브쿼리가 다시 계산된다고 생각하면 된다.</p>
+<pre><code class="language-sql">-- 자기 부서 평균보다 급여가 많은 사원
+SELECT E.ENAME, E.SAL
+FROM EMP E
+WHERE E.SAL &gt; (SELECT AVG(S.SAL) FROM EMP S WHERE S.DEPTNO = E.DEPTNO);
+</code></pre>
+<p><strong>EXISTS</strong> 는 서브쿼리 결과가 한 행이라도 있으면 참이다. SELECT 목록의 값은 의미가 없어 보통 <code>SELECT 1</code> 로 쓴다. <code>NOT EXISTS</code> 는 NULL 의 영향을 받지 않아 <code>NOT IN</code> 의 NULL 함정이 없다.</p>
+<pre><code class="language-sql">SELECT D.DNAME FROM DEPT D
+WHERE NOT EXISTS (SELECT 1 FROM EMP E WHERE E.DEPTNO = D.DEPTNO);  -- 사원이 없는 부서
+</code></pre>
+<p><code>NOT IN (서브쿼리)</code> 의 결과에 NULL 이 하나라도 있으면 전체가 0 행이 된다. 사원이 없는 부서를 찾을 때 <code>NOT IN (SELECT DEPTNO FROM EMP)</code> 를 쓰고 EMP 에 DEPTNO 가 NULL 인 사원이 있으면 아무것도 나오지 않는다.</p>
+<h2>뷰와 인라인 뷰</h2>
+<p><strong>뷰(View)</strong> 는 SELECT 문에 이름을 붙여 저장한 가상 테이블이다. 데이터는 따로 저장하지 않고 쓸 때마다 원래 테이블에서 가져온다.</p>
+<pre><code class="language-sql">CREATE VIEW V_DEPT_SAL AS
+SELECT DEPTNO, SUM(SAL) AS TOTAL FROM EMP GROUP BY DEPTNO;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>장점</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>독립성</td>
+<td>테이블 구조가 바뀌어도 뷰만 고치면 응용은 그대로</td>
+</tr>
+<tr>
+<td>편리성</td>
+<td>복잡한 SQL 을 단순하게</td>
+</tr>
+<tr>
+<td>보안성</td>
+<td>필요한 컬럼·행만 보이게 해 숨길 수 있음</td>
+</tr>
+</tbody></table>
+<p>뷰는 ALTER 로 정의를 바꿀 수 없어 지우고(DROP) 다시 만들거나 <code>CREATE OR REPLACE VIEW</code> 를 쓴다. 집계·DISTINCT·조인이 들어간 뷰는 INSERT·UPDATE 가 제한된다.</p>
+<p>FROM 절의 서브쿼리인 <strong>인라인 뷰</strong>는 이름 없이 그 SQL 에서만 쓰는 뷰다. 오라클에서 정렬 후 상위 n 개를 뽑을 때 인라인 뷰 안에서 정렬하고 바깥에서 ROWNUM 을 건다.</p>
+<h2>집합 연산자</h2>
+<p>두 SELECT 결과를 위아래로 합치거나 비교한다. 두 SELECT 의 <strong>컬럼 수와 자료형이 맞아야</strong> 한다.</p>
+<table>
+<thead>
+<tr>
+<th>연산자</th>
+<th>결과</th>
+<th>중복</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>UNION</td>
+<td>합집합</td>
+<td>제거(정렬이 일어날 수 있음)</td>
+</tr>
+<tr>
+<td>UNION ALL</td>
+<td>합집합</td>
+<td>그대로 둠 — 가장 빠르다</td>
+</tr>
+<tr>
+<td>INTERSECT</td>
+<td>교집합</td>
+<td>제거</td>
+</tr>
+<tr>
+<td>MINUS (오라클) / EXCEPT (표준·SQL Server)</td>
+<td>차집합(앞에만 있는 것)</td>
+<td>제거</td>
+</tr>
+</tbody></table>
+<pre><code class="language-mermaid">flowchart LR
+  A[&quot;A = {1, 2, 2, 3}&quot;] --- U[&quot;UNION → {1, 2, 3, 4}&quot;]
+  B[&quot;B = {2, 3, 4}&quot;] --- U
+  A --- UA[&quot;UNION ALL → 1, 2, 2, 3, 2, 3, 4 (7행)&quot;]
+  A --- I[&quot;INTERSECT → {2, 3}&quot;]
+  A --- M[&quot;A MINUS B → {1}&quot;]
+</code></pre>
+<p>결과 컬럼 이름은 <strong>첫 번째 SELECT</strong> 를 따른다. ORDER BY 는 전체 맨 끝에 한 번만 쓸 수 있고 첫 SELECT 의 컬럼명·별칭이나 위치 번호로 정렬한다. 우선순위는 표준에서 INTERSECT 가 UNION·EXCEPT 보다 먼저이고, 오라클은 모두 같아 위에서부터 차례로 계산한다. 헷갈리면 괄호를 쓴다.</p>
+<h2>계층형 질의</h2>
+<p>사원 — 관리자처럼 한 테이블 안에 부모·자식이 있는 데이터를 트리 순서로 읽는 것이 <strong>계층형 질의</strong>다. 오라클은 <code>START WITH … CONNECT BY</code> 를 쓴다.</p>
+<pre><code class="language-sql">SELECT LEVEL, LPAD(&#39; &#39;, (LEVEL - 1) * 2) || ENAME AS 조직도, EMPNO, MGR
+FROM EMP
+START WITH MGR IS NULL           -- 뿌리(시작) 행
+CONNECT BY PRIOR EMPNO = MGR     -- 부모의 EMPNO = 자식의 MGR → 위에서 아래로(순방향)
+ORDER SIBLINGS BY ENAME;         -- 같은 부모 아래 형제끼리만 정렬
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>요소</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>START WITH</td>
+<td>시작할 뿌리 행 조건</td>
+</tr>
+<tr>
+<td>CONNECT BY PRIOR 자식컬럼 = 부모컬럼</td>
+<td><code>PRIOR</code> 가 붙은 쪽이 이미 읽은(부모) 행. <code>PRIOR EMPNO = MGR</code> 은 위→아래</td>
+</tr>
+<tr>
+<td>CONNECT BY PRIOR MGR = EMPNO</td>
+<td>아래→위(역방향), 자신의 상사를 따라 올라감</td>
+</tr>
+<tr>
+<td>LEVEL</td>
+<td>뿌리가 1, 한 단계 내려갈 때마다 +1</td>
+</tr>
+<tr>
+<td>CONNECT_BY_ISLEAF</td>
+<td>자식이 없는 잎이면 1, 아니면 0</td>
+</tr>
+<tr>
+<td>CONNECT_BY_ROOT 컬럼</td>
+<td>그 행이 속한 뿌리의 값</td>
+</tr>
+<tr>
+<td>SYS_CONNECT_BY_PATH(컬럼, &#39;/&#39;)</td>
+<td>뿌리부터 현재까지 경로 문자열</td>
+</tr>
+<tr>
+<td>NOCYCLE · CONNECT_BY_ISCYCLE</td>
+<td>순환이 있어도 멈추지 않게 · 순환 지점 표시</td>
+</tr>
+<tr>
+<td>ORDER SIBLINGS BY</td>
+<td>계층 모양을 유지한 채 형제끼리만 정렬</td>
+</tr>
+</tbody></table>
+<p>출력 순서는 <strong>깊이 우선</strong>이다. 한 부모를 출력한 뒤 그 자식들을 끝까지 내려간 다음 다음 형제로 간다. WHERE 절은 계층을 다 만든 <strong>뒤에</strong> 행을 거르므로, WHERE 로 중간 행을 빼도 그 자식은 남는다. 가지째 빼려면 CONNECT BY 절에 조건을 넣는다.</p>
+<p>SQL Server 등 표준 SQL 은 <code>WITH RECURSIVE</code>(SQL Server 는 <code>WITH</code> 만) 재귀 CTE 로 같은 결과를 낸다.</p>

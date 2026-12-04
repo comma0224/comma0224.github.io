@@ -1,0 +1,128 @@
+<h2>이벤트를 상태로 바꾼다</h2>
+<p>브라우저는 키를 누를 때 <code>keydown</code>, 뗄 때 <code>keyup</code> 이벤트를 보낸다. 웹 화면에서는 이벤트가 오는 순간 바로 일을 처리하지만, 게임에서 그렇게 하면 문제가 생긴다. 키를 누르고 있으면 <code>keydown</code> 이 처음 한 번 온 뒤 잠깐 쉬었다가 운영체제의 <strong>키 반복</strong>(key repeat) 속도로 연달아 온다. 이벤트마다 캐릭터를 움직이면 &quot;툭… 투두두둑&quot; 하고 출발이 끊기고, 반복 속도가 컴퓨터 설정마다 다르니 빠르기도 제각각이다.</p>
+<p>그래서 게임은 이벤트를 <strong>상태</strong>로 바꿔 둔다. 이벤트 처리기는 &quot;지금 이 키가 눌려 있다/아니다&quot;만 기록하고, 게임 루프의 갱신 단계에서 그 상태를 읽어 움직인다.</p>
+<pre><code class="language-ts">const down = new Set&lt;string&gt;();
+
+addEventListener(&#39;keydown&#39;, (e) =&gt; {
+  down.add(e.code);
+  if ([&#39;ArrowUp&#39;, &#39;ArrowDown&#39;, &#39;Space&#39;].includes(e.code)) e.preventDefault();
+});
+addEventListener(&#39;keyup&#39;, (e) =&gt; down.delete(e.code));
+addEventListener(&#39;blur&#39;, () =&gt; down.clear());   // 창을 벗어나면 모두 뗀 것으로
+
+function update(dt: number) {
+  if (down.has(&#39;ArrowLeft&#39;)) paddle.x -= 400 * dt;
+  if (down.has(&#39;ArrowRight&#39;)) paddle.x += 400 * dt;
+}
+</code></pre>
+<p>몇 가지가 눈에 띈다.</p>
+<ul>
+<li><strong><code>preventDefault</code></strong>: 방향키와 스페이스바는 기본 동작이 페이지 스크롤이다. 막지 않으면 게임 중에 페이지가 들썩인다. 단, 모든 키를 막으면 새로고침·개발자 도구 단축키까지 막히므로 게임에 쓰는 키만 막는다.</li>
+<li><strong><code>blur</code> 때 비우기</strong>: 키를 누른 채 다른 창으로 가면 <code>keyup</code> 이 이 페이지에 오지 않는다. 돌아왔을 때 캐릭터가 혼자 계속 걷는 &quot;끈끈한 키&quot; 버그를 막으려면 창이 포커스를 잃을 때 상태를 비운다.</li>
+<li><strong>입력 처리와 이동 분리</strong>: 이벤트 처리기는 기록만 하고, 실제 이동은 dt 를 곱해 갱신에서 한다. 그래야 키 반복 속도와 관계없이 고르게 움직인다.</li>
+</ul>
+<h2>e.code 와 e.key</h2>
+<p>키보드 이벤트에는 키를 가리키는 값이 두 가지 있다.</p>
+<table>
+<thead>
+<tr>
+<th>속성</th>
+<th>뜻</th>
+<th>예: 한글 입력 상태에서 W 자리 키</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>e.code</code></td>
+<td>키보드의 <strong>물리적 위치</strong></td>
+<td><code>KeyW</code></td>
+</tr>
+<tr>
+<td><code>e.key</code></td>
+<td>그 키로 <strong>입력되는 글자</strong></td>
+<td><code>ㅈ</code></td>
+</tr>
+</tbody></table>
+<p>게임의 WASD 이동은 &quot;글자 W&quot;가 아니라 &quot;그 자리의 키&quot;다. <code>e.key === &#39;w&#39;</code> 로 짜면 한글 입력기가 켜진 사용자나 다른 자판 배열(프랑스 AZERTY 등)을 쓰는 사용자에게 동작하지 않는다. 한국 사용자는 한/영 상태 때문에 이 문제를 특히 자주 겪는다. 이동·조작은 <code>e.code</code>, 채팅이나 이름 입력처럼 <strong>글자가 중요한 곳은 <code>e.key</code></strong> 를 쓴다. 대문자·Shift 조합도 <code>e.key</code> 는 <code>W</code>·<code>w</code> 로 갈리지만 <code>e.code</code> 는 늘 <code>KeyW</code> 다.</p>
+<p>또 <code>e.repeat</code> 는 키 반복으로 생긴 <code>keydown</code> 이면 <code>true</code> 다. &quot;한 번 누르면 한 번만 쏘기&quot;를 이벤트로 처리할 때 반복을 걸러 내는 데 쓴다.</p>
+<h2>눌린 순간과 누르고 있는 상태</h2>
+<p>조작에는 두 종류가 있다. 좌우 이동처럼 <strong>누르고 있는 동안</strong> 계속되는 것과, 점프·발사·블록 회전처럼 <strong>누른 순간 한 번</strong>만 일어나야 하는 것이다. 떨어지는 블록 게임에서 회전 키를 &quot;눌려 있으면 회전&quot;으로 짜면 1초에 60번 돌아 버린다.</p>
+<p>&quot;눌린 순간&quot;은 이번 프레임에 눌려 있고 지난 프레임에는 아니었던 것이다. 프레임마다 지난 상태를 복사해 두면 계산할 수 있다.</p>
+<pre><code class="language-ts">const prev = new Set&lt;string&gt;();
+const pressed = (code: string) =&gt; down.has(code) &amp;&amp; !prev.has(code);
+
+function update(dt: number) {
+  if (pressed(&#39;ArrowUp&#39;)) piece.rotate();   // 누른 순간 한 번
+  if (down.has(&#39;ArrowDown&#39;)) softDrop(dt);  // 누르고 있는 동안
+  prev.clear();
+  down.forEach((c) =&gt; prev.add(c));         // 갱신 끝에 지금 상태를 지난 상태로
+}
+</code></pre>
+<p>주의할 점이 있다. 아주 짧게 톡 친 키는 <code>keydown</code> 과 <code>keyup</code> 이 같은 프레임 사이에 모두 올 수 있다. 그러면 갱신 때 <code>down</code> 에 이미 없어서 눌린 순간을 놓친다. 이를 막으려면 <code>keydown</code> 처리기에서 &quot;이번 프레임에 눌림&quot; 목록에 따로 넣어 두고, 갱신이 그 목록을 읽은 뒤 비운다. 고정 시간 간격 루프에서 한 프레임에 갱신이 0번인 경우에도, 목록을 갱신에서 비우면 놓치지 않는다.</p>
+<h2>입력 버퍼와 뱀 게임 버그</h2>
+<p>뱀 게임은 0.1초마다 한 칸 움직이고, 방향 키는 그 사이 언제든 들어온다. 흔한 첫 구현은 다음과 같다.</p>
+<pre><code class="language-ts">addEventListener(&#39;keydown&#39;, (e) =&gt; {
+  if (e.code === &#39;ArrowUp&#39; &amp;&amp; dir !== &#39;down&#39;) dir = &#39;up&#39;;
+  if (e.code === &#39;ArrowLeft&#39; &amp;&amp; dir !== &#39;right&#39;) dir = &#39;left&#39;;
+  /* … */
+});
+</code></pre>
+<p>반대 방향으로는 못 돌게 막았지만 버그가 있다. 오른쪽으로 가던 뱀에서 한 박자 안에 위 → 왼쪽을 빠르게 누르면, 첫 키로 <code>dir</code> 이 <code>up</code> 이 되고, 두 번째 키는 <code>up</code> 의 반대가 아니므로 <code>left</code> 가 된다. 실제로는 아직 한 칸도 위로 가지 않았으니 뱀은 오른쪽에서 곧장 왼쪽으로 꺾어 자기 몸에 부딪힌다.</p>
+<p>해결책은 <strong>입력 버퍼</strong>(큐)다. 키가 오면 방향을 큐에 넣기만 하고, 칸을 움직일 때 하나씩 꺼내 쓴다. 반대 방향 검사는 &quot;마지막으로 실제 움직인 방향&quot;(또는 큐의 마지막 방향)과 비교한다.</p>
+<pre><code class="language-ts">const queue: Dir[] = [];
+addEventListener(&#39;keydown&#39;, (e) =&gt; {
+  const d = toDir(e.code);
+  const lastDir = queue.at(-1) ?? dir;
+  if (d &amp;&amp; d !== lastDir &amp;&amp; d !== opposite(lastDir) &amp;&amp; queue.length &lt; 3) queue.push(d);
+});
+function step() {
+  if (queue.length) dir = queue.shift()!;
+  snake.move(dir);
+}
+</code></pre>
+<p>큐 길이에 상한(2~3개)을 두는 것은 마구 누른 키가 수십 칸 뒤까지 밀려 반영되는 것을 막기 위해서다. 이처럼 입력을 잠시 모아 두는 생각은 격투 게임의 &quot;선입력&quot;(동작이 끝나기 조금 전에 누른 다음 동작을 기억해 두기)과 같다. 짧은 버퍼는 조작이 씹히지 않는다는 느낌을 준다.</p>
+<h2>마우스·터치와 포인터 이벤트</h2>
+<p>마우스와 터치를 따로 처리하면 코드가 두 벌이 된다. <strong>포인터 이벤트</strong>(<code>pointerdown</code>·<code>pointermove</code>·<code>pointerup</code>)는 마우스·손가락·펜을 하나로 묶는다. 이벤트의 화면 좌표는 캔버스 좌표로 바꿔 써야 한다(캔버스 위치와 보이는 크기 대 논리 크기 비율로).</p>
+<pre><code class="language-ts">canvas.addEventListener(&#39;pointermove&#39;, (e) =&gt; {
+  const r = canvas.getBoundingClientRect();
+  pointer.x = (e.clientX - r.left) * (WORLD_W / r.width);
+  pointer.y = (e.clientY - r.top) * (WORLD_H / r.height);
+});
+</code></pre>
+<p>휴대폰에서 캔버스를 드래그하면 페이지가 스크롤되거나 확대될 수 있다. CSS <code>touch-action: none</code> 을 캔버스에 주면 브라우저 기본 손동작을 막고 게임이 포인터 이벤트를 받는다. 손가락이 캔버스 밖으로 나가도 계속 추적하려면 <code>setPointerCapture</code> 를 쓴다.</p>
+<p>휴대폰 조작은 보통 셋 중 하나다.</p>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>어울리는 게임</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>화면 버튼(가상 방향키)</td>
+<td>벽돌 깨기, 떨어지는 블록</td>
+<td>손가락이 화면을 가리므로 그림 아래쪽 여백에 둔다</td>
+</tr>
+<tr>
+<td>밀기(스와이프)</td>
+<td>뱀, 2048 류</td>
+<td>짧은 움직임은 무시하는 최소 거리(예: 20px)를 둔다</td>
+</tr>
+<tr>
+<td>끌기(드래그)</td>
+<td>패들 따라오기</td>
+<td>손가락 바로 밑 대신 조금 위에 놓아 가리지 않게</td>
+</tr>
+</tbody></table>
+<p>게임패드는 이벤트가 아니라 <strong>매 프레임 직접 읽는</strong>(폴링) 방식이다. <code>navigator.getGamepads()</code> 로 버튼·스틱 값을 읽는다. 스틱은 손을 떼도 0 이 아닌 작은 값이 남으므로 0.15 정도 아래는 0 으로 보는 <strong>데드존</strong>을 둔다.</p>
+<h2>키가 아니라 행동으로</h2>
+<p>코드 곳곳에 <code>down.has(&#39;ArrowLeft&#39;)</code> 를 쓰면 키를 바꾸거나 게임패드를 붙이기 어렵다. 키를 <strong>행동</strong>(left·right·jump·pause)에 연결하는 표를 하나 두고, 게임 코드는 행동만 묻는다.</p>
+<pre><code class="language-ts">const bindings: Record&lt;Action, string[]&gt; = {
+  left: [&#39;ArrowLeft&#39;, &#39;KeyA&#39;],
+  right: [&#39;ArrowRight&#39;, &#39;KeyD&#39;],
+  jump: [&#39;Space&#39;, &#39;KeyW&#39;],
+  pause: [&#39;Escape&#39;, &#39;KeyP&#39;],
+};
+const isDown = (a: Action) =&gt; bindings[a].some((c) =&gt; down.has(c));
+</code></pre>
+<p>이렇게 하면 키 바꾸기 설정은 표만 바꾸면 되고, 터치 버튼은 같은 행동을 켜고 끄기만 하면 된다. 갱신 코드는 입력 장치가 무엇인지 모른다.</p>

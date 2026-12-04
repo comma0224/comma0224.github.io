@@ -1,0 +1,116 @@
+<h2>타입을 다시 쓰지 않고 바꿔 만든다</h2>
+<p>회원 타입 하나를 두고 &quot;수정 요청은 모든 칸이 선택&quot;, &quot;목록에는 id 와 닉네임만&quot;, &quot;응답에는 비밀번호 칸 빼고&quot; 같은 변형이 계속 필요하다. 이를 손으로 다시 적으면 원본이 바뀔 때 함께 고쳐야 하는 곳이 늘어난다. TypeScript 는 기존 타입을 바꿔 새 타입을 만드는 <strong>유틸리티 타입</strong>을 기본으로 준다. 이들은 05 목차의 매핑·조건부 타입으로 만들어진 평범한 타입 별칭이라, 원리를 알면 직접 만들 수도 있다.</p>
+<pre><code class="language-ts">type Member = {
+  id: number;
+  nickname: string;
+  bio?: string;
+  profile: { url: string };
+};
+</code></pre>
+<h2>객체 모양 바꾸기</h2>
+<table>
+<thead>
+<tr>
+<th>유틸리티</th>
+<th>결과</th>
+<th>쓰는 곳</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Partial&lt;T&gt;</code></td>
+<td>모든 속성을 선택(<code>?</code>)으로</td>
+<td>PATCH 요청 본문, 폼 초안</td>
+</tr>
+<tr>
+<td><code>Required&lt;T&gt;</code></td>
+<td>모든 속성을 필수로(<code>?</code> 제거)</td>
+<td>기본값을 채운 뒤의 설정</td>
+</tr>
+<tr>
+<td><code>Readonly&lt;T&gt;</code></td>
+<td>모든 속성을 <code>readonly</code> 로</td>
+<td>바꾸면 안 되는 상태</td>
+</tr>
+<tr>
+<td><code>Pick&lt;T, K&gt;</code></td>
+<td>K 속성만 남김</td>
+<td>목록 행, 미리보기</td>
+</tr>
+<tr>
+<td><code>Omit&lt;T, K&gt;</code></td>
+<td>K 속성을 뺌</td>
+<td>응답에서 비밀 칸 빼기, 만들기 요청(id 빼기)</td>
+</tr>
+<tr>
+<td><code>Record&lt;K, V&gt;</code></td>
+<td>키 K 마다 값 V</td>
+<td>사전·조회 표</td>
+</tr>
+</tbody></table>
+<pre><code class="language-ts">type MemberPatch = Partial&lt;Member&gt;;            // { id?; nickname?; bio?; profile? }
+type MemberRow = Pick&lt;Member, &#39;id&#39; | &#39;nickname&#39;&gt;;
+type NewMember = Omit&lt;Member, &#39;id&#39;&gt;;
+const label: Record&lt;&#39;MEMBER&#39; | &#39;STAFF&#39; | &#39;MASTER&#39;, string&gt; = {
+  MEMBER: &#39;회원&#39;, STAFF: &#39;운영진&#39;, MASTER: &#39;관리자&#39;,
+};
+</code></pre>
+<p><code>Record</code> 의 키를 리터럴 유니온으로 주면 <strong>빠진 키가 있을 때 오류</strong>가 나서, 역할이 하나 늘었을 때 표를 빠뜨리지 않는다. 반대로 <code>Record&lt;string, number&gt;</code> 는 아무 키나 되는 사전이고, <code>dict[&#39;x&#39;]</code> 의 타입은 <code>number</code> 다. 실제로는 없을 수 있는데도 <code>undefined</code> 가 붙지 않으므로 주의한다(12 목차 <code>noUncheckedIndexedAccess</code>).</p>
+<h2>얕다는 점과 Omit 의 함정</h2>
+<p>이 유틸리티들은 모두 <strong>한 층만</strong> 바꾼다.</p>
+<pre><code class="language-ts">const p: Partial&lt;Member&gt; = { profile: {} };   // 오류 — profile 안의 url 은 여전히 필수
+const ro: Readonly&lt;Member&gt; = { … };
+ro.id = 2;              // 오류
+ro.profile.url = &#39;x&#39;;   // 통과 — 안쪽 객체는 readonly 가 아니다
+</code></pre>
+<p>깊게 바꾸려면 05 목차처럼 재귀 타입을 직접 만들어야 하는데, 실무에서는 &quot;깊은 Partial&quot; 이 필요한 경우 자체가 설계를 다시 볼 신호인 경우가 많다.</p>
+<p><code>Pick</code> 과 <code>Omit</code> 은 키 검사도 다르다. <code>Pick&lt;Member, &#39;age&#39;&gt;</code> 는 <code>&#39;age&#39;</code> 가 <code>keyof Member</code> 가 아니라는 오류가 나지만, <code>Omit&lt;Member, &#39;age&#39;&gt;</code> 는 <strong>오류 없이 통과</strong>한다. Omit 의 K 는 아무 문자열이나 받도록 정의되어 있기 때문이다. 그래서 원본에서 속성 이름을 바꾸면 Omit 은 조용히 아무것도 빼지 않게 된다. 또 판별 유니온에 Omit 을 쓰면 경우별 속성이 사라진다.</p>
+<pre><code class="language-ts">type S = { kind: &#39;a&#39;; x: number; id: number } | { kind: &#39;b&#39;; y: string; id: number };
+type OS = Omit&lt;S, &#39;id&#39;&gt;;       // { kind: &#39;a&#39; | &#39;b&#39; } — x, y 가 사라졌다
+</code></pre>
+<p><code>keyof (A | B)</code> 가 두 경우의 <strong>공통 키</strong>만이라서 생기는 일이다. 경우마다 빼려면 05 목차의 분배 조건부 타입으로 <code>S extends unknown ? Omit&lt;S, &#39;id&#39;&gt; : never</code> 를 쓴다.</p>
+<h2>유니온 거르기</h2>
+<table>
+<thead>
+<tr>
+<th>유틸리티</th>
+<th>뜻</th>
+<th>예 → 결과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Exclude&lt;U, X&gt;</code></td>
+<td>U 에서 X 에 들어가는 것을 뺌</td>
+<td><code>Exclude&lt;&#39;a&#39; | &#39;b&#39; | &#39;c&#39;, &#39;a&#39;&gt;</code> → <code>&#39;b&#39; | &#39;c&#39;</code></td>
+</tr>
+<tr>
+<td><code>Extract&lt;U, X&gt;</code></td>
+<td>U 에서 X 에 들어가는 것만</td>
+<td><code>Extract&lt;string | number | (() =&gt; void), Function&gt;</code> → <code>() =&gt; void</code></td>
+</tr>
+<tr>
+<td><code>NonNullable&lt;T&gt;</code></td>
+<td>null·undefined 를 뺌</td>
+<td><code>NonNullable&lt;string | null | undefined&gt;</code> → <code>string</code></td>
+</tr>
+</tbody></table>
+<p><code>Omit</code> 은 객체의 <strong>속성</strong>을 빼고, <code>Exclude</code> 는 유니온의 <strong>경우</strong>를 뺀다. 이름이 비슷해 헷갈리지만 대상이 다르다.</p>
+<h2>함수·Promise 에서 꺼내기</h2>
+<p>이미 있는 함수에서 타입을 꺼내면 같은 정보를 두 번 적지 않아도 된다.</p>
+<pre><code class="language-ts">function makeRow(a: number, b: string) { return { a, b }; }
+type Row = ReturnType&lt;typeof makeRow&gt;;      // { a: number; b: string }
+type Args = Parameters&lt;typeof makeRow&gt;;     // [a: number, b: string]
+
+async function load() { return 1; }
+type L = ReturnType&lt;typeof load&gt;;           // Promise&lt;number&gt;
+type V = Awaited&lt;ReturnType&lt;typeof load&gt;&gt;;  // number
+type Deep = Awaited&lt;Promise&lt;Promise&lt;number&gt;&gt;&gt;;   // number — 겹친 Promise 도 끝까지 푼다
+</code></pre>
+<p><code>ReturnType&lt;makeRow&gt;</code> 처럼 <code>typeof</code> 없이 쓰면 &quot;값을 타입 자리에 썼다&quot; 는 오류가 난다. 유틸리티는 <strong>타입</strong>을 받으므로 함수 값에서 타입을 얻으려면 <code>typeof</code> 를 붙인다. 클래스는 <code>InstanceType&lt;typeof K&gt;</code>(인스턴스 타입)·<code>ConstructorParameters&lt;typeof K&gt;</code>(생성자 인자)로 꺼낸다.</p>
+<p>문자열 리터럴용 유틸리티도 있다. <code>Uppercase&lt;&#39;ab&#39;&gt;</code> 는 <code>&#39;AB&#39;</code>, <code>Capitalize&lt;&#39;hello&#39;&gt;</code> 는 <code>&#39;Hello&#39;</code> 다. 05 목차의 템플릿 리터럴 타입과 함께 키 이름을 만들 때 쓴다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  M[Member] --&gt;|Partial| A[MemberPatch]
+  M --&gt;|Pick id·nickname| B[MemberRow]
+  M --&gt;|Omit id| C[NewMember]
+  F[makeRow 함수] --&gt;|ReturnType typeof| D[Row]
+</code></pre>
+<p><strong>하나의 원본에서 파생</strong>시키는 것이 핵심이다. 원본을 고치면 파생 타입이 따라 바뀌고, 맞지 않게 된 코드가 오류로 드러난다. 다만 파생을 여러 겹 쌓으면 편집기에 보이는 타입이 읽기 어려워지므로, 자주 쓰는 결과에는 <code>type MemberRow = …</code> 처럼 이름을 붙여 둔다.</p>

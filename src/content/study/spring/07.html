@@ -1,0 +1,96 @@
+<h2>엔티티와 영속성 컨텍스트</h2>
+<p>JPA(구현은 대개 Hibernate)는 표의 행을 자바 객체(<strong>엔티티</strong>)로 다루게 해 준다. SQL 을 직접 쓰는 JdbcTemplate(05 목차)과 달리, 객체를 바꾸면 JPA 가 알맞은 SQL 을 만들어 보낸다. 편한 만큼 <strong>언제 어떤 SQL 이 나가는지</strong> 모르면 성능·정합성 사고가 난다. 이 목차는 기초(web 11 목차)를 짧게 짚고 실전 함정에 집중한다.</p>
+<pre><code class="language-java">@Entity
+@Table(name = &quot;posts&quot;)
+class Post {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;   // MariaDB AUTO_INCREMENT
+    String title;
+    @Enumerated(EnumType.STRING) PostStatus status;                     // ORDINAL 금지
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = &quot;member_id&quot;) Member author;
+    @Version Long version;                                              // 낙관적 잠금
+    protected Post() {}                                                 // JPA 용 기본 생성자
+}
+</code></pre>
+<p>트랜잭션 안에서 읽은 엔티티는 <strong>영속성 컨텍스트</strong>(1차 캐시)에 담긴다. 이 상자가 세 가지 성질을 만든다.</p>
+<table>
+<thead>
+<tr>
+<th>성질</th>
+<th>뜻</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1차 캐시·동일성</td>
+<td>같은 id 를 두 번 찾으면 같은 객체</td>
+<td>두 번째 <code>findById</code> 는 SQL 없음</td>
+</tr>
+<tr>
+<td>변경 감지(dirty checking)</td>
+<td>담긴 엔티티의 필드를 바꾸면 flush 때 UPDATE</td>
+<td><code>save()</code> 를 안 불러도 저장됨</td>
+</tr>
+<tr>
+<td>쓰기 지연</td>
+<td>INSERT·UPDATE 를 모았다가 <strong>flush</strong> 때 보냄</td>
+<td>flush 는 커밋 직전·JPQL 실행 직전</td>
+</tr>
+</tbody></table>
+<p>변경 감지는 편하지만, 화면에 보여 주려고 잠깐 바꾼 값(<code>post.setTitle(mask(title))</code>)도 트랜잭션이 끝나면 DB 에 저장된다. 보여 주기용 가공은 엔티티가 아니라 DTO 에서 한다.</p>
+<h2>N+1 — 가장 흔한 성능 사고</h2>
+<pre><code class="language-java">List&lt;Post&gt; posts = postRepo.findTop20ByOrderByIdDesc();      // SQL 1번
+for (Post p : posts) view.add(p.getAuthor().getNickname());  // 작성자마다 SQL 1번씩 → 20번
+</code></pre>
+<p><code>author</code> 가 LAZY 면 실제 값이 필요한 순간에 하나씩 읽어 <strong>1 + N</strong> 번의 쿼리가 나간다. 목록 20개면 21번, 댓글까지 펼치면 수백 번이 된다. 개발 DB 에선 빨라 모르다가 운영에서 느려진다. 해결은 &quot;한꺼번에 가져오기&quot; 다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>모양</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>페치 조인</td>
+<td><code>select p from Post p join fetch p.author</code></td>
+<td>컬렉션 페치 조인 + 페이지는 메모리에서 잘림</td>
+</tr>
+<tr>
+<td><code>@EntityGraph(attributePaths = &quot;author&quot;)</code></td>
+<td>저장소 메서드에 붙임</td>
+<td>페치 조인과 같은 원리</td>
+</tr>
+<tr>
+<td>배치 크기</td>
+<td><code>hibernate.default_batch_fetch_size=100</code></td>
+<td><code>IN (?, ?, …)</code> 로 묶어 1 + 1 번</td>
+</tr>
+<tr>
+<td>DTO 조회</td>
+<td><code>select new …PostView(p.id, a.nickname) from Post p join p.author a</code></td>
+<td>필요한 칸만, 영속성 컨텍스트 밖</td>
+</tr>
+</tbody></table>
+<p><strong>컬렉션</strong>(<code>@OneToMany comments</code>)을 페치 조인하면서 페이지(<code>setMaxResults</code>)를 걸면, 조인으로 행이 불어나 DB 에서 자를 수 없으므로 Hibernate 는 <strong>전부 읽은 뒤 메모리에서</strong> 자르고 경고만 남긴다. 글 1만 개·댓글 10만 개면 그대로 메모리에 올라온다. 컬렉션은 페이지를 먼저 id 로 자른 뒤 배치 크기로 채우는 쪽이 안전하다. 컬렉션 두 개(List)를 함께 페치 조인하면 <code>MultipleBagFetchException</code> 이 난다.</p>
+<p><code>@ManyToOne</code>·<code>@OneToOne</code> 은 <strong>기본이 EAGER</strong> 다. EAGER 는 N+1 을 없애 주지 않는다 — JPQL 로 목록을 읽으면 먼저 목록을 가져온 뒤 연관을 하나씩 또 읽는다. 모든 연관은 LAZY 로 두고 필요한 곳에서 한꺼번에 가져온다.</p>
+<h2>지연 로딩 예외와 OSIV</h2>
+<p>LAZY 연관은 처음 쓸 때 DB 를 읽으므로 <strong>영속성 컨텍스트가 살아 있어야</strong> 한다. 트랜잭션이 끝난 뒤(컨트롤러·JSON 변환 중) 접근하면 <code>LazyInitializationException</code> 이 난다.</p>
+<p>Spring Boot 는 기본으로 <strong>OSIV</strong>(Open Session In View, <code>spring.jpa.open-in-view=true</code>)를 켜서 요청이 끝날 때까지 영속성 컨텍스트를 열어 둔다. 예외는 사라지지만, 컨트롤러·JSON 변환 중에 몰래 쿼리가 나가고(N+1 이 숨음) 그동안 DB 연결을 쥔다. 그래서 시작 로그에 경고를 남긴다. <code>open-in-view=false</code> 로 끄고 서비스(트랜잭션) 안에서 <strong>DTO 로 다 만들어</strong> 넘기는 것이 운영에 안전하다.</p>
+<p>엔티티의 <code>toString()</code>·<code>equals()</code> 에 연관 필드를 넣으면 로그 한 줄에 지연 로딩이 터지거나 양방향 연관이 서로를 불러 <code>StackOverflowError</code> 가 난다. Lombok <code>@Data</code> 를 엔티티에 붙이지 않는 까닭이다.</p>
+<h2>저장·벌크 쿼리·잠금의 함정</h2>
+<ul>
+<li><strong>IDENTITY 와 묶어 넣기</strong>: id 를 DB 가 정하므로 Hibernate 는 INSERT 를 즉시 보내야 id 를 안다. 그래서 <code>saveAll(1만 개)</code> 가 JDBC 배치로 묶이지 않고 1만 번 나간다. 대량 넣기는 JdbcTemplate <code>batchUpdate</code> 가 낫다</li>
+<li><strong><code>save()</code> 의 정체</strong>: Spring Data 의 <code>save</code> 는 새 엔티티(id 가 null)면 <code>persist</code>, 아니면 <code>merge</code> 다. id 를 직접 채운 새 객체를 <code>save</code> 하면 &quot;있나?&quot; SELECT 가 먼저 나간다(래퍼형 <code>@Version</code> 칸이 있으면 id 대신 그 칸이 null 인지로 새것을 가린다)</li>
+<li><strong>벌크 UPDATE·DELETE</strong>: <code>@Modifying @Query(&quot;update Post p set p.views = p.views + 1 …&quot;)</code> 는 영속성 컨텍스트를 건너뛰고 DB 에 바로 간다. 이미 상자에 담긴 엔티티는 옛 값 그대로라, 같은 트랜잭션에서 다시 읽으면 틀린 값을 본다. <code>clearAutomatically = true</code> 로 상자를 비운다</li>
+<li><strong>JPA 와 JdbcTemplate 섞기</strong>: 엔티티를 바꾼 직후 같은 트랜잭션에서 JdbcTemplate 으로 읽으면, 아직 flush 되지 않은 변경이 보이지 않는다. JdbcTemplate 은 Hibernate 의 자동 flush 를 부르지 않는다. 섞어야 하면 먼저 <code>entityManager.flush()</code></li>
+<li><strong><code>@Enumerated</code> 기본값 ORDINAL</strong>: enum 순서 번호(0, 1, 2)로 저장하므로 중간에 값을 끼워 넣으면 옛 데이터의 뜻이 바뀐다. 늘 <code>STRING</code></li>
+<li><strong>cascade·orphanRemoval</strong>: <code>CascadeType.REMOVE</code> 를 회원 → 글에 걸면 회원 하나 지울 때 글을 하나씩 읽어 지운다(N 번 DELETE). 대량 삭제는 DB 의 <code>ON DELETE CASCADE</code> 나 벌크 DELETE 가 낫다</li>
+<li><strong><code>@Version</code> 낙관적 잠금</strong>: 두 사람이 같은 글을 고치면 늦게 커밋한 쪽이 <code>OptimisticLockException</code>(스프링에선 <code>ObjectOptimisticLockingFailureException</code>)을 받는다. 409 로 바꿔 &quot;다시 불러오기&quot; 를 안내한다</li>
+</ul>
+<pre><code class="language-mermaid">flowchart TD
+  A[목록 화면이 느리다] --&gt; B{SQL 로그에 같은 모양 쿼리가 N 번?}
+  B -- 예 --&gt; C[N+1: 페치 조인·EntityGraph·배치 크기·DTO 조회]
+  B -- 아니오 --&gt; D{한 쿼리가 느린가?}
+  D -- 예 --&gt; E[실행 계획·색인 확인]
+</code></pre>
+<p>쿼리 수를 보려면 개발 환경에서 <code>spring.jpa.show-sql</code> 대신 로거 <code>org.hibernate.SQL=debug</code>(와 값까지 보려면 바인딩 로거)를 켠다. 테스트에서 &quot;이 화면은 쿼리 3번 이하&quot; 를 세어 확인해 두면 N+1 이 다시 생기는 것을 막을 수 있다. <code>ddl-auto</code> 는 운영에서 <code>validate</code>(또는 <code>none</code>)만 쓰고 스키마는 Flyway(08 목차)로 바꾼다.</p>

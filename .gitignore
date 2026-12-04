@@ -4,3 +4,6 @@ out/
 next-env.d.ts
 *.tsbuildinfo
 .env*
+
+# 빌드 때 node_modules 에서 복사(curlconverter 가 사이트 맨 위에서 받음)
+public/*.wasm

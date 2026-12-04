@@ -1,0 +1,199 @@
+<h2>정렬을 보는 기준</h2>
+<p>정렬 알고리즘은 많지만 고를 때 보는 기준은 몇 개 안 된다.</p>
+<table>
+<thead>
+<tr>
+<th>기준</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>시간 복잡도</td>
+<td>최선·평균·최악. 특히 최악이 보장되는가</td>
+</tr>
+<tr>
+<td>공간</td>
+<td>제자리(in-place, O(1) 추가 공간)인가, O(n) 임시 배열이 필요한가</td>
+</tr>
+<tr>
+<td>안정성</td>
+<td>같은 키의 원래 순서가 보존되는가</td>
+</tr>
+<tr>
+<td>적응성</td>
+<td>거의 정렬된 입력에서 더 빨라지는가</td>
+</tr>
+<tr>
+<td>비교 기반인가</td>
+<td>비교만 쓰면 Ω(n log n) 하한에 묶인다</td>
+</tr>
+</tbody></table>
+<p><strong>안정 정렬</strong>은 실무에서 중요하다. 이름순으로 정렬된 명단을 다시 부서순으로 안정 정렬하면 같은 부서 안에서 이름순이 유지된다. 불안정 정렬이면 깨진다. 여러 키로 정렬할 때 &quot;덜 중요한 키부터 안정 정렬&quot; 하는 기법이 여기서 나온다.</p>
+<h2>O(n²) 정렬 셋</h2>
+<p><strong>버블 정렬</strong>: 이웃을 비교해 큰 것을 뒤로 보내기를 반복한다. 한 번 지나갈 때 최댓값이 끝에 자리 잡는다. 교환이 한 번도 없으면 멈추는 최적화를 넣으면 정렬된 입력에 O(n) 이다. 안정. 교육용 외에는 쓰이지 않는다.</p>
+<p><strong>선택 정렬</strong>: 남은 것 중 최솟값을 찾아 앞으로 보낸다. 비교는 항상 n²/2 번이지만 <strong>교환은 최대 n − 1 번</strong>이라 쓰기 비용이 비쌀 때(플래시 메모리) 의미가 있다. 입력 모양과 무관하게 항상 O(n²). 멀리 떨어진 원소를 바꾸므로 불안정.</p>
+<p><strong>삽입 정렬</strong>: 앞쪽을 정렬된 상태로 유지하며 다음 원소를 제자리에 끼운다. 카드를 손에 쥐고 정리하는 방식이다.</p>
+<pre><code class="language-python">def insertion_sort(a):
+    for i in range(1, len(a)):
+        x = a[i]
+        j = i - 1
+        while j &gt;= 0 and a[j] &gt; x:
+            a[j + 1] = a[j]      # 큰 것을 한 칸 뒤로
+            j -= 1
+        a[j + 1] = x
+</code></pre>
+<p>거의 정렬된 입력에서는 안쪽 while 이 거의 돌지 않아 O(n) 에 가깝다(적응적). 안정이고 제자리이며 코드가 짧아 <strong>작은 배열(수십 개)에서는 어떤 O(n log n) 정렬보다 빠르다</strong>. 그래서 퀵·병합·팀 정렬이 작은 구간에서 삽입 정렬로 전환한다.</p>
+<h2>병합 정렬</h2>
+<p>반으로 나눠 각각 정렬한 뒤 두 정렬된 열을 <strong>합친다</strong>. 합치기는 두 열의 머리를 비교해 작은 것을 꺼내는 O(n) 작업이다.</p>
+<pre><code class="language-python">def merge_sort(a):
+    if len(a) &lt;= 1:
+        return a
+    mid = len(a) // 2
+    left, right = merge_sort(a[:mid]), merge_sort(a[mid:])
+    out, i, j = [], 0, 0
+    while i &lt; len(left) and j &lt; len(right):
+        if left[i] &lt;= right[j]:       # &lt;= 라서 안정
+            out.append(left[i]); i += 1
+        else:
+            out.append(right[j]); j += 1
+    return out + left[i:] + right[j:]
+</code></pre>
+<p>재귀 깊이 log n, 층마다 합치기 총 n → <strong>모든 경우 O(n log n)</strong>. 안정. 단점은 O(n) 임시 배열이다. 입력 모양에 영향받지 않아 예측 가능하고, 순차 접근만 하므로 <strong>연결 리스트 정렬과 외부 정렬(디스크에 다 못 올리는 데이터)</strong> 에 적합하다.</p>
+<pre><code class="language-mermaid">graph TD
+  A[&quot;38 27 43 3&quot;] --&gt; B[&quot;38 27&quot;] &amp; C[&quot;43 3&quot;]
+  B --&gt; D[&quot;38&quot;] &amp; E[&quot;27&quot;]
+  C --&gt; F[&quot;43&quot;] &amp; G[&quot;3&quot;]
+  D &amp; E --&gt; H[&quot;27 38&quot;]
+  F &amp; G --&gt; I[&quot;3 43&quot;]
+  H &amp; I --&gt; J[&quot;3 27 38 43&quot;]
+</code></pre>
+<h2>퀵 정렬</h2>
+<p><strong>피벗</strong>을 하나 고르고, 피벗보다 작은 것은 왼쪽, 큰 것은 오른쪽으로 <strong>분할(partition)</strong> 한 뒤 양쪽을 재귀로 정렬한다. 병합 정렬이 &quot;나눈 뒤 합치는 데 일한다&quot; 면 퀵 정렬은 &quot;나누는 데 일하고 합칠 것이 없다&quot;.</p>
+<pre><code class="language-python">def quick_sort(a, lo, hi):
+    if lo &gt;= hi:
+        return
+    p = partition(a, lo, hi)      # 피벗의 최종 위치
+    quick_sort(a, lo, p - 1)
+    quick_sort(a, p + 1, hi)
+
+def partition(a, lo, hi):          # Lomuto: 마지막 원소를 피벗으로
+    pivot = a[hi]
+    i = lo
+    for j in range(lo, hi):
+        if a[j] &lt; pivot:
+            a[i], a[j] = a[j], a[i]
+            i += 1
+    a[i], a[hi] = a[hi], a[i]
+    return i
+</code></pre>
+<p>분할이 반반이면 깊이 log n, 층마다 n → 평균 O(n log n). 그런데 피벗이 매번 최솟값이나 최댓값이면 한쪽이 비어 깊이 n, <strong>최악 O(n²)</strong> 이다. 마지막 원소를 피벗으로 쓰면 <strong>이미 정렬된 입력</strong>이 바로 이 최악이다. 그래서 피벗을 무작위로 고르거나 &quot;처음·가운데·끝의 중앙값&quot; 을 쓴다. 그러면 최악은 이론상 남지만 실제로 만나기 어렵다.</p>
+<p>제자리(추가 공간은 재귀 스택 O(log n))이고, 연속 메모리를 앞에서부터 훑어 <strong>캐시 효율이 매우 좋다</strong>. 평균 상수가 작아 같은 O(n log n) 인 병합·힙 정렬보다 실제로 빠르다. 다만 분할이 멀리 떨어진 원소를 바꾸므로 <strong>불안정</strong>이다.</p>
+<p>같은 값이 많으면 Lomuto 분할은 한쪽으로 쏠린다. 피벗과 같은 값을 가운데 모으는 <strong>3-way 분할</strong>(작다·같다·크다)이 이를 해결한다.</p>
+<h2>비교 정렬의 하한과 비비교 정렬</h2>
+<p>두 원소를 비교해서만 순서를 정하는 알고리즘은 n! 가지 순열 중 하나를 골라야 한다. 비교 한 번은 두 갈래이므로 최소 log₂(n!) ≈ n log n 번이 필요하다. 병합·힙 정렬이 이 하한에 닿아 있다. <strong>더 빠르려면 비교 말고 다른 정보를 써야 한다</strong>.</p>
+<p><strong>계수 정렬</strong>: 값의 범위가 0~k 로 작을 때, 값마다 개수를 센 뒤 누적합으로 위치를 정한다. O(n + k). 뒤에서부터 채우면 안정. k 가 n 보다 훨씬 크면(예: 32비트 정수 전부) 쓸 수 없다.</p>
+<p><strong>기수 정렬</strong>: 자릿수별로 <strong>낮은 자리부터</strong> 안정 정렬(보통 계수 정렬)을 반복한다. d 자리면 O(d·(n + k)). 낮은 자리부터 하는 이유는 높은 자리에서 같은 값끼리 이전 자릿수 순서가 안정 정렬로 보존되기 때문이다. 정수·고정 길이 문자열에 쓴다.</p>
+<p><strong>버킷 정렬</strong>: 입력이 어떤 범위에 고르게 퍼져 있을 때 범위를 n 개 통으로 나눠 담고 각 통을 정렬한다. 평균 O(n), 분포가 한쪽으로 몰리면 O(n²).</p>
+<h2>실무 정렬이 실제로 쓰는 것</h2>
+<table>
+<thead>
+<tr>
+<th>언어·상황</th>
+<th>알고리즘</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Python <code>sorted</code>, Java 객체 배열</td>
+<td><strong>팀 정렬</strong>(병합 + 삽입, 이미 정렬된 run 활용)</td>
+<td>안정, 실제 데이터의 부분 정렬 구간을 O(n) 으로 처리</td>
+</tr>
+<tr>
+<td>Java 기본형 배열, C++ <code>std::sort</code></td>
+<td>듀얼 피벗 퀵 / <strong>인트로 정렬</strong>(퀵 → 깊이 초과 시 힙 정렬)</td>
+<td>기본형은 안정성 불필요, 최악 O(n log n) 보장</td>
+</tr>
+<tr>
+<td>작은 구간(≈ 16~32개)</td>
+<td>삽입 정렬</td>
+<td>상수가 가장 작다</td>
+</tr>
+<tr>
+<td>외부 정렬</td>
+<td>병합 정렬</td>
+<td>순차 접근, 조각 단위로 합침</td>
+</tr>
+<tr>
+<td>정수·키 범위 작음</td>
+<td>계수·기수 정렬</td>
+<td>O(n)</td>
+</tr>
+</tbody></table>
+<table>
+<thead>
+<tr>
+<th>알고리즘</th>
+<th>평균</th>
+<th>최악</th>
+<th>공간</th>
+<th>안정</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>버블</td>
+<td>n²</td>
+<td>n²</td>
+<td>1</td>
+<td>O</td>
+</tr>
+<tr>
+<td>선택</td>
+<td>n²</td>
+<td>n²</td>
+<td>1</td>
+<td>X</td>
+</tr>
+<tr>
+<td>삽입</td>
+<td>n²</td>
+<td>n² (정렬됨 n)</td>
+<td>1</td>
+<td>O</td>
+</tr>
+<tr>
+<td>병합</td>
+<td>n log n</td>
+<td>n log n</td>
+<td>n</td>
+<td>O</td>
+</tr>
+<tr>
+<td>퀵</td>
+<td>n log n</td>
+<td>n²</td>
+<td>log n</td>
+<td>X</td>
+</tr>
+<tr>
+<td>힙</td>
+<td>n log n</td>
+<td>n log n</td>
+<td>1</td>
+<td>X</td>
+</tr>
+<tr>
+<td>계수</td>
+<td>n + k</td>
+<td>n + k</td>
+<td>n + k</td>
+<td>O</td>
+</tr>
+<tr>
+<td>기수</td>
+<td>d(n + k)</td>
+<td>d(n + k)</td>
+<td>n + k</td>
+<td>O</td>
+</tr>
+</tbody></table>
+<p>직접 정렬을 구현할 일은 거의 없다. 하지만 &quot;왜 라이브러리가 그 알고리즘인가&quot;, &quot;안정성이 필요한가&quot;, &quot;n log n 보다 빠른 길이 있는가&quot; 를 판단하려면 위 표가 머리에 있어야 한다.</p>

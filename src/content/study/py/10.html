@@ -1,0 +1,135 @@
+<h2>클래스와 인스턴스</h2>
+<p><strong>클래스</strong>는 데이터와 그 데이터를 다루는 함수(메서드)를 한 묶음으로 정의한 틀이고, 클래스로 만든 실제 값이 <strong>인스턴스</strong>(객체)다. 캡슐화·상속·다형성 같은 객체지향의 일반 원리는 lang 과목에서 다뤘으니, 여기서는 파이썬 문법과 관용구에 집중한다.</p>
+<pre><code class="language-python">class Watcher:
+    def __init__(self, folder: str, interval: int = 60):
+        self.folder = folder          # 인스턴스 속성
+        self.interval = interval
+        self.seen: set[str] = set()
+
+    def check(self, names: list[str]) -&gt; list[str]:
+        new = [n for n in names if n not in self.seen]
+        self.seen.update(new)
+        return new
+
+w = Watcher(&quot;photos&quot;)                 # __init__ 이 불린다
+print(w.check([&quot;a.png&quot;, &quot;b.png&quot;]))    # [&#39;a.png&#39;, &#39;b.png&#39;]
+print(w.check([&quot;b.png&quot;, &quot;c.png&quot;]))    # [&#39;c.png&#39;]
+</code></pre>
+<p><code>__init__</code> 은 인스턴스를 만든 직후 불려 속성을 채우는 <strong>초기화 메서드</strong>다. 메서드의 첫 매개변수 <code>self</code> 는 그 메서드를 부른 인스턴스 자신이다. <code>w.check(x)</code> 는 사실 <code>Watcher.check(w, x)</code> 와 같다. 그래서 메서드를 정의할 때 self 를 빠뜨리면 &quot;인자를 하나 더 받았다&quot;는 TypeError 가 난다. 속성은 <code>self.이름 = 값</code> 으로 만들며, <code>__init__</code> 밖에서 처음 만들어도 문법상 되지만 어떤 속성이 있는지 한눈에 보이게 <code>__init__</code> 에서 모두 만드는 것이 좋다.</p>
+<p>이름은 클래스를 <code>CapWords</code>(Watcher, ImageResizer), 메서드·속성을 <code>snake_case</code> 로 쓰는 것이 관례다.</p>
+<h2>클래스 속성과 그 함정</h2>
+<p><code>self.</code> 없이 클래스 몸통에 바로 쓴 이름은 <strong>클래스 속성</strong>으로, 모든 인스턴스가 <strong>공유</strong>한다. 상수나 인스턴스 수 세기처럼 공유가 목적일 때 쓴다.</p>
+<pre><code class="language-python">class Shot:
+    MAX_WIDTH = 1920       # 공유 상수 — 괜찮다
+    tags = []              # 공유 리스트 — 함정
+
+    def add_tag(self, t):
+        self.tags.append(t)
+
+a, b = Shot(), Shot()
+a.add_tag(&quot;boss&quot;)
+print(b.tags)              # [&#39;boss&#39;] — b 에도 보인다
+</code></pre>
+<p><code>self.tags</code> 를 읽으면 인스턴스에 없으므로 클래스 속성을 찾아 그 <strong>하나뿐인 리스트</strong>를 바꾼다. 7목차의 바뀌는 기본값과 같은 원리다. 인스턴스마다 따로 가져야 할 리스트·딕셔너리는 반드시 <code>__init__</code> 에서 <code>self.tags = []</code> 로 만든다. 반대로 <code>self.MAX_WIDTH = 800</code> 처럼 대입하면 그 인스턴스에만 같은 이름의 속성이 새로 생겨 클래스 값을 가린다.</p>
+<h2>특수 메서드: 출력과 비교</h2>
+<p>이름 앞뒤에 밑줄 두 개가 붙은 메서드(<strong>dunder</strong>, double underscore)는 파이썬 문법과 연결된다. <code>len(x)</code> 는 <code>x.__len__()</code> 을, <code>print(x)</code> 는 <code>x.__str__()</code> 을, <code>x == y</code> 는 <code>x.__eq__(y)</code> 를 부른다.</p>
+<table>
+<thead>
+<tr>
+<th>메서드</th>
+<th>불리는 때</th>
+<th>정의하지 않으면</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>__repr__</code></td>
+<td>REPL 표시, 리스트 안 표시, <code>repr(x)</code></td>
+<td><code>&lt;__main__.Shot object at 0x…&gt;</code></td>
+</tr>
+<tr>
+<td><code>__str__</code></td>
+<td><code>print(x)</code>, <code>str(x)</code>, f-string</td>
+<td><code>__repr__</code> 을 쓴다</td>
+</tr>
+<tr>
+<td><code>__eq__</code></td>
+<td><code>x == y</code></td>
+<td><code>is</code> 와 같다(같은 객체일 때만 참)</td>
+</tr>
+<tr>
+<td><code>__len__</code></td>
+<td><code>len(x)</code></td>
+<td>TypeError</td>
+</tr>
+<tr>
+<td><code>__lt__</code></td>
+<td><code>x &lt; y</code>, 정렬</td>
+<td>TypeError</td>
+</tr>
+</tbody></table>
+<p>직접 만든 클래스는 <code>__eq__</code> 를 정의하지 않으면 <strong>내용이 같아도 다른 객체면 <code>==</code> 가 거짓</strong>이다. 디버깅할 때 <code>&lt;… object at 0x…&gt;</code> 만 보이는 것도 불편하다. 이 반복 작업을 없애 주는 것이 다음 절의 dataclass 다.</p>
+<h2>dataclass</h2>
+<p>데이터를 담는 것이 주 목적인 클래스는 <strong><code>@dataclass</code></strong> 데코레이터로 쓴다. 타입 힌트를 단 필드만 적으면 <code>__init__</code>·<code>__repr__</code>·<code>__eq__</code> 를 자동으로 만들어 준다.</p>
+<pre><code class="language-python">from dataclasses import dataclass, field
+
+@dataclass
+class Shot:
+    path: str
+    width: int = 800
+    tags: list[str] = field(default_factory=list)
+
+s = Shot(&quot;a.png&quot;)
+print(s)                         # Shot(path=&#39;a.png&#39;, width=800, tags=[])
+print(s == Shot(&quot;a.png&quot;))        # True — 필드 값으로 비교
+
+@dataclass(frozen=True)
+class Point:
+    x: int
+    y: int
+</code></pre>
+<p>바뀌는 기본값은 <code>tags: list[str] = []</code> 로 쓸 수 없다. dataclass 가 이 함정을 막으려 ValueError 를 내며, 대신 <code>field(default_factory=list)</code> 로 인스턴스마다 새 리스트를 만든다. 기본값 있는 필드는 기본값 없는 필드보다 뒤에 와야 한다(함수 매개변수와 같다). <code>frozen=True</code> 를 주면 만든 뒤 속성을 바꿀 수 없고(<code>FrozenInstanceError</code>), 해시 가능해져 딕셔너리 키·집합 원소로 쓸 수 있다. <code>order=True</code> 를 주면 필드 순서대로 비교해 정렬도 된다.</p>
+<p>JSON 에서 읽은 딕셔너리를 그대로 들고 다니면 키 오타가 실행 중에야 드러난다. <code>Shot(**data)</code> 로 dataclass 로 바꾸면 편집기 자동 완성과 타입 검사의 도움을 받는다.</p>
+<h2>상속, property, classmethod</h2>
+<p>다른 클래스를 물려받으려면 괄호 안에 부모를 적는다. 자식의 <code>__init__</code> 에서 부모 초기화가 필요하면 <strong><code>super().__init__(…)</code></strong> 을 부른다. 빠뜨리면 부모가 만들던 속성이 없어 AttributeError 가 난다.</p>
+<pre><code class="language-python">class Notifier:
+    def __init__(self, name: str):
+        self.name = name
+    def send(self, msg: str) -&gt; None:
+        raise NotImplementedError
+
+class MailNotifier(Notifier):
+    def __init__(self, name: str, to: str):
+        super().__init__(name)
+        self.to = to
+    def send(self, msg: str) -&gt; None:
+        print(f&quot;[{self.name}] {self.to} 로 메일: {msg}&quot;)
+</code></pre>
+<p>파이썬은 <strong>덕 타이핑</strong>(duck typing)을 따른다. &quot;오리처럼 걷고 꽥꽥거리면 오리&quot;라는 말처럼, 상속 관계가 없어도 <code>send</code> 메서드만 있으면 같은 자리에 쓸 수 있다. 그래서 공통 부모 없이도 다형성이 된다. 형식을 명시하고 싶으면 <code>typing.Protocol</code> 이나 <code>abc.ABC</code> 를 쓴다.</p>
+<pre><code class="language-python">from pathlib import Path
+import json
+
+class Config:
+    def __init__(self, width: int):
+        self._width = width              # 밑줄 하나: 내부용이라는 약속
+
+    @property
+    def width(self) -&gt; int:              # c.width 로 괄호 없이 읽는다
+        return self._width
+
+    @width.setter
+    def width(self, v: int) -&gt; None:     # c.width = 1000 이 여기로 온다
+        if v &lt;= 0:
+            raise ValueError(&quot;width 는 양수&quot;)
+        self._width = v
+
+    @classmethod
+    def from_file(cls, path: Path) -&gt; &quot;Config&quot;:   # 다른 방식의 생성자
+        return cls(**json.loads(path.read_text(encoding=&quot;utf-8&quot;)))
+
+    @staticmethod
+    def is_image(name: str) -&gt; bool:     # self·cls 가 필요 없는 도우미
+        return name.lower().endswith((&quot;.png&quot;, &quot;.jpg&quot;))
+</code></pre>
+<p>파이썬에는 private 키워드가 없다. 밑줄 하나(<code>_width</code>)는 &quot;밖에서 건드리지 말라&quot;는 <strong>약속</strong>이고, 밑줄 두 개(<code>__secret</code>)는 이름을 <code>_Config__secret</code> 으로 바꿔(name mangling) 자식 클래스와의 이름 충돌을 막는 장치일 뿐 숨기는 기능은 아니다. 처음에는 공개 속성으로 두었다가 검증이 필요해지면 <strong><code>@property</code></strong> 로 바꾸면 된다. 쓰는 쪽 코드(<code>c.width</code>)는 그대로다. 그래서 자바처럼 모든 속성에 get_·set_ 메서드를 미리 만들 필요가 없다.</p>
+<p><code>@classmethod</code> 는 첫 인자로 인스턴스 대신 <strong>클래스(cls)</strong> 를 받아, <code>Config.from_file(p)</code> 같은 대체 생성자에 쓴다. <code>@staticmethod</code> 는 아무것도 받지 않는 함수를 클래스 이름 아래 묶어 두는 것이다.</p>
+<p>마지막으로, 모든 것을 클래스로 만들 필요는 없다. 상태가 없고 입력을 받아 결과를 돌려주는 일은 함수 하나가 낫다. 메서드가 <code>__init__</code> 하나와 실행 메서드 하나뿐인 클래스는 대개 함수로 줄일 수 있다. 상태를 오래 들고 여러 메서드가 함께 써야 할 때 클래스가 빛난다.</p>

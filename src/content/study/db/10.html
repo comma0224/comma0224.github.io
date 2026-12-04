@@ -1,0 +1,124 @@
+<h2>동시 실행이 만드는 문제</h2>
+<p>트랜잭션을 하나씩 차례로 실행하면 간섭이 없지만 처리량이 형편없다. 그래서 DBMS 는 여러 트랜잭션을 <strong>섞어서(interleaving)</strong> 실행하되, 결과가 어떤 순서로 차례로 실행한 것과 같도록(<strong>직렬 가능성</strong>) 조정한다. 조정이 느슨하면 다음 현상이 나타난다.</p>
+<table>
+<thead>
+<tr>
+<th>현상</th>
+<th>뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>더티 리드</td>
+<td>다른 트랜잭션이 <strong>커밋하지 않은</strong> 값을 읽음</td>
+<td>T1 이 잔액을 0 으로 바꾸고 롤백했는데 T2 는 0 을 읽음</td>
+</tr>
+<tr>
+<td>반복 불가능 읽기</td>
+<td>같은 행을 두 번 읽었는데 값이 다름</td>
+<td>T2 가 읽는 사이 T1 이 그 행을 갱신·커밋</td>
+</tr>
+<tr>
+<td>팬텀 리드</td>
+<td>같은 조건으로 두 번 읽었는데 <strong>행 수</strong>가 다름</td>
+<td>T2 가 세는 사이 T1 이 조건에 맞는 행을 삽입·커밋</td>
+</tr>
+<tr>
+<td>갱신 손실</td>
+<td>두 트랜잭션이 같은 값을 읽고 각자 계산해 써서 한쪽 변경이 사라짐</td>
+<td>둘 다 재고 10 을 읽고 각각 9 를 씀 — 실제로는 8 이어야</td>
+</tr>
+</tbody></table>
+<p>갱신 손실은 격리 수준보다 <strong>작성 방식</strong>의 문제인 경우가 많다. 읽어서 응용에서 계산한 값을 쓰는 대신 <code>SET stock = stock - 1</code> 처럼 DB 안에서 계산하면 두 UPDATE 가 직렬화되어 손실이 없다.</p>
+<h2>격리 수준</h2>
+<p>SQL 표준은 허용하는 현상에 따라 네 단계를 정한다. 높을수록 안전하고 느리다.</p>
+<table>
+<thead>
+<tr>
+<th>격리 수준</th>
+<th>더티 리드</th>
+<th>반복 불가능 읽기</th>
+<th>팬텀 리드</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>READ UNCOMMITTED</td>
+<td>허용</td>
+<td>허용</td>
+<td>허용</td>
+</tr>
+<tr>
+<td>READ COMMITTED</td>
+<td>막음</td>
+<td>허용</td>
+<td>허용</td>
+</tr>
+<tr>
+<td>REPEATABLE READ</td>
+<td>막음</td>
+<td>막음</td>
+<td>허용(표준)</td>
+</tr>
+<tr>
+<td>SERIALIZABLE</td>
+<td>막음</td>
+<td>막음</td>
+<td>막음</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>READ COMMITTED</strong>: 커밋된 값만 읽는다. 문장마다 그 시점의 최신 커밋을 본다. PostgreSQL·Oracle·SQL Server 의 기본값이다. 한 트랜잭션 안에서 같은 행을 두 번 읽으면 사이에 커밋된 다른 값이 보일 수 있다.</li>
+<li><strong>REPEATABLE READ</strong>: 트랜잭션이 <strong>시작한 시점의 스냅샷</strong>을 끝까지 본다. MySQL·MariaDB(InnoDB)의 기본값이다. InnoDB 는 넥스트 키 잠금으로 팬텀도 대부분 막는다.</li>
+<li><strong>SERIALIZABLE</strong>: 완전한 직렬 가능성. 범위 잠금이나 충돌 감지로 구현하며 충돌하면 한쪽을 롤백한다. 재시도 코드가 필요하다.</li>
+</ul>
+<p>격리 수준은 트랜잭션마다 바꿀 수 있다(<code>SET TRANSACTION ISOLATION LEVEL ...</code>). 보고서처럼 긴 읽기는 스냅샷이 일관된 REPEATABLE READ 가, 짧은 OLTP 는 READ COMMITTED 가 흔한 선택이다. 기본값이 DBMS 마다 다르므로 <strong>지금 쓰는 DBMS 의 기본값</strong>을 아는 것이 먼저다.</p>
+<h2>잠금</h2>
+<p>가장 오래된 동시성 제어 수단은 <strong>잠금</strong>이다. 읽을 때 <strong>공유 잠금(S)</strong>, 쓸 때 <strong>배타 잠금(X)</strong> 을 걸고, 호환되지 않으면 기다린다.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>S 요청</th>
+<th>X 요청</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>S 보유 중</td>
+<td>허용</td>
+<td>대기</td>
+</tr>
+<tr>
+<td>X 보유 중</td>
+<td>대기</td>
+<td>대기</td>
+</tr>
+</tbody></table>
+<p>잠금 단위는 행·페이지·테이블로 나뉜다. 행 잠금은 동시성이 높지만 관리 비용이 크고, 테이블 잠금은 반대다. 현대 DBMS 는 대개 <strong>행 잠금</strong>을 쓰고, 테이블 전체에 영향을 주는 DDL 등에만 테이블 잠금을 쓴다.</p>
+<p><strong>2단계 잠금 규약(2PL)</strong>: 트랜잭션은 잠금을 얻기만 하는 <strong>확장 단계</strong>와 풀기만 하는 <strong>수축 단계</strong>로 나뉘며, 한 번 풀기 시작하면 새 잠금을 얻을 수 없다. 이 규약을 지키면 직렬 가능성이 보장된다. 실제 DBMS 는 커밋·롤백 때 모든 잠금을 한꺼번에 푸는 <strong>엄격한 2PL</strong> 을 쓴다. 그래서 &quot;트랜잭션이 끝나야 잠금이 풀린다&quot;는 말이 나온다.</p>
+<pre><code class="language-sql">SELECT stock FROM products WHERE id = 1 FOR UPDATE;   -- 읽으면서 X 잠금
+UPDATE products SET stock = stock - 1 WHERE id = 1;
+COMMIT;                                                -- 여기서 잠금 해제
+</code></pre>
+<p><code>SELECT ... FOR UPDATE</code> 는 읽는 행에 배타 잠금을 걸어 &quot;읽고-판단-쓰기&quot;를 안전하게 만든다. 다른 트랜잭션은 이 행을 커밋 전까지 고칠 수 없다.</p>
+<h2>교착 상태</h2>
+<p>T1 이 A 를 잠그고 B 를 기다리는데, T2 가 B 를 잠그고 A 를 기다리면 둘 다 영원히 멈춘다. 이것이 <strong>교착 상태</strong>다.</p>
+<pre><code class="language-mermaid">graph LR
+  T1 -- &quot;B 를 기다림&quot; --&gt; T2
+  T2 -- &quot;A 를 기다림&quot; --&gt; T1
+</code></pre>
+<p>DBMS 는 대기 그래프에서 순환을 찾거나(탐지) 대기 시간 초과(타임아웃)로 교착을 발견하고, 한쪽을 <strong>희생자</strong>로 골라 롤백한다. 보통 되돌릴 일이 적은 쪽을 고른다. 응용은 교착 오류를 받으면 <strong>트랜잭션 전체를 재시도</strong>해야 한다. 희생자가 된 쪽은 잘못한 것이 없으며, 재시도하면 대개 성공한다.</p>
+<p>예방은 설계에서 한다. 모든 트랜잭션이 <strong>같은 순서</strong>로 자원에 접근하면 순환 대기가 생길 수 없다. 트랜잭션을 짧게 유지해 잠금 보유 시간을 줄이는 것도 교착 확률을 낮춘다.</p>
+<h2>MVCC — 읽기와 쓰기가 서로 막지 않게</h2>
+<p>잠금만 쓰면 읽기가 쓰기를 막고 쓰기가 읽기를 막는다. 긴 보고서 질의 하나가 모든 갱신을 세워 둘 수 있다. <strong>MVCC</strong>(다중 버전 동시성 제어)는 행을 고칠 때 덮어쓰지 않고 <strong>새 버전</strong>을 만들어, 읽는 쪽은 자기 트랜잭션 시작(또는 문장 시작) 시점에 유효했던 버전을 본다.</p>
+<ul>
+<li>읽기는 잠금을 걸지 않는다. 쓰기 트랜잭션이 진행 중이어도 읽기는 옛 버전을 읽고 지나간다.</li>
+<li>쓰기끼리만 같은 행에서 충돌하며, 이때는 잠금이나 &quot;먼저 커밋한 쪽이 이긴다&quot; 규칙이 적용된다.</li>
+<li>옛 버전은 그것을 볼 수 있는 트랜잭션이 모두 끝나면 정리된다(InnoDB undo 로그, PostgreSQL VACUUM). <strong>긴 트랜잭션</strong>은 옛 버전을 붙들어 저장 공간을 키우고 정리를 막는다.</li>
+</ul>
+<p>READ COMMITTED 는 문장마다 새 스냅샷을, REPEATABLE READ 는 트랜잭션당 하나의 스냅샷을 쓴다. 같은 MVCC 위에서 스냅샷을 언제 찍느냐가 격리 수준의 차이다. MVCC 덕분에 &quot;읽기는 공짜에 가깝고 쓰기 충돌만 신경 쓰면 된다&quot;는 것이 현대 DBMS 의 기본 감각이다.</p>
+<h2>낙관적 잠금</h2>
+<p>DB 잠금을 쓰지 않고 응용 수준에서 충돌을 막는 방법이 <strong>낙관적 잠금</strong>이다. 행에 <code>version</code> 열을 두고, 읽을 때의 버전을 기억했다가 갱신할 때 조건에 넣는다.</p>
+<pre><code class="language-sql">UPDATE notes SET body = ?, version = version + 1
+WHERE id = ? AND version = ?;    -- 영향받은 행이 0 이면 누군가 먼저 고쳤다
+</code></pre>
+<p>충돌이 드물고 트랜잭션을 길게 열 수 없는 상황(웹 화면에서 편집 뒤 저장)에 알맞다. 충돌이 잦으면 재시도 비용이 커져 <code>FOR UPDATE</code> 같은 <strong>비관적 잠금</strong>이 낫다. 어느 쪽이든 &quot;읽은 값이 쓰기 시점까지 그대로&quot;임을 보장하려는 목적은 같다. 비관적 잠금은 미리 막고, 낙관적 잠금은 쓰는 순간 확인한다.</p>

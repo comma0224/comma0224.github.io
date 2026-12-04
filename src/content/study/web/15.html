@@ -1,0 +1,126 @@
+<h2>무엇을 재나 — 핵심 웹 지표</h2>
+<p>&quot;빠르다&quot; 는 느낌을 숫자로 바꾼 것이 <strong>Core Web Vitals</strong> 다. 검색 엔진도 이 숫자를 순위 신호 중 하나로 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>지표</th>
+<th>뜻</th>
+<th>좋음 기준</th>
+<th>흔한 원인</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>LCP(가장 큰 콘텐츠 표시)</td>
+<td>화면에서 가장 큰 그림·글 덩어리가 보이기까지</td>
+<td>2.5초 이하</td>
+<td>큰 그림, 느린 서버 응답, 렌더링 차단 자원</td>
+</tr>
+<tr>
+<td>INP(다음 그리기까지의 반응)</td>
+<td>클릭·입력 뒤 화면이 바뀌기까지</td>
+<td>200ms 이하</td>
+<td>메인 스레드를 붙잡는 긴 작업(01)</td>
+</tr>
+<tr>
+<td>CLS(누적 레이아웃 이동)</td>
+<td>읽는 중에 내용이 밀리는 정도</td>
+<td>0.1 이하</td>
+<td>크기 없는 그림·광고, 늦게 끼어드는 배너, 글꼴 교체</td>
+</tr>
+</tbody></table>
+<p>측정은 두 가지가 있다. <strong>실험실 측정</strong>(Lighthouse, 개발자 도구)은 정해진 기기·네트워크로 재현해 원인을 찾기 좋고, <strong>현장 측정</strong>(실제 사용자 브라우저에서 모은 값)은 진짜 경험을 보여 준다. 개발자의 빠른 PC·회선에서 빠르다고 끝내지 말고, 개발자 도구의 네트워크·CPU 느리게 하기로 휴대폰 환경을 흉내 내 본다.</p>
+<p>성능 작업의 순서는 <strong>재고 → 가장 큰 원인 하나 → 고치고 → 다시 잰다</strong> 이다. 짐작으로 여기저기 <code>useMemo</code> 를 뿌리는 것은 대부분 효과가 없다.</p>
+<h2>덜 보내기 — JS 번들, 그림, 글꼴</h2>
+<p>첫 화면을 늦추는 가장 큰 짐은 대개 <strong>JS</strong> 다. JS 는 내려받고 끝이 아니라 파싱·컴파일·실행까지 메인 스레드를 쓰기 때문에, 같은 크기의 그림보다 비싸다.</p>
+<ul>
+<li><strong>코드 나누기</strong>: 페이지별로 나뉘는 것은 Next.js 가 해 준다. 한 페이지 안에서도 모달 안의 편집기·차트처럼 나중에 쓰는 무거운 것은 동적 import(03, 07)로 뺀다.</li>
+<li><strong>번들 분석</strong>: 번들 분석 도구로 어떤 라이브러리가 큰지 본다. 날짜 하나 고치려고 거대한 라이브러리 전체를 넣었거나, 아이콘 묶음을 통째로 import 한 경우가 흔하다.</li>
+<li><strong>서버 컴포넌트</strong>: 상호작용이 없는 부분의 코드는 번들에 넣지 않는다(07).</li>
+</ul>
+<p>그림은 바이트 수로는 가장 크다.</p>
+<pre><code class="language-html">&lt;img src=&quot;/img/hero-800.webp&quot;
+     srcset=&quot;/img/hero-400.webp 400w, /img/hero-800.webp 800w, /img/hero-1600.webp 1600w&quot;
+     sizes=&quot;(max-width: 600px) 100vw, 800px&quot;
+     width=&quot;800&quot; height=&quot;450&quot;
+     loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;…&quot;&gt;
+&lt;!-- width·height 로 자리를 미리 잡아 CLS 를 막는다 --&gt;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>기법</th>
+<th>효과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>WebP·AVIF</td>
+<td>같은 화질에 JPEG·PNG 보다 훨씬 작다</td>
+</tr>
+<tr>
+<td><code>srcset</code>·<code>sizes</code></td>
+<td>화면 폭에 맞는 크기만 받는다 — 휴대폰이 1600px 그림을 받지 않게</td>
+</tr>
+<tr>
+<td><code>loading=&quot;lazy&quot;</code></td>
+<td>화면 밖 그림은 가까워질 때 받는다 — <strong>단, 첫 화면의 큰 그림(LCP)에는 쓰지 않는다</strong></td>
+</tr>
+<tr>
+<td><code>width</code>·<code>height</code></td>
+<td>도착 전 자리를 잡아 아래 내용이 밀리지 않는다</td>
+</tr>
+</tbody></table>
+<p>웹 글꼴은 받기 전까지 글자가 안 보이거나(FOIT), 기본 글꼴로 보였다가 바뀐다(FOUT). <code>font-display: swap</code> 으로 먼저 기본 글꼴로 보여 주고, 한글 글꼴은 수 MB 라 쓰는 글자만 담은 <strong>부분 집합</strong>(subset)이나 가변 글꼴을 쓴다. 첫 화면에 꼭 필요한 글꼴은 <code>&lt;link rel=&quot;preload&quot; as=&quot;font&quot; crossorigin&gt;</code> 으로 일찍 받는다. Next.js 의 글꼴 기능이 이것들을 대신해 준다.</p>
+<h2>HTTP 캐시</h2>
+<p>가장 빠른 요청은 <strong>보내지 않는 요청</strong>이다. 서버는 응답 헤더로 브라우저·CDN 에게 &quot;얼마나, 누가 보관해도 되는지&quot; 를 알려 준다.</p>
+<table>
+<thead>
+<tr>
+<th>헤더 값</th>
+<th>뜻</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Cache-Control: public, max-age=31536000, immutable</code></td>
+<td>1년 동안 묻지도 말고 써라</td>
+<td>이름에 내용 해시가 든 JS·CSS·그림(<code>app.3f9a1c.js</code>)</td>
+</tr>
+<tr>
+<td><code>Cache-Control: no-cache</code></td>
+<td>보관은 하되 쓸 때마다 서버에 바뀌었는지 물어라</td>
+<td>HTML</td>
+</tr>
+<tr>
+<td><code>Cache-Control: no-store</code></td>
+<td>아예 보관하지 마라</td>
+<td>개인 정보가 든 응답</td>
+</tr>
+<tr>
+<td><code>Cache-Control: private, max-age=60</code></td>
+<td>브라우저만 보관, CDN·프록시는 안 됨</td>
+<td>로그인한 사람별 응답</td>
+</tr>
+<tr>
+<td><code>s-maxage=600</code></td>
+<td>CDN 같은 공유 캐시에만 적용되는 수명</td>
+<td>모두에게 같은 공개 API</td>
+</tr>
+</tbody></table>
+<p><code>no-cache</code> 는 &quot;캐시 안 함&quot; 이 아니라 &quot;<strong>확인하고 씀</strong>&quot; 이다. 확인은 <strong>조건부 요청</strong>으로 한다. 서버가 처음 응답에 <code>ETag: &quot;abc&quot;</code>(내용 지문)나 <code>Last-Modified</code> 를 주면, 브라우저는 다음에 <code>If-None-Match: &quot;abc&quot;</code> 를 보내고, 바뀌지 않았으면 서버는 본문 없이 <strong>304 Not Modified</strong> 만 준다. 왕복은 생기지만 본문 전송이 사라진다.</p>
+<p>캐시의 어려운 점은 <strong>무효화</strong>(바뀌었을 때 옛 것을 버리게 하기)다. 정적 파일은 이름에 내용 해시를 넣으면 이 문제가 사라진다. 내용이 바뀌면 이름이 바뀌고, 새 HTML 이 새 이름을 가리키므로 옛 파일 캐시는 그냥 안 쓰이게 된다. 그래서 정적 파일은 1년 <code>immutable</code>, 그것을 가리키는 <strong>HTML 은 짧게(no-cache)</strong> 가 기본 조합이다. HTML 을 길게 캐시하면 배포해도 사용자가 옛 화면(옛 JS 이름)을 계속 본다. 해시 없는 이름(<code>/logo.png</code>)에 긴 캐시를 주면 그림을 바꿔도 반영되지 않으므로 <code>?v=2</code> 처럼 버전을 붙인다.</p>
+<pre><code class="language-nginx">location /_next/static/ { add_header Cache-Control &quot;public, max-age=31536000, immutable&quot;; }
+location / { proxy_pass http://frontend; }   # HTML 은 앱이 정한 짧은 캐시
+</code></pre>
+<h2>CDN, 압축, 연결</h2>
+<p><strong>CDN</strong> 은 세계(또는 국내) 여러 곳의 서버에 우리 파일을 복사해 두고 사용자와 가까운 곳에서 응답한다. 정적 파일과 <code>public, s-maxage</code> 응답을 맡기면 원본 서버의 부담과 거리 지연이 함께 준다. 사람마다 다른 응답이 CDN 에 저장되면 남의 화면이 보이는 사고가 나므로, 로그인 응답에는 <code>private</code>·<code>no-store</code> 를 확실히 붙인다.</p>
+<p>텍스트 응답(HTML·JS·CSS·JSON)은 <strong>압축</strong>(gzip, 더 작은 brotli)하면 크기가 3~5분의 1이 된다. 이미 압축된 그림·동영상은 다시 압축해도 줄지 않으니 대상에서 뺀다.</p>
+<p>HTTP/2 이상에서는 연결 하나로 여러 요청을 동시에 보내므로, 예전처럼 파일을 억지로 하나로 합치는 것보다 적당히 나누는 편이 캐시에도 유리하다. 다른 도메인(글꼴·API·CDN)에 첫 요청을 할 때 드는 DNS·TCP·TLS 시간은 <code>&lt;link rel=&quot;preconnect&quot; href=&quot;https://cdn.example.com&quot;&gt;</code> 로 미리 열어 둘 수 있다.</p>
+<h2>화면 안의 성능</h2>
+<p>네트워크가 빨라도 화면 자체가 무거우면 INP 가 나빠진다.</p>
+<ul>
+<li>수천 줄 목록을 한 번에 DOM 으로 그리지 않는다. 서버에서 페이지로 나눠 받거나(08), 보이는 줄만 그리는 <strong>가상 스크롤</strong>(windowing)을 쓴다.</li>
+<li>입력마다 무거운 필터링·요청을 하지 않는다 — 디바운스(03).</li>
+<li>무거운 계산은 웹 워커로(05), 애니메이션은 transform·opacity 로(01).</li>
+<li>같은 데이터를 여러 컴포넌트가 따로 요청하지 않게 한곳에서 받거나 캐시 라이브러리를 쓴다(06).</li>
+</ul>
+<p>서버 쪽 응답 시간(TTFB, 첫 바이트까지)도 LCP 의 출발점이다. 느린 쿼리(11), 요청마다 반복되는 외부 호출(12), 매 요청 다시 만드는 같은 페이지(07 의 정적·ISR)를 먼저 의심한다.</p>

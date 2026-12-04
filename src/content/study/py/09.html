@@ -1,0 +1,150 @@
+<h2>파일 열기와 with</h2>
+<p>파일은 <code>open(경로, 모드, encoding=…)</code> 으로 열고, 다 쓰면 닫아야 한다. 닫지 않으면 쓴 내용이 디스크에 덜 기록되거나, 열린 파일이 쌓여 운영체제 한도에 걸린다. 그래서 파일은 <strong><code>with</code> 문</strong>으로 연다. 블록을 벗어나면 중간에 예외가 나더라도 자동으로 닫힌다.</p>
+<pre><code class="language-python">with open(&quot;app.log&quot;, encoding=&quot;utf-8&quot;) as f:
+    for line in f:                 # 한 줄씩 — 큰 파일도 메모리 걱정 없음
+        if &quot;ERROR&quot; in line:
+            print(line.rstrip())
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>모드</th>
+<th>뜻</th>
+<th>파일이 없으면</th>
+<th>파일이 있으면</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>&quot;r&quot;</code> (기본)</td>
+<td>읽기</td>
+<td>FileNotFoundError</td>
+<td>처음부터 읽기</td>
+</tr>
+<tr>
+<td><code>&quot;w&quot;</code></td>
+<td>쓰기</td>
+<td>새로 만든다</td>
+<td><strong>내용을 지우고</strong> 새로 쓴다</td>
+</tr>
+<tr>
+<td><code>&quot;a&quot;</code></td>
+<td>이어 쓰기</td>
+<td>새로 만든다</td>
+<td>끝에 붙인다</td>
+</tr>
+<tr>
+<td><code>&quot;x&quot;</code></td>
+<td>새로 만들기</td>
+<td>새로 만든다</td>
+<td>FileExistsError</td>
+</tr>
+<tr>
+<td><code>&quot;b&quot;</code> 를 덧붙임</td>
+<td>바이너리(<code>&quot;rb&quot;</code>, <code>&quot;wb&quot;</code>)</td>
+<td></td>
+<td>str 대신 bytes 로 읽고 쓴다</td>
+</tr>
+</tbody></table>
+<p><code>&quot;w&quot;</code> 는 열자마자 기존 내용을 비운다는 점이 가장 위험하다. 로그를 쌓으려면 <code>&quot;a&quot;</code> 를, 덮어쓰면 안 되는 결과 파일은 <code>&quot;x&quot;</code> 를 쓴다. 그림·압축 파일처럼 글자가 아닌 파일은 <code>&quot;rb&quot;</code>·<code>&quot;wb&quot;</code> 로 열고, 글자 파일은 3목차에서 본 대로 <code>encoding=&quot;utf-8&quot;</code> 을 꼭 적는다.</p>
+<p>읽는 방법은 셋이다. <code>f.read()</code> 는 전체를 문자열 하나로, <code>f.readlines()</code> 는 줄 리스트로, <code>for line in f</code> 는 한 줄씩 준다. 큰 파일에는 마지막 방법을 쓴다. 각 줄 끝에는 <code>\n</code> 이 붙어 있으므로 <code>rstrip()</code> 이나 <code>rstrip(&quot;\n&quot;)</code> 으로 뗀다. 쓸 때 <code>f.write(s)</code> 는 줄바꿈을 붙여 주지 않는다. <code>f.write(line + &quot;\n&quot;)</code> 처럼 직접 붙이거나 <code>print(line, file=f)</code> 를 쓴다.</p>
+<h2>pathlib 로 경로 다루기</h2>
+<p>경로는 문자열을 이어 붙이지 말고 <strong><code>pathlib.Path</code></strong> 로 다룬다. <code>/</code> 연산자로 경로를 이으면 운영체제에 맞는 구분자를 알아서 쓴다.</p>
+<pre><code class="language-python">from pathlib import Path
+
+base = Path.home() / &quot;photos&quot;
+p = base / &quot;2026&quot; / &quot;cat.final.png&quot;
+p.name        # &#39;cat.final.png&#39;
+p.stem        # &#39;cat.final&#39;
+p.suffix      # &#39;.png&#39;
+p.parent      # .../photos/2026
+p.with_suffix(&quot;.webp&quot;)    # 확장자만 바꾼 새 경로
+p.exists(), p.is_file(), p.is_dir()
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>하고 싶은 일</th>
+<th>Path 로</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>글자 파일 통째로 읽기·쓰기</td>
+<td><code>p.read_text(encoding=&quot;utf-8&quot;)</code>, <code>p.write_text(s, encoding=&quot;utf-8&quot;)</code></td>
+</tr>
+<tr>
+<td>폴더 만들기(중간 폴더까지, 있어도 괜찮게)</td>
+<td><code>p.mkdir(parents=True, exist_ok=True)</code></td>
+</tr>
+<tr>
+<td>한 폴더의 png 찾기</td>
+<td><code>base.glob(&quot;*.png&quot;)</code></td>
+</tr>
+<tr>
+<td>하위 폴더까지 모두 찾기</td>
+<td><code>base.rglob(&quot;*.png&quot;)</code></td>
+</tr>
+<tr>
+<td>이름 바꾸기·옮기기</td>
+<td><code>p.rename(새경로)</code> 또는 <code>p.replace(새경로)</code></td>
+</tr>
+<tr>
+<td>파일 지우기</td>
+<td><code>p.unlink(missing_ok=True)</code></td>
+</tr>
+<tr>
+<td>크기·수정 시각</td>
+<td><code>p.stat().st_size</code>, <code>p.stat().st_mtime</code></td>
+</tr>
+</tbody></table>
+<p><code>glob</code> 은 결과를 생성기로 준다. 돌면서 같은 폴더의 파일 이름을 바꾸면 결과가 꼬일 수 있으므로 <code>list(base.glob(&quot;*.png&quot;))</code> 로 먼저 목록을 굳힌 뒤 작업한다. 상대 경로는 <strong>스크립트 위치가 아니라 실행한 현재 폴더</strong> 기준이다. 스크립트 옆의 파일을 읽으려면 <code>Path(__file__).parent / &quot;config.json&quot;</code> 처럼 스크립트 위치에서 출발한다.</p>
+<h2>JSON 읽고 쓰기</h2>
+<p>설정 파일과 API 응답은 대부분 JSON 이다. <code>json</code> 모듈은 JSON 객체를 딕셔너리로, 배열을 리스트로, <code>true/false/null</code> 을 <code>True/False/None</code> 으로 바꾼다.</p>
+<pre><code class="language-python">import json
+from pathlib import Path
+
+cfg_path = Path(&quot;config.json&quot;)
+cfg = json.loads(cfg_path.read_text(encoding=&quot;utf-8&quot;))    # 문자열 → 객체
+
+cfg[&quot;last_run&quot;] = &quot;2026-10-23&quot;
+text = json.dumps(cfg, ensure_ascii=False, indent=2)     # 객체 → 문자열
+cfg_path.write_text(text, encoding=&quot;utf-8&quot;)
+</code></pre>
+<p>이름 끝의 s 는 string 이다. <code>loads</code>·<code>dumps</code> 는 문자열을, <code>load</code>·<code>dump</code> 는 열린 파일을 다룬다. <code>ensure_ascii=False</code> 를 주지 않으면 한글이 <code>\uc774</code> 같은 이스케이프로 저장되어 사람이 읽기 어렵다. <code>indent</code> 는 들여쓰기로 보기 좋게 만든다.</p>
+<p>JSON 으로 바꿀 수 없는 값도 있다. 집합·datetime·Path·bytes 는 <code>TypeError: Object of type set is not JSON serializable</code> 을 낸다. 리스트나 문자열로 먼저 바꾼다. 또 JSON 키는 항상 문자열이라 <code>{1: &quot;a&quot;}</code> 를 저장했다 읽으면 키가 <code>&quot;1&quot;</code> 이 된다.</p>
+<p>설정 파일을 그대로 <code>&quot;w&quot;</code> 로 덮어쓰다가 도중에 프로그램이 죽으면 파일이 반쯤 비어 버린다. 중요한 파일은 <strong>임시 파일에 다 쓴 뒤 바꿔치기</strong>한다. <code>tmp.write_text(…)</code> 다음 <code>tmp.replace(cfg_path)</code> 는 같은 디스크 안에서 한 번에 바뀌므로 읽는 쪽이 반쯤 쓴 파일을 보지 않는다.</p>
+<h2>예외 처리: try · except · else · finally</h2>
+<p>실행 중 오류는 <strong>예외</strong>(exception)로 던져지고, 아무도 받지 않으면 프로그램이 트레이스백을 찍고 멈춘다. 예상할 수 있는 실패는 <code>try</code>·<code>except</code> 로 받는다.</p>
+<pre><code class="language-python">try:
+    size = int(text)
+except ValueError:
+    print(f&quot;숫자가 아니다: {text!r}&quot;)
+    size = 0
+else:
+    print(&quot;변환 성공&quot;)         # 예외가 없을 때만
+finally:
+    print(&quot;항상 실행&quot;)         # 성공·실패·return 모두
+</code></pre>
+<pre><code class="language-mermaid">flowchart TD
+  T[&quot;try 블록&quot;] --&gt;|&quot;예외 없음&quot;| E[&quot;else&quot;]
+  T --&gt;|&quot;맞는 예외&quot;| X[&quot;except&quot;]
+  T --&gt;|&quot;안 맞는 예외&quot;| U[&quot;위로 전파&quot;]
+  E --&gt; F[&quot;finally&quot;]
+  X --&gt; F
+  U --&gt; F
+</code></pre>
+<p>원칙은 셋이다. 첫째, <strong>받을 예외를 좁게</strong> 적는다. <code>except:</code> 나 <code>except Exception:</code> 으로 모두 받으면 오타로 생긴 NameError 까지 삼켜 버그를 숨긴다. 맨몸의 <code>except:</code> 는 Ctrl+C(<code>KeyboardInterrupt</code>)까지 막는다. 둘째, try 블록은 <strong>실패할 수 있는 줄만</strong> 감싼다. 셋째, 받았으면 <strong>무언가 한다</strong>. <code>except: pass</code> 로 조용히 넘기면 나중에 원인을 찾을 수 없다. 최소한 로그를 남긴다.</p>
+<p>예외는 계층을 이룬다. <code>FileNotFoundError</code>·<code>PermissionError</code> 는 <code>OSError</code> 의 하위이고, <code>KeyError</code>·<code>IndexError</code> 는 <code>LookupError</code> 의 하위다. <code>except OSError</code> 는 파일 관련 오류를 한꺼번에 받는다. except 를 여러 개 쓸 때는 <strong>구체적인 것을 먼저</strong> 둔다. 넓은 것을 위에 두면 아래의 구체적인 except 는 영영 실행되지 않는다.</p>
+<p><code>finally</code> 는 파일 닫기·임시 파일 지우기처럼 무슨 일이 있어도 할 정리에 쓴다. 다만 파일·잠금은 <code>with</code> 가 같은 일을 더 짧게 해 준다. finally 안에서 return 하면 원래 예외가 사라지므로 하지 않는다.</p>
+<h2>예외 던지기와 EAFP</h2>
+<p>직접 예외를 던질 때는 <code>raise</code> 를 쓴다. 잘못된 인자에는 <code>ValueError</code>·<code>TypeError</code>, 내 프로그램만의 실패는 <code>Exception</code> 을 물려받은 클래스를 만든다.</p>
+<pre><code class="language-python">class ConfigError(Exception):
+    pass
+
+def load_config(path: Path) -&gt; dict:
+    try:
+        return json.loads(path.read_text(encoding=&quot;utf-8&quot;))
+    except FileNotFoundError as e:
+        raise ConfigError(f&quot;설정 파일이 없다: {path}&quot;) from e
+</code></pre>
+<p><code>raise … from e</code> 는 원래 예외를 원인으로 함께 남겨, 트레이스백에 두 예외가 모두 보인다. except 블록 안에서 인자 없이 <code>raise</code> 만 쓰면 받은 예외를 그대로 다시 던진다(로그만 남기고 위로 넘길 때).</p>
+<p>파이썬에서는 &quot;확인하고 하기&quot;(LBYL, Look Before You Leap)보다 <strong>&quot;일단 하고, 실패하면 처리하기&quot;</strong>(EAFP, Easier to Ask Forgiveness than Permission)를 더 자연스럽게 여긴다. <code>if path.exists(): read</code> 는 확인과 읽기 사이에 다른 프로그램이 파일을 지우면 여전히 실패한다. <code>try: read / except FileNotFoundError:</code> 는 그 틈이 없다. 딕셔너리의 <code>get</code> 처럼 실패가 흔하고 예상되는 경우는 예외 없이 처리하는 도구를 쓰고, 드물게 일어나는 실패는 try 로 받는 것이 보통이다.</p>

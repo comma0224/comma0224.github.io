@@ -1,0 +1,108 @@
+<h2>반복 규약 — iterable 과 iterator</h2>
+<p><code>for…of</code>·펼침(<code>...</code>)·배열 구조 분해·<code>Array.from</code>·<code>new Map(…)</code>·<code>Promise.all</code> 은 모두 같은 <strong>반복 규약</strong>(iteration protocol)으로 값을 꺼낸다. 규약은 두 층이다.</p>
+<table>
+<thead>
+<tr>
+<th>이름</th>
+<th>갖춰야 할 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>iterable</strong>(반복 가능)</td>
+<td><code>[Symbol.iterator]()</code> 메서드 — 부르면 iterator 를 돌려준다</td>
+</tr>
+<tr>
+<td><strong>iterator</strong>(반복자)</td>
+<td><code>next()</code> 메서드 — 부를 때마다 <code>{ value, done }</code> 을 돌려준다</td>
+</tr>
+</tbody></table>
+<pre><code class="language-js">const range = {
+  from: 1, to: 3,
+  [Symbol.iterator]() {
+    let cur = this.from;
+    const last = this.to;
+    return {
+      next: () =&gt; (cur &lt;= last ? { value: cur++, done: false } : { value: undefined, done: true }),
+    };
+  },
+};
+[...range];                 // [1, 2, 3]
+Array.from(range, (x) =&gt; x * 10);  // [10, 20, 30]
+</code></pre>
+<p>배열·문자열·Map·Set·arguments·NodeList 는 iterable 이고, <strong>보통 객체는 iterable 이 아니다</strong>. <code>for (const x of {a: 1})</code> 은 TypeError 다. 객체를 돌려면 <code>Object.entries(obj)</code>(배열이라 iterable)를 쓴다. 키를 도는 <code>for…in</code>(04)과 값을 도는 <code>for…of</code> 를 헷갈리지 않는다.</p>
+<p>문자열의 반복은 <strong>코드 포인트</strong> 단위다. <code>&#39;a😀b&#39;.length</code> 는 4(이모지가 UTF-16 두 칸)지만 <code>[...&#39;a😀b&#39;].length</code> 는 3 이다. 글자 수를 셀 때 length 가 틀리는 까닭이다(사람이 보는 글자 단위는 <code>Intl.Segmenter</code> 가 더 정확하다).</p>
+<p>iterator 는 <strong>한 번 쓰면 끝</strong>이다. <code>const it = arr.values()</code> 를 한 번 펼치면 다 소모되어 두 번째 펼침은 빈 배열이다. 반대로 배열 자체(iterable)는 펼칠 때마다 새 iterator 를 만든다. iterator 를 일부 쓰다 넘기면 남은 것만 나온다.</p>
+<h2>제너레이터 — 멈췄다 이어 가는 함수</h2>
+<p><code>function*</code> 로 만든 <strong>제너레이터 함수</strong>는 불러도 몸체가 실행되지 않고 <strong>제너레이터 객체</strong>(iterator 이자 iterable)만 돌려준다. <code>next()</code> 를 부를 때마다 다음 <code>yield</code> 까지 실행하고 멈춘다.</p>
+<pre><code class="language-js">function* steps() {
+  console.log(&#39;시작&#39;);
+  const x = yield 1;        // 여기서 멈춤. 다음 next(값) 의 값이 x 가 된다
+  console.log(&#39;받음&#39;, x);
+  yield x * 2;
+  return &#39;끝&#39;;
+}
+const it = steps();        // 아직 아무것도 출력 안 됨
+it.next(&#39;무시&#39;);            // &#39;시작&#39; 출력 → { value: 1, done: false }
+it.next(5);                // &#39;받음 5&#39; → { value: 10, done: false }
+it.next();                 // { value: &#39;끝&#39;, done: true }
+it.next();                 // { value: undefined, done: true }
+</code></pre>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant C as 부르는 쪽
+  participant G as 제너레이터
+  C-&gt;&gt;G: next()
+  G--&gt;&gt;C: yield 1 → {value:1, done:false}
+  C-&gt;&gt;G: next(5)
+  Note over G: x = 5
+  G--&gt;&gt;C: yield 10 → {value:10, done:false}
+  C-&gt;&gt;G: next()
+  G--&gt;&gt;C: return &#39;끝&#39; → {value:&#39;끝&#39;, done:true}
+</code></pre>
+<p>첫 <code>next(값)</code> 의 값은 받을 <code>yield</code> 가 아직 없어 버려진다. <code>return</code> 값은 <code>done: true</code> 와 함께 한 번 나오지만 <strong><code>for…of</code>·펼침은 done 이 true 인 값을 버린다</strong>. 그래서 <code>[...steps()]</code> 에는 &#39;끝&#39; 이 없다.</p>
+<p>제너레이터의 쓰임은 세 가지가 대표적이다.</p>
+<ul>
+<li><strong>게으른 값</strong>: 필요한 만큼만 계산한다. <code>while (true) yield i++</code> 같은 끝없는 수열도 앞에서 몇 개만 꺼내면 된다.</li>
+<li><strong>iterator 쉽게 만들기</strong>: 위 range 의 <code>next</code> 상태 관리를 <code>*[Symbol.iterator]() { for (let i = this.from; i &lt;= this.to; i++) yield i; }</code> 한 줄로 쓴다.</li>
+<li><strong>위임</strong>: <code>yield* other()</code> 는 다른 iterable 의 값을 차례로 내보내고, other 의 <code>return</code> 값이 <code>yield*</code> 식의 값이 된다. 트리 순회처럼 재귀 구조를 펼칠 때 쓴다.</li>
+</ul>
+<h2>return·throw 와 정리</h2>
+<p>제너레이터 객체에는 <code>next</code> 말고도 두 메서드가 있다.</p>
+<table>
+<thead>
+<tr>
+<th>메서드</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>it.return(v)</code></td>
+<td>멈춘 자리에서 return 한 것처럼 끝낸다. <code>finally</code> 가 있으면 실행 → <code>{ value: v, done: true }</code></td>
+</tr>
+<tr>
+<td><code>it.throw(e)</code></td>
+<td>멈춘 자리에서 e 를 throw 한다. 제너레이터 안의 try/catch 가 잡을 수 있다</td>
+</tr>
+</tbody></table>
+<p><code>for…of</code> 를 <code>break</code>·<code>return</code>·throw 로 중간에 빠져나가면 엔진이 자동으로 <code>it.return()</code> 을 불러 준다. 그래서 제너레이터 안의 <code>try { … } finally { 정리 }</code> 는 반복을 일찍 끝내도 실행된다. 파일 핸들·연결을 쥔 반복자를 만들 때 이 성질에 기댄다. 반면 <code>next()</code> 를 손으로 부르다 그냥 버리면 finally 는 돌지 않는다.</p>
+<h2>비동기 반복 — for await…of</h2>
+<p>값이 시간에 따라 하나씩 오는 경우(페이지로 나눠 받는 API, 스트림)는 <strong>비동기 iterable</strong> 로 표현한다. <code>[Symbol.asyncIterator]()</code> 가 iterator 를 주고 그 <code>next()</code> 가 <code>Promise&lt;{ value, done }&gt;</code> 을 돌려준다. <code>async function*</code> 은 안에서 await 와 yield 를 함께 쓸 수 있다.</p>
+<pre><code class="language-js">async function* allPosts() {
+  let cursor = null;
+  do {
+    const res = await fetch(`/api/posts?before=${cursor ?? &#39;&#39;}`);
+    const page = await res.json();
+    yield* page.items;          // 한 쪽의 글을 하나씩 내보냄
+    cursor = page.next;
+  } while (cursor);
+}
+for await (const post of allPosts()) {
+  if (post.id &lt; 100) break;      // 필요한 데까지만 받는다 — 나머지 쪽은 요청하지 않음
+}
+</code></pre>
+<p><code>for await</code> 는 보통 iterable 에도 쓸 수 있고, 그때는 각 원소(Promise 면 그 결과)를 차례로 기다린다. node 의 읽기 스트림·<code>readline</code> 은 비동기 iterable 이라 <code>for await (const line of rl)</code> 로 큰 파일을 줄 단위로 읽을 수 있다. 다만 <code>for await</code> 는 <strong>하나씩 순서대로</strong> 기다리므로 동시에 받아야 할 것은 <code>Promise.all</code>(06)을 쓴다.</p>
+<h2>반복자 도우미와 쓰임새</h2>
+<p>글 쓴 때(2026) 기준 표준에 들어온 <strong>반복자 도우미</strong>(Iterator helpers)는 배열로 만들지 않고 반복자에 바로 <code>map</code>·<code>filter</code>·<code>take</code>·<code>drop</code>·<code>flatMap</code>·<code>toArray</code> 등을 붙인다. 배열 메서드와 달리 <strong>게으르게</strong> 동작해 끝없는 제너레이터에도 쓸 수 있다.</p>
+<pre><code class="language-js">function* naturals() { let i = 0; while (true) yield i++; }
+naturals().map((x) =&gt; x * 2).filter((x) =&gt; x % 3 === 0).take(3).toArray();  // [0, 6, 12]
+</code></pre>
+<p>배열 메서드 사슬 <code>arr.map().filter()</code> 는 단계마다 중간 배열을 통째로 만든다. 데이터가 작으면 상관없지만, 수십만 줄을 걸러 앞의 10개만 쓸 때는 반복자·제너레이터로 필요한 만큼만 흘려보내는 쪽이 메모리를 아낀다. 반대로 같은 데이터를 여러 번 돌아야 하면 한 번 쓰면 끝나는 iterator 보다 배열이 낫다.</p>

@@ -1,0 +1,190 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 시험 범위는 데이터자격검정 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>집계 함수와 GROUP BY · HAVING</h2>
+<p><strong>집계 함수</strong>는 여러 행을 묶어 값 하나를 낸다. <code>COUNT(*)</code> 는 행 수를, <code>COUNT(컬럼)</code>·<code>SUM</code>·<code>AVG</code>·<code>MAX</code>·<code>MIN</code> 은 NULL 을 뺀 값으로 계산한다. <code>COUNT(DISTINCT 컬럼)</code> 은 중복을 뺀 개수다.</p>
+<p><code>GROUP BY</code> 는 같은 값끼리 묶고, <code>HAVING</code> 은 묶은 뒤의 그룹을 거른다. WHERE 는 묶기 전에 행을 거르므로 집계 함수를 쓸 수 없다.</p>
+<pre><code class="language-sql">SELECT DEPTNO, COUNT(*) AS CNT, SUM(SAL) AS TOT
+FROM EMP
+WHERE SAL &gt;= 100          -- 1) 행 거르기
+GROUP BY DEPTNO           -- 2) 묶기
+HAVING SUM(SAL) &gt;= 500    -- 3) 그룹 거르기
+ORDER BY TOT DESC;        -- 4) 정렬(별칭 사용 가능)
+</code></pre>
+<p>GROUP BY 를 쓰면 SELECT 에는 GROUP BY 에 쓴 컬럼과 집계 함수만 올 수 있다. GROUP BY 없이 HAVING 만 쓰면 전체를 한 그룹으로 본다. 대상 행이 없을 때 GROUP BY 가 없으면 집계 결과가 한 행(COUNT 는 0, 나머지는 NULL) 나오지만, GROUP BY 가 있으면 그룹이 없어 0 행이다.</p>
+<h2>ROLLUP · CUBE · GROUPING SETS</h2>
+<p>여러 수준의 소계를 한 번에 만드는 그룹 함수다(오라클·SQL Server 지원). 다음 판매 표를 예로 든다.</p>
+<table>
+<thead>
+<tr>
+<th>지역</th>
+<th>상품</th>
+<th>금액</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>서울</td>
+<td>펜</td>
+<td>10</td>
+</tr>
+<tr>
+<td>서울</td>
+<td>책</td>
+<td>20</td>
+</tr>
+<tr>
+<td>부산</td>
+<td>펜</td>
+<td>30</td>
+</tr>
+</tbody></table>
+<table>
+<thead>
+<tr>
+<th>문법</th>
+<th>만드는 묶음</th>
+<th>행 수(위 표)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>GROUP BY ROLLUP(지역, 상품)</code></td>
+<td>(지역, 상품) · (지역) · ()</td>
+<td>3 + 2 + 1 = 6</td>
+</tr>
+<tr>
+<td><code>GROUP BY CUBE(지역, 상품)</code></td>
+<td>(지역, 상품) · (지역) · (상품) · ()</td>
+<td>3 + 2 + 2 + 1 = 8</td>
+</tr>
+<tr>
+<td><code>GROUP BY GROUPING SETS(지역, 상품)</code></td>
+<td>(지역) · (상품)</td>
+<td>2 + 2 = 4</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>ROLLUP</strong> 은 인자 순서가 중요하다. 오른쪽부터 하나씩 빼며 소계를 만들고 마지막에 총계를 낸다. 인자가 n 개면 n+1 수준이다. ROLLUP(상품, 지역) 은 지역별이 아니라 상품별 소계를 만든다.</li>
+<li><strong>CUBE</strong> 는 가능한 모든 조합(2ⁿ)을 만들고 순서와 상관없다. 계산량이 많다.</li>
+<li><strong>GROUPING SETS</strong> 는 적은 묶음만 각각 내며 총계는 따로 <code>()</code> 를 넣어야 나온다. 인자 순서와 결과가 무관하다.</li>
+</ul>
+<p>소계 행에서 빠진 컬럼은 NULL 로 나온다. 원래 데이터의 NULL 과 구분하려면 <strong>GROUPING(컬럼)</strong> 을 쓴다. 그 컬럼이 소계로 묶여 빠진 행이면 1, 아니면 0 이다.</p>
+<pre><code class="language-sql">SELECT CASE GROUPING(지역) WHEN 1 THEN &#39;전체&#39; ELSE 지역 END AS 지역,
+       CASE GROUPING(상품) WHEN 1 THEN &#39;소계&#39; ELSE 상품 END AS 상품,
+       SUM(금액)
+FROM 판매
+GROUP BY ROLLUP(지역, 상품);
+</code></pre>
+<p><code>ROLLUP((지역, 상품))</code> 처럼 괄호로 묶으면 둘을 한 덩어리로 보아 (지역, 상품) 과 () 만 만든다.</p>
+<h2>윈도 함수의 틀과 순위 함수</h2>
+<p><strong>윈도 함수</strong>는 행을 줄이지 않고 각 행 옆에 그룹 안에서의 순위·누계 같은 값을 붙인다.</p>
+<pre><code class="language-sql">함수(인자) OVER (PARTITION BY 묶을컬럼
+                 ORDER BY 정렬컬럼
+                 ROWS | RANGE BETWEEN 시작 AND 끝)
+</code></pre>
+<p><code>PARTITION BY</code> 가 없으면 전체가 한 묶음이다. 윈도 함수는 SELECT·ORDER BY 에서만 쓸 수 있고 WHERE 에는 쓸 수 없어, 순위로 거르려면 인라인 뷰로 감싼다.</p>
+<table>
+<thead>
+<tr>
+<th>함수</th>
+<th>동점 처리</th>
+<th>SAL 300, 200, 200, 100 의 결과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>RANK()</td>
+<td>같은 순위, 다음 순위는 건너뜀</td>
+<td>1, 2, 2, 4</td>
+</tr>
+<tr>
+<td>DENSE_RANK()</td>
+<td>같은 순위, 다음 순위는 이어짐</td>
+<td>1, 2, 2, 3</td>
+</tr>
+<tr>
+<td>ROW_NUMBER()</td>
+<td>동점이어도 서로 다른 번호</td>
+<td>1, 2, 3, 4 (동점끼리 순서는 정해지지 않음)</td>
+</tr>
+</tbody></table>
+<h2>집계·행 순서·비율 윈도 함수</h2>
+<p><code>SUM</code>·<code>AVG</code>·<code>COUNT</code>·<code>MAX</code>·<code>MIN</code> 도 OVER 와 함께 쓰면 윈도 함수가 된다. ORDER BY 가 있으면 기본 범위가 <code>RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</code>(처음부터 현재 행까지)라서 <strong>누계</strong>가 된다. RANGE 는 값 기준이라 <strong>정렬 값이 같은 행을 한꺼번에</strong> 포함하고, ROWS 는 물리적인 행 하나하나를 센다.</p>
+<table>
+<thead>
+<tr>
+<th>범위 표현</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>UNBOUNDED PRECEDING</td>
+<td>묶음의 첫 행</td>
+</tr>
+<tr>
+<td>n PRECEDING / n FOLLOWING</td>
+<td>현재 행 기준 n 행 앞 / 뒤</td>
+</tr>
+<tr>
+<td>CURRENT ROW</td>
+<td>현재 행</td>
+</tr>
+<tr>
+<td>UNBOUNDED FOLLOWING</td>
+<td>묶음의 마지막 행</td>
+</tr>
+</tbody></table>
+<p>ORDER BY 가 없으면 범위는 묶음 전체다. <code>SUM(SAL) OVER (PARTITION BY DEPTNO)</code> 는 행마다 부서 합계를 붙인다.</p>
+<table>
+<thead>
+<tr>
+<th>함수</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>LAG(컬럼, n, 기본값)</td>
+<td>n 행 앞의 값(기본 1행). 없으면 기본값, 기본값도 없으면 NULL</td>
+</tr>
+<tr>
+<td>LEAD(컬럼, n, 기본값)</td>
+<td>n 행 뒤의 값</td>
+</tr>
+<tr>
+<td>FIRST_VALUE(컬럼)</td>
+<td>범위의 첫 값</td>
+</tr>
+<tr>
+<td>LAST_VALUE(컬럼)</td>
+<td>범위의 마지막 값 — 기본 범위가 현재 행까지라 현재 행 값이 나오기 쉬움에 주의</td>
+</tr>
+<tr>
+<td>NTILE(n)</td>
+<td>행을 n 개 묶음으로 나눈 번호. 나머지는 앞 묶음부터 하나씩 더 받는다(7행을 3개로 → 3, 2, 2)</td>
+</tr>
+<tr>
+<td>RATIO_TO_REPORT(컬럼)</td>
+<td>합계 대비 비율(오라클)</td>
+</tr>
+<tr>
+<td>PERCENT_RANK()</td>
+<td>(RANK − 1) / (행 수 − 1), 0 에서 1 사이</td>
+</tr>
+<tr>
+<td>CUME_DIST()</td>
+<td>현재 값 이하인 행 수 / 전체 행 수</td>
+</tr>
+</tbody></table>
+<h2>DCL 과 TCL</h2>
+<p><strong>DCL</strong> 은 권한을 다룬다. <code>GRANT 권한 ON 객체 TO 사용자</code> 로 주고 <code>REVOKE 권한 ON 객체 FROM 사용자</code> 로 뺏는다. 권한을 묶은 <strong>ROLE</strong>(오라클의 CONNECT·RESOURCE 등)을 만들어 사용자에게 주면 관리가 쉽다.</p>
+<pre><code class="language-sql">GRANT SELECT, UPDATE ON EMP TO KIM WITH GRANT OPTION;  -- KIM 이 다른 사람에게 다시 줄 수 있음
+REVOKE SELECT ON EMP FROM KIM;                          -- KIM 이 준 권한도 연쇄 회수(오라클 객체 권한)
+CREATE ROLE R_READ; GRANT SELECT ON EMP TO R_READ; GRANT R_READ TO LEE;
+</code></pre>
+<p><code>WITH GRANT OPTION</code> 은 객체 권한에, <code>WITH ADMIN OPTION</code> 은 시스템 권한·롤에 쓴다. 오라클 기준으로 WITH GRANT OPTION 으로 받은 객체 권한을 회수하면 그 사용자가 남에게 준 권한도 함께 회수되지만, WITH ADMIN OPTION 으로 받은 시스템 권한은 연쇄 회수되지 않는다.</p>
+<p><strong>TCL</strong> 은 트랜잭션을 다룬다. 트랜잭션은 원자성·일관성·고립성·지속성(<strong>ACID</strong>)을 갖는 작업 단위다.</p>
+<pre><code class="language-sql">UPDATE EMP SET SAL = 100 WHERE EMPNO = 1;
+SAVEPOINT SP1;
+DELETE FROM EMP WHERE EMPNO = 2;
+ROLLBACK TO SP1;     -- DELETE 만 취소, UPDATE 는 아직 확정 전
+COMMIT;              -- UPDATE 확정
+</code></pre>
+<p>COMMIT 이나 ROLLBACK 전에는 변경한 세션만 바뀐 값을 보고, 다른 세션은 이전 값을 본다. 변경된 행에는 잠금이 걸려 다른 세션이 같은 행을 바꾸지 못한다. 같은 이름의 SAVEPOINT 를 다시 만들면 뒤의 것이 앞의 것을 대신한다. 오라클은 DDL 실행 때 자동 커밋되고, 정상 종료 시 커밋·비정상 종료 시 롤백된다. SQL Server 는 기본이 문장마다 자동 커밋(AUTO COMMIT)이고, <code>BEGIN TRANSACTION</code> 으로 명시적으로 시작해 묶는다.</p>

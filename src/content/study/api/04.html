@@ -1,0 +1,152 @@
+<h2>감쌀 것인가, 그대로 줄 것인가</h2>
+<p>응답 본문의 바깥 모양부터 정한다. 크게 두 갈래가 있다.</p>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>성공 응답</th>
+<th>실패 응답</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>그대로</td>
+<td><code>{&quot;id&quot;: 7, &quot;title&quot;: &quot;…&quot;}</code></td>
+<td>상태 코드 + <code>{&quot;code&quot;: &quot;…&quot;}</code></td>
+<td>상태 코드가 성공·실패를 말한다. 요즘 흔함</td>
+</tr>
+<tr>
+<td>봉투(envelope)</td>
+<td><code>{&quot;success&quot;: true, &quot;data&quot;: {…}, &quot;error&quot;: null}</code></td>
+<td><code>{&quot;success&quot;: false, &quot;data&quot;: null, &quot;error&quot;: {…}}</code></td>
+<td>늘 같은 모양. 상태 코드와 <code>success</code> 가 따로 놀 위험</td>
+</tr>
+</tbody></table>
+<p>봉투 방식의 가장 큰 함정은 <strong>늘 200 을 주고 <code>success: false</code> 로 실패를 알리는 것</strong>이다. 그러면 브라우저·nginx 로그·감시 도구·재시도 라이브러리가 실패를 성공으로 센다. 봉투를 쓰더라도 상태 코드는 제대로 준다.</p>
+<p>단 하나, 목록은 맨 바깥을 <strong>배열로 두지 말고 객체로 감싼다</strong>.</p>
+<pre><code class="language-json">{ &quot;items&quot;: [ { &quot;id&quot;: 7, &quot;title&quot;: &quot;첫 글&quot; } ], &quot;nextCursor&quot;: &quot;eyJpZCI6N30&quot; }
+</code></pre>
+<p>맨 바깥이 배열이면 나중에 &#39;다음 쪽 위치&#39;·&#39;전체 수&#39; 같은 정보를 붙일 자리가 없어, 넣으려면 모양을 깨야 한다. 객체로 감싸 두면 필드를 더하는 것만으로 늘릴 수 있다.</p>
+<h2>값의 형식 정하기</h2>
+<p>필드 하나하나의 형식은 처음에 표로 정해 두고 모든 API 가 따른다.</p>
+<table>
+<thead>
+<tr>
+<th>값</th>
+<th>권장 형식</th>
+<th>피할 것</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>시각</td>
+<td><code>&quot;2026-10-23T09:30:00Z&quot;</code> 또는 <code>&quot;…+09:00&quot;</code></td>
+<td><code>&quot;2026-10-23 09:30&quot;</code>(시간대 없음)</td>
+<td>시간대가 없으면 받는 쪽이 짐작한다</td>
+</tr>
+<tr>
+<td>날짜만(생일·일정 날짜)</td>
+<td><code>&quot;2026-10-23&quot;</code></td>
+<td>자정 시각으로 바꾼 값</td>
+<td>시간대를 거치면 하루가 밀린다</td>
+</tr>
+<tr>
+<td>돈</td>
+<td>가장 작은 단위 정수 <code>1500</code>(원)</td>
+<td><code>15.00</code> 부동소수</td>
+<td>0.1 + 0.2 같은 오차</td>
+</tr>
+<tr>
+<td>큰 id</td>
+<td>문자열 <code>&quot;9007199254740993&quot;</code></td>
+<td>숫자</td>
+<td>JS 숫자는 2^53 넘으면 틀어짐</td>
+</tr>
+<tr>
+<td>정해진 값 몇 개</td>
+<td>문자열 <code>&quot;ACTIVE&quot;</code></td>
+<td>숫자 <code>1</code></td>
+<td>로그·문서에서 뜻이 보인다</td>
+</tr>
+<tr>
+<td>참·거짓</td>
+<td><code>true</code>/<code>false</code></td>
+<td><code>&quot;Y&quot;</code>/<code>&quot;N&quot;</code>, <code>0</code>/<code>1</code></td>
+<td>형식이 하나로 모인다</td>
+</tr>
+</tbody></table>
+<p>정해진 값(enum)은 <strong>나중에 늘어날 수 있다</strong>는 것을 쓰는 쪽에 미리 알린다. 받는 쪽이 모르는 값(<code>&quot;SUSPENDED&quot;</code>)을 만나도 멈추지 않고 &#39;기타&#39; 로 다루게 해 두면, 값을 추가해도 깨지지 않는다(08 목차).</p>
+<h2>비어 있음을 나타내기</h2>
+<table>
+<thead>
+<tr>
+<th>경우</th>
+<th>표현</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>값이 아직 없음</td>
+<td><code>null</code></td>
+<td><code>&quot;bio&quot;: null</code></td>
+</tr>
+<tr>
+<td>목록이 비었음</td>
+<td>빈 배열</td>
+<td><code>&quot;tags&quot;: []</code> (null 아님)</td>
+</tr>
+<tr>
+<td>이 응답에서는 다루지 않는 칸</td>
+<td>칸 자체를 빼기</td>
+<td>목록 응답에 <code>body</code> 없음</td>
+</tr>
+</tbody></table>
+<p>목록을 <code>null</code> 로 주면 받는 쪽이 <code>tags.map(...)</code> 에서 넘어진다. 빈 목록은 늘 <code>[]</code> 로 준다. &#39;값 없음&#39; 과 &#39;빈 문자열&#39; 은 뜻이 다르면 나누고, 같으면 하나로 정한다. 요청 쪽에서는 03 목차에서 본 것처럼 PATCH 의 &#39;칸 없음 = 그대로&#39;, &#39;<code>null</code> = 비우기&#39; 를 정해 둔다.</p>
+<h2>무엇을 담을 것인가</h2>
+<p>관련 자원을 함께 줄지, id 만 줄지는 쓰임으로 정한다.</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: 7,
+  &quot;title&quot;: &quot;첫 글&quot;,
+  &quot;author&quot;: { &quot;nickname&quot;: &quot;코마&quot;, &quot;level&quot;: 12 },
+  &quot;commentCount&quot;: 3,
+  &quot;createdAt&quot;: &quot;2026-10-23T00:30:00Z&quot;
+}
+</code></pre>
+<p>화면이 글과 늘 함께 쓰는 글쓴이 별명은 넣고(01 목차의 N+1 호출 피하기), 글쓴이의 가입일·이메일처럼 이 화면이 쓰지 않는 것은 넣지 않는다. 목록과 자세히 보기는 모양을 나눌 수 있다 — 목록은 제목·요약, 자세히는 본문까지. 다만 <strong>같은 이름의 필드는 어느 응답에서든 같은 뜻·같은 형식</strong>이어야 한다.</p>
+<p>계산해서 낼 수 있는 값(레벨, 남은 날짜)을 서버가 줄지 화면이 계산할지도 정한다. 규칙이 서버에만 있어야 하는 값(경험치 → 레벨 공식)은 서버가 주고, 화면 표시용 변환(몇 분 전)은 화면이 한다.</p>
+<h2>요청 받기와 검사</h2>
+<p>요청 본문은 응답과 같은 규칙(이름 표기·날짜 형식)을 쓰고, 받자마자 검사한다. Spring 에서는 요청 전용 record 와 검사 어노테이션을 쓰는 것이 흔하다.</p>
+<pre><code class="language-java">record CreatePost(
+    @NotBlank @Size(max = 100) String title,
+    @NotBlank @Size(max = 20000) String body,
+    @Size(max = 5) List&lt;@Pattern(regexp = &quot;[a-z0-9-]{1,20}&quot;) String&gt; tags) {}
+
+@PostMapping(&quot;/posts&quot;)
+ResponseEntity&lt;PostView&gt; create(@Valid @RequestBody CreatePost req, LoginMember me) { … }
+</code></pre>
+<p>검사에서 정할 것은 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>질문</th>
+<th>흔한 결정</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>길이·개수 상한</td>
+<td>모든 문자열·목록에 상한을 둔다 — 없으면 거대한 요청 하나로 메모리·DB 가 상한다</td>
+</tr>
+<tr>
+<td>모르는 필드</td>
+<td>무시(늘리기 쉬움)하거나 거절(오타를 잡음). 공개 API 는 대개 무시, 대신 필수 값은 엄격히</td>
+</tr>
+<tr>
+<td>앞뒤 공백</td>
+<td>닉네임처럼 남이 보는 값은 다듬어 저장하거나 거절</td>
+</tr>
+<tr>
+<td>서버가 정하는 값</td>
+<td><code>id</code>·<code>authorId</code>·<code>createdAt</code>·<code>role</code> 은 요청에서 받지 않는다</td>
+</tr>
+</tbody></table>
+<p>마지막 줄이 특히 중요하다. 요청 DTO 에 <code>role</code> 칸이 있으면 쓰는 쪽이 <code>&quot;role&quot;: &quot;MASTER&quot;</code> 를 보내 스스로 권한을 올릴 수 있다(대량 할당, mass assignment). 요청 모양은 <strong>쓰는 쪽이 정해도 되는 칸만</strong> 갖게 따로 만든다. 프론트(TypeScript)와 백엔드(Java)가 같은 모양을 두 번 쓰는 수고는, 11 목차의 OpenAPI 문서에서 타입을 만들어 줄일 수 있다.</p>

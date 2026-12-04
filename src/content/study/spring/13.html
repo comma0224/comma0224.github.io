@@ -1,0 +1,119 @@
+<h2>로그 — SLF4J 와 Logback</h2>
+<p>Spring Boot 는 로그 API 로 <strong>SLF4J</strong>, 구현으로 <strong>Logback</strong> 을 기본으로 쓴다. 코드는 SLF4J 의 <code>Logger</code> 만 알고, 출력 모양·파일·레벨은 설정이 정한다.</p>
+<pre><code class="language-java">private static final Logger log = LoggerFactory.getLogger(PostService.class);
+
+log.info(&quot;글 작성 member={} post={}&quot;, memberId, postId);        // 자리표시자
+log.debug(&quot;목록 조건 {}&quot;, cond);                                // debug 가 꺼져 있으면 문자열을 만들지 않음
+log.warn(&quot;외부 API 느림 {}ms&quot;, took);
+log.error(&quot;결제 확인 실패 order={}&quot;, orderId, e);               // 마지막 인자가 예외면 스택까지
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>레벨</th>
+<th>쓰임</th>
+<th>운영 기본</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ERROR</td>
+<td>사람이 봐야 할 실패(500, 작업 실패)</td>
+<td>켬</td>
+</tr>
+<tr>
+<td>WARN</td>
+<td>이상하지만 버틴 것(재시도 성공, 느린 응답)</td>
+<td>켬</td>
+</tr>
+<tr>
+<td>INFO</td>
+<td>중요한 흐름(시작, 배포, 관리 작업)</td>
+<td>켬</td>
+</tr>
+<tr>
+<td>DEBUG·TRACE</td>
+<td>개발 중 자세한 흐름</td>
+<td>끔</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>자리표시자 <code>{}</code> 를 쓴다.</strong> <code>log.debug(&quot;x=&quot; + big.toString())</code> 은 debug 가 꺼져 있어도 문자열을 만든다</li>
+<li><strong>예외는 마지막 인자로</strong> 넘겨야 스택 추적이 찍힌다. <code>log.error(&quot;실패: &quot; + e.getMessage())</code> 는 원인 위치를 잃는다</li>
+<li><strong>비밀·개인 정보를 찍지 않는다.</strong> 비밀번호·토큰·쿠키·API 키·요청 본문 전체를 로그에 남기면 로그를 볼 수 있는 모든 사람(과 로그를 훔친 사람)에게 새어 나간다. 이메일도 필요하면 일부를 가린다</li>
+<li><strong>반복문 안에서 INFO 를 찍지 않는다.</strong> 1만 줄 처리에 1만 줄 로그는 디스크와 읽는 사람을 함께 괴롭힌다. 처리 수·걸린 시간을 끝에 한 줄로</li>
+<li><strong>4xx 는 ERROR 가 아니다</strong>(04 목차). ERROR 가 늘 쏟아지면 진짜 장애가 묻힌다</li>
+</ul>
+<p>레벨은 패키지별로 <code>logging.level.com.example.app=info</code>, <code>logging.level.org.hibernate.SQL=debug</code> 처럼 정한다. 컨테이너에서는 파일보다 <strong>표준 출력</strong>으로 내보내고 Docker 가 모으게 하는 것이 흔하다. 이때 Docker 로그 드라이버에 크기·개수 상한(<code>max-size</code>·<code>max-file</code>)을 두지 않으면 로그가 디스크를 채운다. 파일로 쓴다면 날짜·크기로 나누고(rolling) 오래된 것을 지우게 한다. 글 쓴 때(2026) 기준 Boot 3.4 부터는 설정 한 줄로 JSON 같은 <strong>구조화 로그</strong>(<code>logging.structured.format.console</code>)를 낼 수 있어 로그 수집 도구가 칸별로 검색하기 쉽다.</p>
+<h2>요청 하나를 따라가기 — MDC</h2>
+<p>동시에 들어온 요청들의 로그는 한데 섞인다. 요청마다 <strong>추적 id</strong> 를 만들어 MDC(스레드에 붙은 로그 문맥)에 넣고 로그 형식에 찍으면, 한 요청의 로그만 골라 볼 수 있다.</p>
+<pre><code class="language-java">class RequestIdFilter extends OncePerRequestFilter {
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+            throws ServletException, IOException {
+        MDC.put(&quot;rid&quot;, UUID.randomUUID().toString().substring(0, 8));
+        try { chain.doFilter(req, res); }
+        finally { MDC.clear(); }                 // 스레드가 재사용되므로 반드시 지운다
+    }
+}
+</code></pre>
+<p><code>finally</code> 에서 지우지 않으면 같은 스레드를 다음에 쓰는 요청에 옛 id 가 남는다. MDC 도 ThreadLocal 이라 <code>@Async</code>·가상 스레드 작업에는 저절로 넘어가지 않는다(11 목차의 TaskDecorator). Micrometer Tracing 을 넣으면 traceId·spanId 를 자동으로 만들어 MDC 에 넣고, 서비스 사이 호출에도 이어 준다.</p>
+<h2>Actuator — 앱의 상태 창</h2>
+<p><code>spring-boot-starter-actuator</code> 를 넣으면 앱 상태를 보여 주는 <strong>엔드포인트</strong>가 생긴다.</p>
+<table>
+<thead>
+<tr>
+<th>엔드포인트</th>
+<th>보여 주는 것</th>
+<th>위험도</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/actuator/health</code></td>
+<td>살아 있나(UP/DOWN), DB·Redis 연결</td>
+<td>낮음(자세한 내용은 숨김)</td>
+</tr>
+<tr>
+<td><code>/actuator/metrics</code></td>
+<td>JVM 메모리·요청 수·연결 풀 등 숫자</td>
+<td>중간</td>
+</tr>
+<tr>
+<td><code>/actuator/prometheus</code></td>
+<td>Prometheus 가 긁어 갈 형식의 지표</td>
+<td>중간</td>
+</tr>
+<tr>
+<td><code>/actuator/loggers</code></td>
+<td>로그 레벨 보기·<strong>실행 중 바꾸기</strong></td>
+<td>높음</td>
+</tr>
+<tr>
+<td><code>/actuator/env</code>·<code>configprops</code></td>
+<td>설정 값 (가려도 위험)</td>
+<td>높음</td>
+</tr>
+<tr>
+<td><code>/actuator/heapdump</code></td>
+<td>메모리 전체 덤프 — 비밀·토큰이 들어 있다</td>
+<td>매우 높음</td>
+</tr>
+</tbody></table>
+<p>웹으로 열리는 엔드포인트는 기본으로 <strong>health 하나</strong>뿐이다(<code>management.endpoints.web.exposure.include</code> 로 늘림). 여는 것은 필요한 만큼만, 그리고 <strong>인터넷에 그대로 내놓지 않는다</strong>. <code>heapdump</code> 가 밖에서 열리면 메모리 속 DB 비밀번호·세션 토큰을 통째로 내주는 셈이다. 관리용 포트를 따로 두거나(<code>management.server.port</code>), 앞단 nginx 에서 <code>/actuator</code> 를 막고 안쪽 네트워크에서만 본다.</p>
+<p><code>health</code> 는 컨테이너·오케스트레이터의 <strong>살아 있음 확인</strong>에 쓴다. 여기에 외부 API 상태까지 넣으면, 외부 서비스가 잠깐 느릴 때 우리 앱까지 &quot;죽음&quot; 으로 판정돼 재시작되는 연쇄 사고가 난다. 살아 있음(liveness)은 &quot;이 프로세스가 스스로 회복 못 할 상태인가&quot; 만, 준비됨(readiness)은 &quot;지금 요청을 받아도 되나&quot; 를 본다.</p>
+<h2>지표 — 평균이 아니라 분포</h2>
+<p>Actuator 지표는 <strong>Micrometer</strong> 가 모은다. 자주 보는 것은 다음과 같다.</p>
+<ul>
+<li><code>http.server.requests</code> — 주소(uri)·상태·메서드별 요청 수와 걸린 시간</li>
+<li><code>jvm.memory.used</code>·<code>jvm.gc.pause</code> — 힙 사용·GC 멈춤(운영은 perf 09 목차)</li>
+<li><code>hikaricp.connections.active</code>·<code>pending</code> — 쓰는 연결·<strong>기다리는 요청</strong>(05 목차의 풀 고갈 신호)</li>
+</ul>
+<pre><code class="language-java">Counter.builder(&quot;signup.completed&quot;).register(registry).increment();
+Timer.builder(&quot;nexon.call&quot;).tag(&quot;api&quot;, &quot;character&quot;).register(registry).record(took);
+</code></pre>
+<p>지표의 <strong>태그 값 종류가 끝없이 늘면</strong> 안 된다. 회원 id·글 id·전체 URL 을 태그로 달면 시계열이 회원 수만큼 생겨 메모리와 저장소가 터진다(높은 카디널리티). 태그는 &quot;api 종류&quot;, &quot;결과(성공/실패)&quot; 처럼 몇 가지로 정해진 값만.</p>
+<p>응답 시간은 <strong>평균보다 백분위</strong>(p95·p99)를 본다. 요청 98개가 50ms, 2개가 5초면 평균은 (98×50 + 2×5000)/100 = 149ms, 약 0.15초로 멀쩡해 보이지만 p99 는 5초다. 사용자 100명 중 2명은 5초를 기다린다는 뜻이다. (느린 것이 100개 중 1개뿐이면 그 값은 p99 가 아니라 맨 끝 최댓값이라 p99 는 50ms 근처에 머문다 — 백분위는 &#39;몇 % 가 이 값 이하인가&#39; 다.)</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[앱 Micrometer] --&gt;|/actuator/prometheus| P[(Prometheus 수집)]
+  P --&gt; G[Grafana 그래프]
+  P --&gt; AL[&quot;경보: 5xx 비율·p99·풀 대기&quot;]
+</code></pre>
+<p>경보는 원인(CPU 80%)보다 <strong>증상</strong>(5xx 비율 증가, p99 지연, 연결 대기 증가)에 거는 것이 좋다. 증상은 사용자가 실제로 겪는 것이고, 원인 경보는 사용자가 멀쩡한데도 울려 무시하는 습관만 만든다. 혼자 운영하는 작은 사이트라면 처음부터 큰 감시 체계를 세우기보다 health 확인·5xx 로그 알림·디스크 여유 확인 세 가지부터 갖추고 필요할 때 늘린다.</p>

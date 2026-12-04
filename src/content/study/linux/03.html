@@ -1,0 +1,136 @@
+<h2>프로세스를 식별하는 방법</h2>
+<p>실행 중인 프로그램 하나하나가 <strong>프로세스</strong>이고, 커널은 각 프로세스에 고유한 번호 <strong>PID</strong>(process ID)를 준다. 모든 프로세스는 자기를 만든 <strong>부모 프로세스</strong>(PPID)가 있어서 전체가 하나의 나무를 이룬다. 부팅 때 커널이 처음 띄우는 PID 1(요즘은 대부분 <code>systemd</code>)이 뿌리이며, 터미널에서 친 명령은 셸의 자식이 된다. <code>pstree</code> 로 이 나무를 그려 볼 수 있다.</p>
+<pre><code class="language-bash">ps aux              # 모든 사용자의 모든 프로세스 (BSD 식 옵션)
+ps -ef              # 같은 내용, System V 식 옵션 (PPID 가 보인다)
+ps -o pid,ppid,stat,%cpu,%mem,cmd -p 1234
+pgrep -f nginx      # 명령줄에 nginx 가 들어간 PID 만
+</code></pre>
+<p><code>ps aux</code> 의 주요 칸은 <code>USER</code>, <code>PID</code>, <code>%CPU</code>, <code>%MEM</code>, <code>VSZ</code>(가상 메모리 크기), <code>RSS</code>(실제 물리 메모리 사용량), <code>STAT</code>(상태), <code>START</code>, <code>TIME</code>(누적 CPU 시간), <code>COMMAND</code> 다. 메모리 사용량을 볼 때는 VSZ 가 아니라 <strong>RSS</strong> 를 봐야 한다. VSZ 는 예약만 하고 실제로 쓰지 않는 공간까지 모두 합친 값이라 과장되어 있다.</p>
+<h2>프로세스 상태</h2>
+<p><code>STAT</code> 칸의 첫 글자는 프로세스가 지금 무엇을 하고 있는지 알려 준다.</p>
+<table>
+<thead>
+<tr>
+<th>글자</th>
+<th>상태</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>R</td>
+<td>Running</td>
+<td>실행 중이거나 실행 대기(런 큐)</td>
+</tr>
+<tr>
+<td>S</td>
+<td>Sleeping</td>
+<td>깨울 수 있는 대기 — 입력·타이머·락을 기다림. 대부분의 프로세스가 평소 이 상태</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Uninterruptible sleep</td>
+<td>디스크·네트워크 I/O 를 기다리는 중이라 시그널로도 깨울 수 없음</td>
+</tr>
+<tr>
+<td>T</td>
+<td>Stopped</td>
+<td>SIGSTOP·Ctrl+Z 로 멈춤</td>
+</tr>
+<tr>
+<td>Z</td>
+<td>Zombie</td>
+<td>종료했지만 부모가 아직 종료 상태를 거두지 않음</td>
+</tr>
+</tbody></table>
+<p>뒤에 붙는 글자도 있다. <code>s</code> 세션 리더, <code>+</code> 포그라운드 프로세스 그룹, <code>l</code> 멀티스레드, <code>&lt;</code> 높은 우선순위, <code>N</code> 낮은 우선순위(nice 양수).</p>
+<p><code>D</code> 상태 프로세스는 <code>kill -9</code> 로도 죽지 않는다. 커널 안에서 I/O 완료를 기다리는 중이라 그 I/O 가 끝나야 시그널을 처리한다. NFS 서버가 죽었거나 디스크가 고장 났을 때 D 상태가 오래 지속된다. <code>Z</code> 좀비는 이미 죽은 것이라 역시 kill 이 소용없고, 프로세스 표 항목만 차지한다. 좀비를 없애려면 <strong>부모</strong>가 <code>wait</code> 하게 하거나 부모를 종료시켜 PID 1 이 거두게 해야 한다.</p>
+<pre><code class="language-mermaid">stateDiagram-v2
+  [*] --&gt; R : fork
+  R --&gt; S : I/O·이벤트 기다림
+  S --&gt; R : 깨어남
+  R --&gt; D : 디스크 I/O 대기
+  D --&gt; R : I/O 완료
+  R --&gt; T : SIGSTOP / Ctrl+Z
+  T --&gt; R : SIGCONT / fg·bg
+  R --&gt; Z : exit
+  Z --&gt; [*] : 부모가 wait
+</code></pre>
+<h2>시그널로 프로세스에 신호 보내기</h2>
+<p><code>kill</code> 은 이름과 달리 &quot;죽이는&quot; 명령이 아니라 <strong>시그널을 보내는</strong> 명령이다. 어떤 시그널을 보내느냐에 따라 의미가 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>번호</th>
+<th>이름</th>
+<th>기본 동작</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>SIGHUP</td>
+<td>종료</td>
+<td>데몬에게는 관례상 &quot;설정 다시 읽어라&quot;</td>
+</tr>
+<tr>
+<td>2</td>
+<td>SIGINT</td>
+<td>종료</td>
+<td>터미널에서 Ctrl+C</td>
+</tr>
+<tr>
+<td>9</td>
+<td>SIGKILL</td>
+<td>즉시 종료, <strong>잡을 수 없음</strong></td>
+<td>마지막 수단</td>
+</tr>
+<tr>
+<td>15</td>
+<td>SIGTERM</td>
+<td>종료</td>
+<td><code>kill</code> 의 기본값. 프로그램이 정리할 기회가 있음</td>
+</tr>
+<tr>
+<td>18</td>
+<td>SIGCONT</td>
+<td>재개</td>
+<td>멈춘 프로세스 계속</td>
+</tr>
+<tr>
+<td>19</td>
+<td>SIGSTOP</td>
+<td>멈춤, 잡을 수 없음</td>
+<td></td>
+</tr>
+<tr>
+<td>20</td>
+<td>SIGTSTP</td>
+<td>멈춤</td>
+<td>터미널에서 Ctrl+Z</td>
+</tr>
+</tbody></table>
+<pre><code class="language-bash">kill 1234            # SIGTERM — 정상 종료 요청
+kill -9 1234         # SIGKILL — 강제
+kill -HUP $(cat /run/nginx.pid)
+killall node         # 이름이 node 인 모든 프로세스에
+pkill -f &quot;python worker.py&quot;
+</code></pre>
+<p>프로세스를 끝낼 때는 먼저 SIGTERM 을 보내고 기다린 뒤 그래도 안 끝나면 SIGKILL 을 쓰는 것이 원칙이다. SIGTERM 은 프로그램이 받아서 파일을 닫고 임시 파일을 지우고 연결을 정리할 수 있지만, SIGKILL 은 커널이 프로그램에게 알리지 않고 즉시 없애므로 쓰다 만 파일이나 잠긴 락이 남을 수 있다. 시그널의 동작 원리와 프로그램에서 받는 방법은 8장에서 다룬다.</p>
+<h2>작업 제어 — 포그라운드와 백그라운드</h2>
+<p>터미널 하나에서 여러 명령을 다루는 기능이 <strong>작업 제어</strong>(job control)다. 명령 끝에 <code>&amp;</code> 를 붙이면 백그라운드에서 돌고 셸은 바로 다음 입력을 받는다.</p>
+<pre><code class="language-bash">./long_task &amp;        # 백그라운드로 시작, [1] 12345 처럼 작업 번호와 PID 출력
+jobs                 # 이 셸의 작업 목록
+fg %1                # 1번 작업을 포그라운드로
+Ctrl+Z               # 포그라운드 작업을 멈춤(SIGTSTP)
+bg                   # 멈춘 작업을 백그라운드에서 재개
+</code></pre>
+<p>백그라운드 작업도 터미널에 출력하므로 보통 <code>&gt; out.log 2&gt;&amp;1 &amp;</code> 처럼 리다이렉션을 함께 쓴다. 중요한 함정은 <strong>터미널을 닫으면 그 셸의 자식들에게 SIGHUP 이 가서 함께 죽는다</strong>는 점이다. 터미널과 무관하게 계속 돌게 하려면 <code>nohup 명령 &amp;</code> 로 SIGHUP 을 무시하게 하거나, <code>setsid</code> 로 새 세션을 만들거나, <code>tmux</code>·<code>screen</code> 안에서 실행한다. 서버에서 상시 동작하는 프로그램은 이런 임시 방법 대신 11장의 systemd 서비스로 등록하는 것이 맞다.</p>
+<h2>우선순위 — nice</h2>
+<p>커널 스케줄러는 CPU 를 나눠 줄 때 <strong>nice 값</strong>을 참고한다. 범위는 −20(가장 우선)부터 19(가장 양보)까지이고 기본은 0 이다. 이름 그대로 값이 클수록 남에게 &quot;친절하게&quot; 양보한다. 일반 사용자는 자기 프로세스의 nice 를 <strong>올리기만</strong>(양보) 할 수 있고 낮추는 것은 root 만 가능하다.</p>
+<pre><code class="language-bash">nice -n 10 ./backup.sh       # 낮은 우선순위로 시작
+renice -n 5 -p 1234          # 돌고 있는 프로세스 조정
+</code></pre>
+<p>백업·인덱싱처럼 급하지 않은 배치 작업에 nice 를 주면 웹 서버 같은 대화형 서비스의 반응이 덜 느려진다. nice 는 CPU 몫만 조절한다. 디스크 I/O 우선순위는 <code>ionice</code> 로 따로 다룬다.</p>
+<h2>실시간으로 보기 — top</h2>
+<p><code>top</code> 은 CPU·메모리 사용량을 몇 초마다 갱신해 보여 준다. 위쪽 요약에서 가장 먼저 볼 것은 <strong>load average</strong>(1·5·15분)인데, 실행 중이거나 실행 대기 중인(그리고 D 상태인) 프로세스 수의 평균이다. CPU 코어가 4개인 기계에서 load 4 는 꽉 찬 상태이고 8 이면 절반은 기다리고 있다는 뜻이다. 코어 수는 <code>nproc</code> 으로 확인한다.</p>
+<p>CPU 줄의 <code>us</code>(사용자 코드), <code>sy</code>(커널 코드), <code>wa</code>(I/O 대기), <code>id</code>(놀고 있음)도 중요하다. <code>wa</code> 가 높으면 CPU 가 아니라 디스크가 병목이다. top 안에서 <code>M</code> 은 메모리순, <code>P</code> 는 CPU 순 정렬, <code>k</code> 는 시그널 보내기다. 더 보기 좋은 <code>htop</code> 을 설치해 쓰는 경우도 많다. 메모리 요약의 <code>free</code> 가 적다고 당황할 필요는 없다. 리눅스는 남는 메모리를 파일 캐시(<code>buff/cache</code>)로 쓰고 필요하면 즉시 돌려주므로 실제 여유는 <code>available</code> 을 본다.</p>

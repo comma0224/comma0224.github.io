@@ -152,7 +152,7 @@
 | spell-check | 자주 틀리는 맞춤법 찾기 | `comma_old4/next/app/tool/spell-check/` |  | 203 |  | 자체 목록 |
 | notepad | 메모장 | `comma_old3/…/templates/addon/notepad.html` + `static/scripts/addon/notepad.js` | old3 notepad | 351 |  | 탭·자동 저장·마크다운, localStorage. comma.rest memo(서버)와 별개 |
 
-### 이미지·미디어 (25)
+### 이미지·미디어 (24)
 
 | slug | 이름 | 기준 출처 | 옛 출처 | 줄 수 | 라이브러리 | 메모 |
 |---|---|---|---|---:|---|---|
@@ -180,7 +180,6 @@
 | ascii-art | 아스키 아트 만들기 | `comma_old4/next/app/tool/ascii-art/` | old3 ascii-art | 196 | figlet, Shadow | figlet 글꼴 12개 |
 | mermaid | Mermaid 다이어그램 | `comma_old4/next/app/tool/mermaid/` |  | 231 | mermaid | mermaid(큼 — 동적 import) |
 | erd-generator | ERD 생성기 | `comma_old4/next/app/tool/erd-generator/` | old3 erd-generator | 257 |  |  |
-| screen-detector | 화면 감지 알림 | `comma_old3/…/templates/addon/screen-detector.html` + `static/scripts/addon/screen-detector.js` | old3 screen-detector | 1988 | CDN docs.opencv.org/4.10.0/opencv.js | 화면 공유 캡처 + OpenCV.js 이미지 비교. 옛 판의 알림 음성(/api/addon/voice-tts-convert)은 speechSynthesis 로 바꿔야 정적 |
 
 ### 개발 (41)
 
@@ -240,7 +239,7 @@
 | reaction-test | 반응속도·클릭 테스트 | `comma_old4/next/app/tool/reaction-test/` | old3 click-speed, old3 reaction-test, old reaction-rate | 246 |  |  |
 | game-2048 | 2048 | `comma_old4/next/app/tool/game-2048/` | old3 2048 | 276 |  |  |
 | number-baseball | 숫자야구 | `comma_old4/next/app/tool/number-baseball/` | old3 number-baseball | 183 |  |  |
-| korean-wordle | 한글 워들 | `comma_old4/next/app/tool/korean-wordle/` |  | 229 |  |  |
+| korean-wordle | 한글 워들 | `comma_old4/next/app/tool/korean-wordle/` |  | 229 |  | → `word-guess` 의 한글 |
 | roulette | 돌림판 | `comma_old4/next/app/tool/roulette/` |  | 178 |  |  |
 | dice-coin | 주사위·동전 던지기 | `comma_old4/next/app/tool/dice-coin/` | old3 coin-flip, old3 dice-roller | 171 |  |  |
 | minesweeper | 지뢰찾기 | `comma_old4/next/app/tool/minesweeper/` |  | 248 |  |  |
@@ -260,7 +259,7 @@
 | mental-math | 암산 게임 | `comma_old4/next/app/tool/mental-math/` |  | 200 |  |  |
 | word-chain | 끝말잇기 | `comma_old4/next/app/tool/word-chain/` |  | 262 |  | 단어 목록 public/tool/word-chain 1.7MB 를 받아 씀 |
 | world-population | 세계 인구 | `comma_old4/next/app/tool/world-population/` | old3 world-population | 248 |  | api.worldbank.org 바로 호출 |
-| wordle | 영어 워들 | `comma_old3/…/templates/addon/wordle.html` + `static/scripts/addon/wordle.js` | old3 wordle | 487 |  | 5글자 영단어 — old4 korean-wordle 과 다른 게임 |
+| wordle | 영어 워들 | `comma_old3/…/templates/addon/wordle.html` + `static/scripts/addon/wordle.js` | old3 wordle | 487 |  | → `word-guess` 의 English (게임 이름을 쓰지 않게 '낱말 맞히기' 하나로 합침) |
 
 ### 개발 참고 (87)
 
@@ -362,7 +361,6 @@ dev-cheatsheet(개발 묶음)이 이미 흡수한 old3 참고표: ascii-table ·
 
 | old4 id | 이름 | comma.rest 도구 | 옛 출처 |
 |---|---|---|---|
-| maple-watch | 메이플 워치 | maple-watch | hub maple-alert |
 | maple-log | 메이플 로그 | maple-log |  |
 | maple-search | 메이플 서치 | maple-search | hub maple, old character-inquiry |
 | maple-mvp | 메이플 MVP작 계산기 | maple-mvp |  |
@@ -498,3 +496,20 @@ dev-cheatsheet(개발 묶음)이 이미 흡수한 old3 참고표: ascii-table ·
 | study-jvn3 | 일본 단어 N3 | study-ja/jvn3 | 34 | 3.2MB |
 | study-jvn2 | 일본 단어 N2 | study-ja/jvn2 | 36 | 3.5MB |
 | study-jvn1 | 일본 단어 N1 | study-ja/jvn1 | 60 | 6.4MB |
+
+## 옮긴 것(진행)
+
+옮기며 바꾼 이름·합친 것만 적는다 — 옮겼는지는 `src/lib/tools.ts` 가 원본.
+
+- sha256-generator → `hash`(다섯 방식을 한꺼번에 계산하게 바꿔 이름도)
+- url-parser → `url-converter` 에 합침(넣은 글이 주소면 구성·쿼리를 같이 보여 줌)
+- wordle → `word-guess`(단어 맞히기 — 이름이 남의 게임 이름이라)
+- 메이플 보스 결정석 계산 → `maple-boss` 에 합침(보스 표와 결정석 수익을 한 화면에)
+- 메이플 제네시스·데스티니 해방 → `maple-genesis`·`maple-destiny` 로 나눔
+
+- screen-detector(old3 화면 감지 알림)는 옮기지 않음 — 같은 기능을 comma.rest 메이플 워치가 더 낫게 함(사용자 12-05)
+- maple-watch(메이플 워치)는 comma.rest 에만 둔다 — 링크도 옮기기도 안 함(사용자 12-05 — 워커·모델을 두 곳에서 고치지 않게, MASTER 만 씀)
+- 개발 참고 87개 → 도구 하나 `dev-reference`(개발 참고서, 주제 85개). korean-pg-comparison(PG 수수료 — 옛 값이라 틀림)은 뺐고, http-status 는 따로 있던 도구 그대로. 고친 것: OWASP 2021→2025판, Kafka ZooKeeper 제거(4.0), @MockBean→@MockitoBean, Spring Security 7 람다 문법, 네이버 로그인 CI 주장 삭제, 애플 로그인 정책(개인정보 보호형 로그인), 옛 프로젝트 이야기·도메인(comma.ddns.net) 삭제 등
+- dev-cheatsheet(개발 참조표)는 '텍스트·문서' → '개발 참고' 묶음으로
+- 학습 70과목 → 69과목(kana-study 는 자료가 없음). 921목차·79,211문제. 시험 → 연습(정답이 함께 내려감, 앞 목차 잠금 없음), 진도·오답은 이 브라우저
+- 더한 도구(옛 저장소에 없던 것): gitignore-generator(.gitignore 만들기) · ppi-calculator(화면 PPI 계산기). 색 대비·팀 나누기·만 나이처럼 떠올린 것은 이미 다른 도구 안에 있어 더하지 않음

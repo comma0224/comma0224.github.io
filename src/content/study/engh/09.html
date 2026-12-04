@@ -1,0 +1,136 @@
+<h2>글의 흐름을 잇는 고리</h2>
+<p>글의 문장들은 앞 문장이 던진 말을 뒤 문장이 받는 <strong>고리</strong>로 이어진다. 순서 배열과 문장 삽입 문제는 이 고리를 찾는 유형이다. 앞 문장을 모르면 뜻이 통하지 않는 말 — 대명사, 지시어, 정관사, 연결어 — 이 바로 고리다.</p>
+<table>
+<thead>
+<tr>
+<th>고리</th>
+<th>예</th>
+<th>알려 주는 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>대명사</td>
+<td>he, she, it, they, them</td>
+<td>앞에 그 사람·사물이 이미 나왔다</td>
+</tr>
+<tr>
+<td>지시어</td>
+<td>this, that, these, such + 명사</td>
+<td>앞 내용을 묶어 가리킨다 (this problem, such behavior)</td>
+</tr>
+<tr>
+<td>정관사</td>
+<td>a scientist → the scientist</td>
+<td>처음은 a, 다시 나오면 the</td>
+</tr>
+<tr>
+<td>연결어</td>
+<td>however, for example, as a result, also</td>
+<td>앞과의 관계 (대조·예시·결과·추가)</td>
+</tr>
+<tr>
+<td>순서·시간</td>
+<td>first, then, later, finally, after that</td>
+<td>일의 차례</td>
+</tr>
+<tr>
+<td>일반 → 구체</td>
+<td>주장 → 예시 → 세부</td>
+<td>넓은 말이 먼저, 좁은 말이 뒤</td>
+</tr>
+</tbody></table>
+<ul>
+<li><span class="say" lang="en">A scientist once tested this idea.</span> (한 과학자가 이 생각을 시험했다.) → <span class="say" lang="en">The scientist found that the idea was wrong.</span> — a 에서 the 로</li>
+<li><span class="say" lang="en">Some birds fly thousands of kilometers every year.</span> → <span class="say" lang="en">This long journey is called migration.</span> — This 가 앞 내용을 묶음</li>
+</ul>
+<h2>순서 배열 — (A)(B)(C) 이어 붙이기</h2>
+<p>주어진 첫 문단 뒤에 (A)(B)(C) 세 문단을 알맞은 순서로 놓는 문제다. 세 문단 각각의 <strong>첫 문장</strong>과 <strong>마지막 문장</strong>을 보고 앞뒤에 무엇이 와야 하는지 판단한다.</p>
+<ol>
+<li>주어진 글의 마지막 문장이 무엇을 말하고 끝나는지 확인한다.</li>
+<li>(A)(B)(C) 의 첫머리에서 고리(대명사·this·the·연결어)를 찾는다. 고리가 가리키는 대상이 주어진 글에 있으면 그 문단이 첫째 후보다.</li>
+<li>고리가 가리키는 대상이 주어진 글에 없으면 그 문단은 다른 문단 뒤에 온다.</li>
+<li>정한 순서대로 이어 읽어 시간·논리가 자연스러운지 확인한다.</li>
+</ol>
+<pre><code class="language-mermaid">graph LR
+  A[&quot;주어진 글 끝 문장&quot;] --&gt; B{&quot;(A)(B)(C) 첫머리의 고리가&lt;br/&gt;주어진 글을 가리키나?&quot;}
+  B -- 예 --&gt; C[&quot;첫째 문단 후보&quot;]
+  B -- 아니오 --&gt; D[&quot;다른 문단 뒤 (그 고리의 대상이 있는 문단 뒤)&quot;]
+  C --&gt; E[&quot;남은 둘도 같은 방법으로 → 이어 읽어 확인&quot;]
+  D --&gt; E
+</code></pre>
+<p>예를 들어 주어진 글이 &#39;어떤 학자가 새로운 실험을 계획했다&#39; 로 끝나고, (B)가 &#39;In the experiment, …&#39;, (A)가 &#39;These results surprised …&#39;, (C)가 &#39;However, when the same test …&#39; 로 시작한다면 실험 → 결과 → 반전의 순서 (B)-(A)-(C) 가 된다. These results 는 결과를 말한 문단 뒤에, However 는 대조할 앞 내용 뒤에 온다.</p>
+<h2>문장 삽입 — 끊긴 자리 찾기</h2>
+<p>주어진 한 문장이 글의 ①…④ 중 어디에 들어가야 하는지 고르는 문제다. 두 방향에서 단서를 찾는다.</p>
+<p><strong>주어진 문장 안의 고리</strong>: 주어진 문장에 this·such·they·the·however 가 있으면 그 말이 가리키는 대상 <strong>바로 뒤</strong>가 자리다. &#39;However, this method has a weakness.&#39; 라면 앞에 그 방법을 장점 위주로 설명한 문장이 있어야 한다.</p>
+<p><strong>글의 끊긴 자리</strong>: 주어진 문장을 빼고 읽었을 때 흐름이 <strong>갑자기 튀는 곳</strong>이 있다. 앞 문장에 없던 대상을 the·it 으로 받거나, 앞 내용과 맞지 않는 연결어가 나오는 곳이다. 이 자리 바로 앞이 정답이다.</p>
+<table>
+<thead>
+<tr>
+<th>단서</th>
+<th>주어진 문장</th>
+<th>들어갈 자리</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>대명사</td>
+<td>They also help to …</td>
+<td>복수 대상이 나온 뒤, also 라 비슷한 내용이 하나 나온 뒤</td>
+</tr>
+<tr>
+<td>역접</td>
+<td>But this was not the end.</td>
+<td>끝난 것처럼 보인 일 뒤</td>
+</tr>
+<tr>
+<td>예시</td>
+<td>For example, …</td>
+<td>일반 진술 뒤</td>
+</tr>
+<tr>
+<td>결과</td>
+<td>As a result, …</td>
+<td>원인 뒤</td>
+</tr>
+<tr>
+<td>새 대상 소개</td>
+<td>A new problem appeared: …</td>
+<td>그 문제를 the problem 으로 받는 문장 앞</td>
+</tr>
+</tbody></table>
+<h2>무관한 문장 찾기</h2>
+<p>흐름 문제의 하나로, 글의 주제와 관계없는 문장 하나를 고르는 유형도 있다. 이 문장은 대개 <strong>소재는 같지만 초점이 다르다</strong>. 예를 들어 &#39;커피가 수면에 미치는 영향&#39; 을 다루는 글에 &#39;커피는 에티오피아에서 처음 발견되었다&#39; 가 끼면, 커피라는 소재는 같아도 수면과 무관하므로 정답이다. 주제문을 먼저 잡고 각 문장이 주제를 뒷받침하는지 하나씩 확인한다.</p>
+<h2>자주 하는 실수</h2>
+<table>
+<thead>
+<tr>
+<th>실수</th>
+<th>왜 틀리나</th>
+<th>바로잡기</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>해석만으로 순서 정하기</td>
+<td>그럴듯한 순서가 여럿 나온다</td>
+<td>고리(대명사·this·the)를 근거로</td>
+</tr>
+<tr>
+<td>문단 첫 문장만 보기</td>
+<td>다음 문단과 이어지는 고리는 끝 문장에 있다</td>
+<td>문단의 끝 문장도 확인</td>
+</tr>
+<tr>
+<td>a ↔ the 무시</td>
+<td>처음 나오는 대상은 a 로 소개된다</td>
+<td>a 가 있는 문단이 앞</td>
+</tr>
+<tr>
+<td>삽입 자리를 앞쪽에서 서둘러 고르기</td>
+<td>흐름이 끊기는 곳은 뒤에 있을 수 있다</td>
+<td>끝까지 읽고 튀는 곳 확인</td>
+</tr>
+<tr>
+<td>무관한 문장을 소재로 판단</td>
+<td>소재가 같아도 초점이 다르다</td>
+<td>주제문과 초점 비교</td>
+</tr>
+</tbody></table>

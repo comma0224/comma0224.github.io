@@ -1,0 +1,187 @@
+<h2>null 이 문제가 되는 까닭</h2>
+<p>Java 에서 참조형 변수는 언제든 <code>null</code> 일 수 있고, 타입만 보고는 그 사실을 알 수 없다. <code>Member findById(long id)</code> 의 반환값이 null 일 수 있는지는 문서나 구현을 읽어야 안다. 부르는 쪽이 검사를 잊으면 한참 뒤 다른 곳에서 <code>NullPointerException</code> 이 나고, 그 null 이 어디서 왔는지 거꾸로 추적해야 한다.</p>
+<p>null 을 줄이는 방법은 여러 층이 있다.</p>
+<table>
+<thead>
+<tr>
+<th>층</th>
+<th>방법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>반환값</td>
+<td>값이 없을 수 있는 단건 조회는 <code>Optional&lt;T&gt;</code>, 목록은 null 대신 <strong>빈 리스트</strong></td>
+</tr>
+<tr>
+<td>입력 검사</td>
+<td>생성자·공개 메서드 첫머리에서 <code>Objects.requireNonNull(x, &quot;x 는 필수&quot;)</code> — 빨리 실패</td>
+</tr>
+<tr>
+<td>기본값</td>
+<td><code>Objects.requireNonNullElse(x, 기본값)</code>, <code>map.getOrDefault(k, 0)</code></td>
+</tr>
+<tr>
+<td>비교</td>
+<td><code>&quot;admin&quot;.equals(role)</code>, <code>Objects.equals(a, b)</code> — null 쪽에서 메서드를 부르지 않는다</td>
+</tr>
+<tr>
+<td>표시</td>
+<td><code>@Nullable</code>·<code>@NonNull</code> 어노테이션(JSpecify 등)과 정적 분석 도구로 컴파일 때 경고</td>
+</tr>
+<tr>
+<td>설계</td>
+<td>필드는 생성할 때 채우고, 의미 있는 빈 값(빈 문자열·0)과 &#39;모름&#39;(null)을 구별한다</td>
+</tr>
+</tbody></table>
+<p>null 은 문자열 이어 붙이기에서도 조용히 퍼진다. <code>null + &quot;!&quot;</code> 는 예외 없이 <code>&quot;null!&quot;</code> 이 되어 화면에 &quot;null&quot; 글자가 찍힌다. 예외가 안 났다고 안전한 것이 아니다.</p>
+<h2>Optional 만들고 꺼내기</h2>
+<p><code>Optional&lt;T&gt;</code> 는 &quot;값이 하나 있거나 없다&quot;를 타입으로 드러내는 상자다(Java 8). 반환 타입에 쓰면 부르는 쪽이 비어 있는 경우를 생각하도록 이끈다.</p>
+<pre><code class="language-java">Optional.of(member);            // 값이 꼭 있을 때 — null 을 넣으면 그 자리에서 NPE
+Optional.ofNullable(maybe);     // null 일 수도 있을 때 — null 이면 empty
+Optional.empty();               // 빈 상자
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>꺼내는 법</th>
+<th>비어 있으면</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>get()</code></td>
+<td><code>NoSuchElementException</code></td>
+<td>검사 없이 쓰면 NPE 를 다른 예외로 바꾼 것뿐 — 쓰지 않는다</td>
+</tr>
+<tr>
+<td><code>orElseThrow()</code></td>
+<td><code>NoSuchElementException</code></td>
+<td><code>get()</code> 과 같지만 &quot;없으면 던진다&quot;는 뜻이 이름에 보인다(Java 10)</td>
+</tr>
+<tr>
+<td><code>orElseThrow(() -&gt; new NotFoundException(id))</code></td>
+<td>준 예외</td>
+<td>실무에서 가장 흔하다</td>
+</tr>
+<tr>
+<td><code>orElse(기본값)</code></td>
+<td>기본값</td>
+<td>기본값 식은 <strong>값이 있어도 늘 계산된다</strong></td>
+</tr>
+<tr>
+<td><code>orElseGet(() -&gt; 계산)</code></td>
+<td>계산 결과</td>
+<td>비어 있을 때만 계산한다</td>
+</tr>
+<tr>
+<td><code>ifPresent(값 -&gt; …)</code></td>
+<td>아무것도 안 함</td>
+<td></td>
+</tr>
+<tr>
+<td><code>ifPresentOrElse(값 -&gt; …, () -&gt; …)</code></td>
+<td>둘째 함수</td>
+<td>Java 9</td>
+</tr>
+</tbody></table>
+<p><code>orElse</code> 와 <code>orElseGet</code> 의 차이는 실제로 사고를 낸다. <code>findUser(id).orElse(createGuest())</code> 는 사용자가 있어도 <code>createGuest()</code> 를 부른다. 그 메서드가 DB 에 손님 행을 넣는다면 조회할 때마다 쓰레기 행이 쌓인다. 기본값이 상수가 아니면 <code>orElseGet</code> 을 쓴다.</p>
+<pre><code class="language-java">Optional&lt;String&gt; name = Optional.of(&quot;kim&quot;);
+name.orElse(make(&quot;A&quot;));          // make 가 실행된다 — 결과는 kim
+name.orElseGet(() -&gt; make(&quot;B&quot;)); // make 가 실행되지 않는다
+</code></pre>
+<h2>꺼내지 않고 변환하기</h2>
+<p><code>isPresent()</code> 로 검사하고 <code>get()</code> 으로 꺼내는 코드는 null 검사와 다를 바 없다. Optional 의 힘은 꺼내지 않고 이어서 변환하는 데 있다.</p>
+<pre><code class="language-java">record Address(String city) {}
+record Member(String name, Optional&lt;Address&gt; address) {}   // 설명용 — 아래 &#39;쓰지 말 곳&#39; 참고
+
+String city = memberRepository.findById(id)        // Optional&lt;Member&gt;
+        .flatMap(Member::address)                  // Optional&lt;Address&gt; — map 이면 Optional&lt;Optional&lt;Address&gt;&gt;
+        .map(Address::city)                        // Optional&lt;String&gt;
+        .filter(c -&gt; !c.isBlank())
+        .orElse(&quot;미등록&quot;);
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>메서드</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>map(f)</code></td>
+<td>값이 있으면 f 를 적용; f 가 null 을 돌려주면 empty</td>
+</tr>
+<tr>
+<td><code>flatMap(f)</code></td>
+<td>f 가 Optional 을 돌려줄 때 겹치지 않게 펼친다</td>
+</tr>
+<tr>
+<td><code>filter(p)</code></td>
+<td>조건에 안 맞으면 empty</td>
+</tr>
+<tr>
+<td><code>or(() -&gt; 다른Optional)</code></td>
+<td>비어 있으면 다른 Optional 로(Java 9) — 캐시 → DB 순서 찾기</td>
+</tr>
+<tr>
+<td><code>stream()</code></td>
+<td>값이 있으면 원소 1개, 없으면 0개 스트림(Java 9) — <code>flatMap(Optional::stream)</code> 으로 빈 것 걸러 내기</td>
+</tr>
+</tbody></table>
+<h2>쓰지 말아야 할 곳</h2>
+<p>Optional 은 <strong>반환 타입</strong>을 위해 설계되었다. 다른 곳에 쓰면 득보다 실이 크다.</p>
+<table>
+<thead>
+<tr>
+<th>쓰는 곳</th>
+<th>문제</th>
+<th>대신</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>필드</td>
+<td>객체마다 상자가 하나 더 생기고, 직렬화(<code>Serializable</code>)도 안 된다</td>
+<td>필드는 null 가능으로 두고 getter 가 <code>Optional</code> 을 돌려준다</td>
+</tr>
+<tr>
+<td>메서드 매개변수</td>
+<td>부르는 쪽이 <code>Optional.empty()</code>·<code>Optional.of(x)</code> 로 감싸야 하고, Optional 자체로 null 이 올 수도 있다</td>
+<td>오버로딩하거나 null 허용을 문서화</td>
+</tr>
+<tr>
+<td>컬렉션의 원소·<code>Optional&lt;List&lt;T&gt;&gt;</code></td>
+<td>빈 리스트가 이미 &#39;없음&#39;을 뜻한다</td>
+<td>빈 컬렉션</td>
+</tr>
+<tr>
+<td><code>Optional</code> 변수에 null 대입</td>
+<td>가장 나쁜 경우 — 검사할 것이 둘이 된다</td>
+<td>늘 <code>Optional.empty()</code></td>
+</tr>
+<tr>
+<td>기본형</td>
+<td>박싱 비용</td>
+<td><code>OptionalInt</code>·<code>OptionalLong</code>·<code>OptionalDouble</code></td>
+</tr>
+<tr>
+<td>성능이 중요한 반복문 안</td>
+<td>매번 객체를 만든다</td>
+<td>null 검사</td>
+</tr>
+</tbody></table>
+<h2>실무 예 — 조회 계층</h2>
+<p>Spring 의 <code>JdbcTemplate.queryForObject</code> 는 결과가 없으면 null 이 아니라 <code>EmptyResultDataAccessException</code> 을 던진다. 저장소 계층에서 이를 Optional 로 바꿔 두면 서비스 코드가 자연스럽다.</p>
+<pre><code class="language-java">public Optional&lt;Member&gt; findById(long id) {
+    List&lt;Member&gt; rows = jdbc.query(&quot;SELECT id, name FROM member WHERE id = ?&quot;, memberMapper, id);
+    return rows.stream().findFirst();                 // 0건이면 empty, 예외를 흐름 제어에 쓰지 않는다
+}
+
+public Member get(long id) {                          // 서비스: 없으면 404 로 바뀔 업무 예외
+    return memberRepository.findById(id).orElseThrow(() -&gt; new MemberNotFoundException(id));
+}
+
+public List&lt;Post&gt; findByAuthor(long authorId) {       // 목록은 Optional 대신 빈 리스트
+    return jdbc.query(&quot;SELECT … WHERE author_id = ?&quot;, postMapper, authorId);
+}
+</code></pre>
+<p>Spring Data 의 <code>findById</code> 도 같은 모양(<code>Optional&lt;T&gt;</code>)을 돌려준다. 컨트롤러가 Optional 을 그대로 JSON 으로 내보내는 일은 피하고, 서비스에서 값이나 예외로 정리해 넘긴다.</p>

@@ -1,0 +1,188 @@
+<h2>스크립트의 뼈대</h2>
+<p>셸 스크립트는 터미널에 칠 명령을 파일에 모아 둔 것이다. 첫 줄의 <strong>셔뱅</strong>(shebang) <code>#!/bin/bash</code> 는 &quot;이 파일은 이 해석기로 실행하라&quot;는 커널에 대한 지시다. <code>./run.sh</code> 로 실행하면 커널이 첫 줄을 읽어 <code>/bin/bash run.sh</code> 로 바꿔 실행한다. 그래서 실행 비트(<code>chmod +x</code>)가 필요하다. <code>bash run.sh</code> 로 직접 해석기를 지정하면 실행 비트도 셔뱅도 필요 없다.</p>
+<pre><code class="language-bash">#!/bin/bash
+set -euo pipefail          # 실수를 조기에 잡는 세 가지 안전장치
+
+name=&quot;${1:-world}&quot;         # 첫 인자, 없으면 world
+echo &quot;hello, $name&quot;
+</code></pre>
+<p><code>set -e</code> 는 명령이 실패(종료 코드 0 아님)하면 스크립트를 멈춘다. <code>set -u</code> 는 정의되지 않은 변수를 쓰면 오류를 낸다. <code>set -o pipefail</code> 은 파이프라인 중간 명령이 실패해도 전체를 실패로 본다(기본은 마지막 명령의 결과만 본다). 이 세 줄이 없으면 변수 이름 오타 하나가 조용히 빈 문자열이 되어 엉뚱한 곳을 지우는 사고로 이어진다.</p>
+<p><code>source run.sh</code>(또는 <code>. run.sh</code>)는 새 프로세스를 띄우지 않고 <strong>현재 셸에서</strong> 줄들을 실행한다. 그래서 스크립트 안의 변수 대입·<code>cd</code> 가 현재 셸에 남는다. <code>~/.bashrc</code> 를 고친 뒤 <code>source ~/.bashrc</code> 하는 이유다.</p>
+<h2>종료 코드와 조건문</h2>
+<p>모든 명령은 끝날 때 0~255 의 <strong>종료 코드</strong>를 남기고 <code>$?</code> 로 읽는다. 0 이 성공, 나머지는 실패다. 셸의 조건문은 바로 이 코드를 본다. <code>if</code> 뒤에 오는 것은 &quot;참/거짓 식&quot;이 아니라 <strong>명령</strong>이며, 그 명령의 종료 코드가 0 이면 참이다.</p>
+<pre><code class="language-bash">if grep -q &quot;ERROR&quot; app.log; then     # grep 이 찾으면 0 → 참
+    echo &quot;오류 있음&quot;
+fi
+
+if [[ -f &quot;$file&quot; &amp;&amp; -r &quot;$file&quot; ]]; then   # 파일이 있고 읽을 수 있으면
+    ...
+elif [[ &quot;$count&quot; -gt 10 ]]; then
+    ...
+else
+    ...
+fi
+</code></pre>
+<p><code>[ ]</code> 와 <code>[[ ]]</code> 는 조건을 검사하는 명령이다. <code>[</code> 는 실제로 <code>test</code> 라는 명령의 다른 이름이라 <code>[ -f $file ]</code> 처럼 <strong>양옆에 공백</strong>이 있어야 하고, 변수가 비면 인자가 사라져 문법 오류가 난다. bash 의 <code>[[ ]]</code> 는 단어 분리를 하지 않아 안전하고 <code>&amp;&amp;</code>·<code>||</code>·정규식 <code>=~</code> 도 쓸 수 있어 bash 스크립트에서는 <code>[[ ]]</code> 를 쓰는 것이 좋다.</p>
+<table>
+<thead>
+<tr>
+<th>검사</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>-f</code> / <code>-d</code> / <code>-e</code></td>
+<td>일반 파일 / 디렉터리 / 존재</td>
+</tr>
+<tr>
+<td><code>-r</code> / <code>-w</code> / <code>-x</code></td>
+<td>읽기 / 쓰기 / 실행 가능</td>
+</tr>
+<tr>
+<td><code>-z &quot;$s&quot;</code> / <code>-n &quot;$s&quot;</code></td>
+<td>빈 문자열 / 비어 있지 않음</td>
+</tr>
+<tr>
+<td><code>=</code> / <code>!=</code></td>
+<td>문자열 비교</td>
+</tr>
+<tr>
+<td><code>-eq -ne -lt -le -gt -ge</code></td>
+<td>정수 비교. <code>&lt;</code> <code>&gt;</code> 는 문자열 비교(사전순)라 숫자에 쓰면 틀린다</td>
+</tr>
+</tbody></table>
+<p><code>&amp;&amp;</code> 와 <code>||</code> 로 짧게 쓸 수도 있다. <code>mkdir -p out &amp;&amp; cd out</code> 은 앞이 성공해야 뒤를 실행하고, <code>cmd || echo &quot;실패&quot;</code> 는 앞이 실패할 때만 뒤를 실행한다.</p>
+<h2>반복문과 인자</h2>
+<pre><code class="language-bash">for f in *.log; do             # 글롭 → 파일마다
+    gzip &quot;$f&quot;
+done
+
+for ((i = 0; i &lt; 5; i++)); do echo &quot;$i&quot;; done
+
+while read -r line; do         # 파일을 한 줄씩 (-r: 백슬래시 그대로)
+    echo &quot;줄: $line&quot;
+done &lt; input.txt
+
+until ping -c1 db &gt;/dev/null 2&gt;&amp;1; do sleep 1; done   # 될 때까지
+</code></pre>
+<p><code>for f in $(ls)</code> 는 흔한 실수다. 출력이 공백에서 쪼개져 이름에 공백이 있는 파일이 둘로 나뉜다. 글롭 <code>*.log</code> 는 셸이 파일 이름 단위로 펼치므로 안전하다. <code>while read</code> 로 파일을 읽을 때 <code>| while</code> 처럼 파이프로 넣으면 while 이 서브셸에서 돌아 안에서 바꾼 변수가 밖에 남지 않는다. <code>done &lt; 파일</code> 리다이렉션을 쓰면 이 문제가 없다.</p>
+<p>스크립트가 받은 인자는 <strong>위치 매개변수</strong>로 들어온다.</p>
+<table>
+<thead>
+<tr>
+<th>변수</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>$0</code></td>
+<td>스크립트 이름</td>
+</tr>
+<tr>
+<td><code>$1</code> <code>$2</code> …</td>
+<td>첫째·둘째 인자</td>
+</tr>
+<tr>
+<td><code>$#</code></td>
+<td>인자 개수</td>
+</tr>
+<tr>
+<td><code>&quot;$@&quot;</code></td>
+<td>모든 인자를 <strong>각각 따옴표로 감싼 것처럼</strong> — 반복문에는 항상 이것</td>
+</tr>
+<tr>
+<td><code>&quot;$*&quot;</code></td>
+<td>모든 인자를 한 문자열로 합친 것</td>
+</tr>
+<tr>
+<td><code>$?</code></td>
+<td>직전 명령의 종료 코드</td>
+</tr>
+<tr>
+<td><code>$$</code></td>
+<td>현재 셸의 PID</td>
+</tr>
+<tr>
+<td><code>shift</code></td>
+<td>인자를 왼쪽으로 한 칸 밀기</td>
+</tr>
+</tbody></table>
+<h2>함수와 변수 범위</h2>
+<pre><code class="language-bash">log() {                        # function 키워드 없이도 됨
+    local level=&quot;$1&quot;; shift    # local: 이 함수 안에서만
+    echo &quot;[$level] $*&quot; &gt;&amp;2     # 로그는 stderr 로
+}
+
+backup() {
+    local src=&quot;$1&quot; dst=&quot;$2&quot;
+    [[ -d &quot;$src&quot; ]] || { log ERROR &quot;없는 폴더: $src&quot;; return 1; }
+    cp -r &quot;$src&quot; &quot;$dst&quot;
+}
+
+backup /data /backup || exit 1
+</code></pre>
+<p>함수 안에서도 인자는 <code>$1</code>, <code>$2</code> 로 받고, 값은 <code>return 코드</code> 가 아니라 <strong>표준 출력에 echo 하고 호출 쪽이 <code>$(함수)</code> 로 받는</strong> 방식으로 돌려준다. <code>return</code> 은 종료 코드(0~255)만 돌려준다. 변수는 기본으로 <strong>전역</strong>이라 <code>local</code> 을 붙이지 않으면 함수 밖의 같은 이름 변수를 덮어쓴다. 로그 메시지를 stderr 로 보내는 이유는 <code>$(함수)</code> 로 결과를 받을 때 로그가 결과에 섞이지 않게 하기 위해서다.</p>
+<h2>변수 확장과 문자열 다루기</h2>
+<p>bash 는 <code>${변수...}</code> 꼴로 간단한 문자열 조작을 제공한다. <code>sed</code>·<code>awk</code> 를 띄우지 않아 빠르다.</p>
+<table>
+<thead>
+<tr>
+<th>표기</th>
+<th>뜻</th>
+<th>예 (<code>f=/var/log/app.log</code>)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>${f:-기본}</code></td>
+<td>비어 있으면 기본값</td>
+<td></td>
+</tr>
+<tr>
+<td><code>${f:?메시지}</code></td>
+<td>비어 있으면 메시지 내고 종료</td>
+<td><code>rm -rf &quot;${DIR:?}&quot;/</code></td>
+</tr>
+<tr>
+<td><code>${#f}</code></td>
+<td>길이</td>
+<td>16</td>
+</tr>
+<tr>
+<td><code>${f##*/}</code></td>
+<td>앞에서 가장 길게 <code>*/</code> 삭제</td>
+<td><code>app.log</code> (basename)</td>
+</tr>
+<tr>
+<td><code>${f%/*}</code></td>
+<td>뒤에서 가장 짧게 <code>/*</code> 삭제</td>
+<td><code>/var/log</code> (dirname)</td>
+</tr>
+<tr>
+<td><code>${f%.log}</code></td>
+<td>뒤에서 <code>.log</code> 삭제</td>
+<td><code>/var/log/app</code></td>
+</tr>
+<tr>
+<td><code>${f/log/txt}</code></td>
+<td>처음 하나 치환 (<code>//</code> 는 전부)</td>
+<td><code>/var/txt/app.log</code></td>
+</tr>
+</tbody></table>
+<p><code>#</code> 은 앞을, <code>%</code> 는 뒤를 깎고 두 번 쓰면 가장 길게 깎는다. 산술은 <code>$(( ))</code> 로 한다: <code>echo $((3 + 4 * 2))</code>, <code>((count++))</code>. 정수만 되며 소수는 <code>bc</code> 나 <code>awk</code> 가 필요하다.</p>
+<h2>흔한 함정과 디버깅</h2>
+<ul>
+<li>변수는 항상 <code>&quot;$var&quot;</code> 로 감싼다. 공백·글롭 문자가 들어 있을 때 쪼개지는 것을 막는다</li>
+<li><code>=</code> 양옆에 공백을 두지 않는다. <code>a = 1</code> 은 명령 <code>a</code> 실행이다</li>
+<li>숫자 비교에 <code>&lt;</code> 를 쓰지 않는다. <code>[[ 10 &lt; 9 ]]</code> 는 사전순이라 참이다</li>
+<li><code>cd</code> 실패를 확인한다. <code>cd &quot;$dir&quot; &amp;&amp; rm -rf *</code> 처럼 <code>&amp;&amp;</code> 로 묶지 않으면 <code>cd</code> 가 실패했을 때 엉뚱한 곳에서 <code>rm</code> 이 돈다</li>
+<li><code>bash -x script.sh</code> 또는 스크립트 안의 <code>set -x</code> 는 실행하는 명령을 확장된 상태로 보여 준다. 변수가 어떻게 펼쳐졌는지 바로 보인다</li>
+<li><code>shellcheck script.sh</code> 는 위의 함정 대부분을 정적으로 잡아 준다</li>
+</ul>
+<pre><code class="language-mermaid">graph TD
+  A[&quot;실행 ./x.sh&quot;] --&gt; B[&quot;커널이 #! 읽음&quot;] --&gt; C[&quot;bash x.sh 로 실행&quot;]
+  C --&gt; D[&quot;한 줄씩: 확장 → 명령 실행 → $? 기록&quot;]
+  D --&gt; E{&quot;set -e 이고 실패?&quot;}
+  E -- 예 --&gt; F[&quot;즉시 종료&quot;]
+  E -- 아니오 --&gt; D
+</code></pre>
+<p>스크립트가 수십 줄을 넘어 자료 구조·오류 처리가 복잡해지면 Python 같은 언어로 옮기는 것이 낫다. 셸 스크립트의 강점은 기존 명령을 이어 붙이는 데 있지, 데이터를 다루는 데 있지 않다.</p>

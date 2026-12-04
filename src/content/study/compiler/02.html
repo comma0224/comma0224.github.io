@@ -1,0 +1,148 @@
+<h2>토큰이란</h2>
+<p>어휘 분석(lexical analysis)은 소스 글자의 줄을 <strong>토큰</strong>(token)의 줄로 바꾸는 단계다. 토큰은 문법에서 더 쪼개지지 않는 낱말 하나로, 보통 세 가지 정보를 가진다.</p>
+<table>
+<thead>
+<tr>
+<th>칸</th>
+<th>뜻</th>
+<th><code>let x = 42;</code> 의 <code>42</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>종류(kind)</td>
+<td>숫자·이름·키워드·기호 등</td>
+<td><code>Number</code></td>
+</tr>
+<tr>
+<td>글자(lexeme)</td>
+<td>원본에서 잘라 낸 글자</td>
+<td><code>&quot;42&quot;</code></td>
+</tr>
+<tr>
+<td>위치(span)</td>
+<td>시작·끝 위치(줄·칸)</td>
+<td>1줄 9칸…11칸</td>
+</tr>
+</tbody></table>
+<p>종류는 파서가 문법을 따질 때 쓰고, 글자는 값(42)이나 이름(x)을 꺼낼 때 쓰며, 위치는 오류 메시지에 &quot;3줄 7칸&quot;처럼 알려 줄 때 쓴다. 공백·줄바꿈·주석은 대부분 언어에서 토큰을 나누는 역할만 하고 버린다. 다만 코드 정렬기(Prettier)나 편집기의 구문 색칠처럼 원본을 그대로 되살려야 하는 도구는 주석과 공백도 &#39;부가 정보(trivia)&#39;로 붙여 둔다. TypeScript 컴파일러의 스캐너도 주석 위치를 기억해 둔다.</p>
+<p>계산기 언어의 토큰 종류는 다음 정도면 된다.</p>
+<pre><code class="language-ts">type Kind =
+  | &#39;num&#39; | &#39;ident&#39;                         // 42, x
+  | &#39;let&#39; | &#39;print&#39; | &#39;fn&#39; | &#39;return&#39;      // 키워드
+  | &#39;+&#39; | &#39;-&#39; | &#39;*&#39; | &#39;/&#39; | &#39;=&#39; | &#39;==&#39; | &#39;(&#39; | &#39;)&#39; | &#39;{&#39; | &#39;}&#39; | &#39;;&#39; | &#39;,&#39;
+  | &#39;eof&#39;;                                  // 입력 끝 표시
+
+interface Token { kind: Kind; text: string; start: number; end: number }
+</code></pre>
+<p>끝에 <code>eof</code> 토큰을 하나 붙이는 것은 파서가 &quot;입력이 끝났는가&quot;를 따로 검사하지 않고 토큰 종류 비교 하나로 처리하게 하려는 습관이다.</p>
+<h2>손으로 쓰는 렉서</h2>
+<p>렉서는 글자를 하나씩 보면서 &quot;지금 글자로 어떤 토큰이 시작되는가&quot;를 고르고, 그 토큰이 끝날 때까지 읽는 반복문이다.</p>
+<pre><code class="language-ts">const KEYWORDS = new Set([&#39;let&#39;, &#39;print&#39;, &#39;fn&#39;, &#39;return&#39;]);
+
+function lex(src: string): Token[] {
+  const out: Token[] = [];
+  let i = 0;
+  while (i &lt; src.length) {
+    const c = src[i];
+    if (c === &#39; &#39; || c === &#39;\n&#39; || c === &#39;\t&#39;) { i++; continue; }   // 공백은 버림
+    if (c === &#39;/&#39; &amp;&amp; src[i + 1] === &#39;/&#39;) {                             // 줄 주석
+      while (i &lt; src.length &amp;&amp; src[i] !== &#39;\n&#39;) i++;
+      continue;
+    }
+    const start = i;
+    if (isDigit(c)) {
+      while (isDigit(src[i])) i++;
+      out.push({ kind: &#39;num&#39;, text: src.slice(start, i), start, end: i });
+    } else if (isAlpha(c)) {
+      while (isAlpha(src[i]) || isDigit(src[i])) i++;
+      const text = src.slice(start, i);
+      out.push({ kind: KEYWORDS.has(text) ? (text as Kind) : &#39;ident&#39;, text, start, end: i });
+    } else if (c === &#39;=&#39; &amp;&amp; src[i + 1] === &#39;=&#39;) {
+      i += 2; out.push({ kind: &#39;==&#39;, text: &#39;==&#39;, start, end: i });
+    } else if (&#39;+-*/=(){};,&#39;.includes(c)) {
+      i++; out.push({ kind: c as Kind, text: c, start, end: i });
+    } else {
+      throw new Error(`${start}번째 글자 &#39;${c}&#39; 는 쓸 수 없다`);
+    }
+  }
+  out.push({ kind: &#39;eof&#39;, text: &#39;&#39;, start: i, end: i });
+  return out;
+}
+</code></pre>
+<p>이 짧은 코드에 렉서의 중요한 규칙이 거의 다 들어 있다.</p>
+<ul>
+<li><strong>키워드와 식별자</strong>: <code>let</code> 과 <code>letter</code> 는 둘 다 글자로 시작한다. 렉서는 먼저 이름 모양을 끝까지 읽은 다음, 그 글자가 키워드 목록에 있으면 키워드, 없으면 식별자로 정한다. 그래서 <code>letter</code> 가 <code>let</code> + <code>ter</code> 로 끊기지 않는다.</li>
+<li><strong>최장 일치</strong>(maximal munch): <code>==</code> 를 보면 <code>=</code> 두 개가 아니라 <code>==</code> 하나로 끊는다. 가능한 한 <strong>길게</strong> 맞는 토큰을 고르는 것이 기본 규칙이다. <code>&gt;=</code>, <code>=&gt;</code>, <code>===</code>, <code>++</code> 도 같다.</li>
+<li><strong>한 글자 미리 보기</strong>: <code>=</code> 다음 글자를 봐야 <code>=</code> 인지 <code>==</code> 인지 안다. 이렇게 앞을 엿보는 것을 lookahead 라 하며, 렉서는 보통 한두 글자만 엿본다.</li>
+</ul>
+<h2>정규 표현식과 유한 오토마타</h2>
+<p>토큰 종류는 대개 <strong>정규 표현식</strong>으로 적을 수 있다.</p>
+<table>
+<thead>
+<tr>
+<th>토큰</th>
+<th>정규 표현식</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>숫자</td>
+<td><code>[0-9]+(\.[0-9]+)?</code></td>
+</tr>
+<tr>
+<td>식별자</td>
+<td><code>[A-Za-z_][A-Za-z0-9_]*</code></td>
+</tr>
+<tr>
+<td>공백</td>
+<td><code>[ \t\n]+</code></td>
+</tr>
+</tbody></table>
+<p>정규 표현식은 <strong>유한 오토마타</strong>(finite automaton)로 바꿀 수 있다. 상태 몇 개와 &quot;이 글자가 오면 저 상태로&quot; 라는 화살표로 된 기계로, 글자를 하나 읽을 때마다 상태를 하나 옮긴다. 각 상태에서 다음 상태가 하나로 정해지면 DFA(결정적 유한 오토마타), 여러 갈래가 동시에 가능하면 NFA 다. NFA 는 DFA 로 바꿀 수 있고, DFA 는 글자 하나당 표 조회 한 번이라 빠르다.</p>
+<pre><code class="language-mermaid">stateDiagram-v2
+  [*] --&gt; 시작
+  시작 --&gt; 정수부: 숫자
+  정수부 --&gt; 정수부: 숫자
+  정수부 --&gt; 점: &#39;.&#39;
+  점 --&gt; 소수부: 숫자
+  소수부 --&gt; 소수부: 숫자
+  정수부 --&gt; [*]: 끝(받아들임)
+  소수부 --&gt; [*]: 끝(받아들임)
+</code></pre>
+<p>위 그림은 <code>12</code>, <code>3.14</code> 를 받아들이고 <code>3.</code> 는 받아들이지 않는 숫자 오토마타다. lex·flex 같은 <strong>렉서 생성기</strong>는 정규 표현식 목록을 받아 이런 DFA 표를 자동으로 만들어 준다. 반면 실제 대형 컴파일러(TypeScript·V8·javac)의 렉서는 대부분 손으로 쓴다. 오류 메시지·유니코드 처리·문맥 따라 달라지는 규칙을 다루기 쉽기 때문이다. 오토마타 이론 자체는 이 과목에서 더 깊이 다루지 않는다.</p>
+<p>정규 표현식으로 <strong>못</strong> 적는 것도 있다. &quot;여는 괄호와 닫는 괄호의 수가 같다&quot;처럼 짝을 세야 하는 구조는 유한한 상태로는 기억할 수 없다. 그래서 괄호 짝 맞추기는 렉서가 아니라 파서의 일이다.</p>
+<h2>문자열·숫자·주석의 세부</h2>
+<table>
+<thead>
+<tr>
+<th>대상</th>
+<th>렉서가 처리할 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>문자열</td>
+<td>닫는 따옴표까지 읽기, <code>\n</code>·<code>\&quot;</code> 같은 탈출 문자를 진짜 글자로 바꾸기, 닫히지 않으면 오류</td>
+</tr>
+<tr>
+<td>숫자</td>
+<td>소수점·지수(<code>1e3</code>)·구분자(<code>1_000</code>)·16진수(<code>0xFF</code>) 형식, 글자를 값으로 바꾸기</td>
+</tr>
+<tr>
+<td>블록 주석</td>
+<td><code>/* … */</code> 를 끝까지 건너뛰기, 닫히지 않으면 오류</td>
+</tr>
+<tr>
+<td>템플릿 문자열</td>
+<td><code>`a${b}c`</code> 처럼 문자열 중간에 식이 들어가 렉서와 파서가 번갈아 일해야 함</td>
+</tr>
+</tbody></table>
+<p>숫자 글자를 값으로 바꾸는 일은 렉서에서 해도 되고 파서에서 해도 된다. 다만 JavaScript 의 <code>0.1 + 0.2</code> 처럼 값이 부동소수점으로 바뀌는 순간 정밀도가 정해진다는 점은 알아 둔다.</p>
+<h2>문맥이 필요한 어휘 규칙 — JavaScript 의 경우</h2>
+<p>렉서는 원칙적으로 앞뒤 문맥 없이 글자만 보고 끊는다. 그런데 JavaScript·TypeScript 에는 문맥을 봐야 하는 자리가 있다.</p>
+<ul>
+<li><strong><code>/</code> 의 두 얼굴</strong>: <code>a / b</code> 의 <code>/</code> 는 나눗셈이고, <code>x = /ab+c/</code> 의 <code>/</code> 는 정규식 리터럴의 시작이다. 렉서는 &quot;바로 앞 토큰이 값으로 끝났는가&quot;를 보고 판단한다.</li>
+<li><strong>자동 세미콜론 삽입(ASI)</strong>: 줄바꿈 뒤에 문법상 이어 붙일 수 없는 토큰이 오면 세미콜론이 있는 것처럼 본다. 그래서 렉서는 토큰마다 &quot;앞에 줄바꿈이 있었는가&quot;를 기록해 파서에 넘긴다. <code>return</code> 다음 줄에 값을 쓰면 <code>return;</code> 으로 끝나 버리는 함정이 여기서 생긴다.</li>
+<li><strong><code>&gt;&gt;</code> 와 제네릭</strong>: <code>Array&lt;Array&lt;number&gt;&gt;</code> 의 끝 <code>&gt;&gt;</code> 는 최장 일치로 보면 오른쪽 시프트 연산자다. TypeScript 렉서는 이 충돌을 피하려고 <code>&gt;</code> 를 늘 한 글자씩 끊어 두고, 파서가 식 안에서 시프트·비교 연산자가 올 자리일 때만 렉서에 다시 읽게 해 <code>&gt;&gt;</code>·<code>&gt;=</code> 로 합친다(re-scan). javac 처럼 <code>&gt;&gt;</code> 로 끊었다가 타입 인자 안에서 <code>&gt;</code> 두 개로 쪼개는 반대 방식도 있다. 어느 쪽이든 렉서 혼자서는 정하지 못하고 파서의 문맥이 필요하다.</li>
+</ul>
+<p>이처럼 실제 언어의 렉서는 파서와 정보를 주고받는다. 계산기 언어는 이런 모호함이 없게 설계해 렉서를 단순하게 둔다. 새 언어나 설정 파일 형식을 만들 때도 <strong>렉서가 문맥 없이 끊을 수 있게</strong> 문법을 고르면 도구 만들기가 훨씬 쉬워진다.</p>
+<h2>오류와 위치 정보</h2>
+<p>렉서가 만나는 오류는 많지 않다. 쓸 수 없는 글자, 닫히지 않은 문자열·주석, 잘못된 숫자 형식 정도다. 중요한 것은 <strong>위치를 정확히 남기는 것</strong>이다. 토큰마다 시작·끝 위치(글자 번호)를 두면, 줄 번호와 칸 번호는 나중에 줄바꿈 위치 목록으로 계산할 수 있다. 오류 하나에 바로 멈추지 않고 그 글자를 건너뛴 뒤 계속 끊어 오류를 여러 개 모아 보여 주는 렉서도 많다. 편집기에서 입력 중인 코드는 대부분 &#39;잠깐 틀린&#39; 상태이므로, 언어 서버의 렉서는 오류가 있어도 끝까지 토큰을 만들어 내야 한다.</p>

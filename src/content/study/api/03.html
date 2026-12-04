@@ -1,0 +1,190 @@
+<h2>메서드 고르기</h2>
+<p>메서드마다의 약속(안전·멱등)은 net 09 와 web 08 에서 보았다. 실제로 고를 때는 다음 질문 순서를 따르면 대부분 정해진다.</p>
+<pre><code class="language-mermaid">flowchart TD
+  A[서버 상태를 바꾸는가?] -- 아니오 --&gt; G[GET]
+  A -- 예 --&gt; B[지우는가?]
+  B -- 예 --&gt; D[DELETE]
+  B -- 아니오 --&gt; C[주소를 이미 아는 자원을 통째로 놓는가?]
+  C -- 예 --&gt; P[PUT]
+  C -- 아니오 --&gt; E[일부 칸만 바꾸는가?]
+  E -- 예 --&gt; PA[PATCH]
+  E -- 아니오 --&gt; PO[&quot;POST (새로 만들기·그 밖의 동작)&quot;]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>헷갈리는 쌍</th>
+<th>갈리는 기준</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>POST vs PUT 으로 만들기</td>
+<td>서버가 id 를 정하면 <code>POST /posts</code>, 쓰는 쪽이 주소를 정하면 <code>PUT /me/settings</code></td>
+</tr>
+<tr>
+<td>PUT vs PATCH</td>
+<td>PUT 은 보낸 모양이 그대로 새 상태(빠진 칸은 비움), PATCH 는 보낸 칸만 바꿈</td>
+</tr>
+<tr>
+<td>PATCH 의 <code>null</code></td>
+<td><code>{&quot;bio&quot;: null}</code> 이 &#39;지우기&#39; 인지 &#39;그대로&#39; 인지 정해 둔다 — 보통 칸 없음 = 그대로, <code>null</code> = 비우기</td>
+</tr>
+<tr>
+<td>DELETE 두 번</td>
+<td>두 번째는 이미 없음. 결과(없는 상태)는 같으므로 멱등이고, 응답은 204 또는 404 중 하나로 정한다</td>
+</tr>
+</tbody></table>
+<p>PUT 으로 일부 칸만 보내면 나머지 칸이 지워질 수 있다는 점이 흔한 사고다. 화면이 칸 하나만 바꾸는 일이 많다면 PATCH 를 쓰고, 빠진 칸은 건드리지 않는다.</p>
+<h2>성공 코드 고르기</h2>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>코드</th>
+<th>함께 줄 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>읽기 성공, 바꾸기 성공하고 결과를 돌려줌</td>
+<td>200 OK</td>
+<td>결과 본문</td>
+</tr>
+<tr>
+<td>새 자원을 만듦</td>
+<td>201 Created</td>
+<td><code>Location: /posts/42</code> 헤더, 보통 만든 자원 본문</td>
+</tr>
+<tr>
+<td>성공했고 돌려줄 본문이 없음(지우기·설정 끄기)</td>
+<td>204 No Content</td>
+<td>본문 없음</td>
+</tr>
+<tr>
+<td>받기만 하고 처리는 나중에(내보내기·대량 메일)</td>
+<td>202 Accepted</td>
+<td>진행을 물을 주소</td>
+</tr>
+</tbody></table>
+<p>204 에 본문을 넣으면 안 된다 — 받는 쪽이 본문을 읽지 않거나 다음 응답과 섞일 수 있다. 화면이 바뀐 결과를 바로 그려야 한다면 200 과 새 상태를 돌려주는 편이 왕복 한 번을 아낀다.</p>
+<h2>실패 코드 고르기 — 4xx</h2>
+<p>4xx 는 &#39;<strong>요청을 고쳐야 한다</strong>&#39;, 5xx 는 &#39;<strong>서버 쪽 문제라 같은 요청을 나중에 다시 해 볼 수 있다</strong>&#39; 는 신호다. 가장 많이 헷갈리는 것을 상황별로 정리한다.</p>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>코드</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>JSON 이 깨졌다, 필수 값이 없다, 형식이 틀렸다</td>
+<td>400 Bad Request</td>
+<td>요청 자체가 잘못됨</td>
+</tr>
+<tr>
+<td>형식은 맞지만 규칙 위반(시작일 &gt; 종료일)</td>
+<td>400 또는 422</td>
+<td>하나로 정해 통일한다</td>
+</tr>
+<tr>
+<td>로그인 안 함·토큰 만료</td>
+<td>401 Unauthorized</td>
+<td>&#39;누구인지 모름&#39; — 다시 로그인하면 풀림</td>
+</tr>
+<tr>
+<td>로그인했지만 권한 없음</td>
+<td>403 Forbidden</td>
+<td>&#39;누군지 알지만 안 됨&#39;</td>
+</tr>
+<tr>
+<td>자원이 없음, 또는 있다는 사실조차 숨길 때</td>
+<td>404 Not Found</td>
+<td>남의 비공개 자원·관리자 주소</td>
+</tr>
+<tr>
+<td>메서드가 틀림(<code>DELETE /posts</code>)</td>
+<td>405 Method Not Allowed</td>
+<td><code>Allow</code> 헤더로 되는 메서드</td>
+</tr>
+<tr>
+<td>상태가 충돌(이미 있는 이름, 버전이 달라짐)</td>
+<td>409 Conflict</td>
+<td>다시 읽고 고쳐야 함</td>
+</tr>
+<tr>
+<td><code>If-Match</code> 조건이 어긋남</td>
+<td>412 Precondition Failed</td>
+<td>조건부 요청의 실패</td>
+</tr>
+<tr>
+<td>본문 형식을 못 받음(JSON 자리에 XML)</td>
+<td>415 Unsupported Media Type</td>
+<td><code>Content-Type</code> 문제</td>
+</tr>
+<tr>
+<td>너무 자주 부름</td>
+<td>429 Too Many Requests</td>
+<td><code>Retry-After</code> 로 기다릴 시간</td>
+</tr>
+</tbody></table>
+<p>401 과 403 이 가장 자주 섞인다. 화면은 401 을 받으면 토큰을 새로 받거나 로그인 화면으로 보내고, 403 을 받으면 &quot;권한이 없다&quot; 를 보여 준다. 403 을 401 로 잘못 보내면 화면이 로그인을 끝없이 반복한다.</p>
+<p>관리자 주소처럼 <strong>있다는 사실 자체가 정보</strong>인 곳은 권한이 없을 때 403 대신 404 를 주기도 한다. 예시 서비스의 MASTER 경로가 그렇다. 남의 비공개 메모도 403 이 아니라 404 를 주면 &quot;그 번호의 메모가 있다&quot; 는 사실이 새지 않는다.</p>
+<h2>실패 코드 고르기 — 5xx</h2>
+<table>
+<thead>
+<tr>
+<th>코드</th>
+<th>뜻</th>
+<th>예시 서비스 구조에서 흔한 원인</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>500 Internal Server Error</td>
+<td>내 코드가 예상 못 한 예외</td>
+<td>잡지 않은 NullPointerException</td>
+</tr>
+<tr>
+<td>502 Bad Gateway</td>
+<td>앞단(nginx)이 뒤 서버에서 이상한 응답·연결 끊김</td>
+<td>Spring 이 재시작 중</td>
+</tr>
+<tr>
+<td>503 Service Unavailable</td>
+<td>잠시 못 받음(점검·과부하)</td>
+<td>점검 모드, 외부 API 점검</td>
+</tr>
+<tr>
+<td>504 Gateway Timeout</td>
+<td>앞단이 뒤 서버 답을 기다리다 시간 초과</td>
+<td>느린 쿼리·느린 외부 API</td>
+</tr>
+</tbody></table>
+<p>500 은 &#39;내 버그&#39; 의 신호여야 한다. 요청이 잘못된 것을 500 으로 내보내면 오류 감시가 쓸모없어지고 쓰는 쪽은 다시 시도만 반복한다. 그래서 Spring 이 내는 요청 오류(빠진 값·틀린 메서드·깨진 JSON)는 공통 처리기에서 400·404·405 로 바꿔 주는 것이 좋다.</p>
+<p>외부 API 를 부르다 실패했을 때 내 API 가 줄 코드는 &#39;내 쓰는 쪽이 무엇을 해야 하는가&#39; 로 정한다. 외부가 점검 중이면 503(나중에 다시), 외부가 &quot;그런 캐릭터 없음&quot; 이면 내 쪽에서도 404 다. 외부의 상태 코드를 그대로 흘리지 않는다 — 외부가 401 을 주었다면 그것은 <strong>내 서버 키</strong>의 문제지 내 사용자의 로그인 문제가 아니므로, 그대로 401 을 주면 화면이 엉뚱하게 로그아웃된다.</p>
+<h2>넘겨주기와 그 밖의 메서드</h2>
+<table>
+<thead>
+<tr>
+<th>코드</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>301 / 308</td>
+<td>주소가 영영 바뀜(308 은 메서드·본문 유지)</td>
+</tr>
+<tr>
+<td>302 / 307</td>
+<td>잠시 다른 곳(307 은 메서드·본문 유지)</td>
+</tr>
+<tr>
+<td>303 See Other</td>
+<td>POST 처리 뒤 결과 페이지를 GET 으로 보라</td>
+</tr>
+<tr>
+<td>304 Not Modified</td>
+<td>조건부 GET 에서 바뀐 것 없음 — 본문 없이 캐시를 쓰라</td>
+</tr>
+</tbody></table>
+<p>JSON API 에서는 넘겨주기를 거의 쓰지 않는다. <code>fetch</code> 가 넘겨주기를 조용히 따라가 버려 쓰는 쪽이 눈치채기 어렵기 때문이다. 주소를 옮겼다면 옛 주소를 한동안 그대로 받아 주는 편이 낫다.</p>
+<p><code>HEAD</code> 는 GET 과 같되 본문 없이 헤더만 준다(파일 크기 확인). <code>OPTIONS</code> 는 브라우저가 다른 출처에 단순하지 않은 요청(<code>Authorization</code> 같은 헤더, <code>application/json</code> 본문, PUT·DELETE 등)을 보내기 전 CORS 사전 요청(preflight)으로 보낸다. 같은 출처로 부르면 사전 요청이 없으므로, 예시 서비스처럼 nginx 가 화면과 <code>/api</code> 를 한 도메인에서 내주면 이 왕복이 사라진다.</p>

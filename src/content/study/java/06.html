@@ -1,0 +1,163 @@
+<h2>예외의 계층과 두 종류</h2>
+<p>Java 의 예외는 모두 <code>Throwable</code> 을 물려받는다. 예외의 개념과 오류 처리 방식 비교는 lang 10 에서 다뤘고, 여기서는 실제로 코드를 어떻게 쓰는지를 본다.</p>
+<pre><code class="language-mermaid">flowchart TD
+  T[Throwable] --&gt; E[Error: OutOfMemoryError, StackOverflowError — 잡지 않는다]
+  T --&gt; X[Exception]
+  X --&gt; C[&quot;검사 예외: IOException, SQLException …&quot;]
+  X --&gt; R[RuntimeException]
+  R --&gt; U[&quot;비검사 예외: NullPointerException, IllegalArgumentException, IllegalStateException …&quot;]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>컴파일러</th>
+<th>뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>검사 예외(checked)</td>
+<td>잡거나 <code>throws</code> 로 알리지 않으면 컴파일 오류</td>
+<td>정상 동작 중에도 일어날 수 있는 바깥 사정</td>
+<td><code>IOException</code>, <code>SQLException</code></td>
+</tr>
+<tr>
+<td>비검사 예외(unchecked)</td>
+<td>검사하지 않음</td>
+<td>대개 프로그래밍 실수·잘못된 인자·상태</td>
+<td><code>NullPointerException</code>, <code>IllegalArgumentException</code></td>
+</tr>
+<tr>
+<td><code>Error</code></td>
+<td>검사하지 않음</td>
+<td>JVM 수준의 심각한 문제, 회복을 기대하지 않는다</td>
+<td><code>OutOfMemoryError</code></td>
+</tr>
+</tbody></table>
+<p>요즘 라이브러리는 비검사 예외를 많이 쓴다. Spring 의 <code>JdbcTemplate</code> 도 <code>SQLException</code>(검사)을 <code>DataAccessException</code>(비검사)으로 바꿔 던진다. 검사 예외를 강제하면 중간 계층마다 <code>throws</code> 가 퍼지고, 처리할 수 없는 곳에서 억지로 잡아 삼키는 코드가 생기기 쉽기 때문이다.</p>
+<p>자주 쓰는 표준 예외를 알아 두면 직접 만들 일이 줄어든다.</p>
+<table>
+<thead>
+<tr>
+<th>예외</th>
+<th>언제</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>IllegalArgumentException</code></td>
+<td>인자 값이 잘못됨(음수 페이지 번호) — <code>NumberFormatException</code> 이 이것의 하위</td>
+</tr>
+<tr>
+<td><code>IllegalStateException</code></td>
+<td>지금 상태에서 할 수 없는 호출(이미 닫힌 객체 사용)</td>
+</tr>
+<tr>
+<td><code>NullPointerException</code></td>
+<td>null 이면 안 되는 인자 — <code>Objects.requireNonNull(x, &quot;x 는 필수&quot;)</code></td>
+</tr>
+<tr>
+<td><code>UnsupportedOperationException</code></td>
+<td>지원하지 않는 연산(바꿀 수 없는 리스트에 add)</td>
+</tr>
+<tr>
+<td><code>IndexOutOfBoundsException</code></td>
+<td>범위 밖 번호</td>
+</tr>
+<tr>
+<td><code>UncheckedIOException</code></td>
+<td>검사 예외 <code>IOException</code> 을 비검사로 감쌀 때</td>
+</tr>
+</tbody></table>
+<h2>try·catch·finally 의 흐름</h2>
+<pre><code class="language-java">try {
+    System.out.print(&quot;T &quot;);
+    throw new RuntimeException(&quot;x&quot;);
+} catch (RuntimeException e) {
+    System.out.print(&quot;C &quot;);
+} finally {
+    System.out.print(&quot;F &quot;);       // 예외가 나든 안 나든, return 이 있어도 실행
+}
+System.out.println(&quot;after&quot;);     // 출력: T C F after
+</code></pre>
+<p><code>catch</code> 는 위에서부터 맞춰 보고 처음 맞는 하나만 실행한다. 그래서 <strong>구체적인 예외를 위에</strong> 둔다. 넓은 <code>Exception</code> 을 먼저 두면 아래의 <code>NumberFormatException</code> 갈래는 닿을 수 없어 컴파일 오류다. 처리 방법이 같은 예외는 <code>catch (IOException | SQLException e)</code> 처럼 묶는다(서로 상속 관계인 예외는 묶을 수 없다).</p>
+<p><code>finally</code> 와 <code>return</code> 이 섞이면 결과가 헷갈린다.</p>
+<table>
+<thead>
+<tr>
+<th>코드</th>
+<th>결과</th>
+<th>까닭</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>try { return 1; } finally { return 2; }</code></td>
+<td>2</td>
+<td>finally 의 return 이 덮어쓴다(예외도 삼킨다 — 절대 쓰지 않는다)</td>
+</tr>
+<tr>
+<td><code>int x = 1; try { return x; } finally { x = 5; }</code></td>
+<td>1</td>
+<td>돌려줄 값은 return 순간 정해진다</td>
+</tr>
+<tr>
+<td><code>List l = …; try { l.add(&quot;a&quot;); return l; } finally { l.add(&quot;b&quot;); }</code></td>
+<td><code>[a, b]</code></td>
+<td>같은 객체를 고쳤으므로 보인다</td>
+</tr>
+</tbody></table>
+<h2>try-with-resources</h2>
+<p>파일·DB 연결·스트림처럼 닫아야 하는 자원은 <code>AutoCloseable</code> 을 구현하고, <code>try (…)</code> 괄호 안에서 열면 블록이 끝날 때 <strong>연 순서의 반대로</strong> 자동으로 닫힌다. 예외가 나도 닫힌다.</p>
+<pre><code class="language-java">try (Connection con = dataSource.getConnection();
+     PreparedStatement ps = con.prepareStatement(&quot;SELECT name FROM member WHERE id = ?&quot;)) {
+    ps.setLong(1, id);
+    try (ResultSet rs = ps.executeQuery()) {
+        return rs.next() ? rs.getString(1) : null;
+    }
+}   // rs → ps → con 순서로 닫힌다
+</code></pre>
+<p>본문에서 예외가 나고 <code>close()</code> 도 예외를 던지면, 본문 예외가 바깥으로 나가고 <code>close</code> 예외는 <strong>억제된 예외</strong>(suppressed)로 붙는다(<code>e.getSuppressed()</code>). 옛 방식처럼 <code>finally</code> 에서 직접 닫으면 <code>close</code> 예외가 원래 예외를 덮어써 진짜 원인이 사라지기 쉬웠다. Spring 의 <code>JdbcTemplate</code> 은 이 일을 대신 해 주지만, 직접 <code>InputStream</code>·<code>Files.lines</code> 를 열 때는 꼭 try-with-resources 를 쓴다.</p>
+<h2>감싸기와 남기기 — 원인을 잃지 않기</h2>
+<p>낮은 계층의 예외를 높은 계층의 뜻으로 바꿔 던질 때는 <strong>원인(cause)</strong> 을 넘긴다.</p>
+<pre><code class="language-java">try {
+    return Integer.parseInt(raw);
+} catch (NumberFormatException e) {
+    throw new IllegalArgumentException(&quot;page 는 숫자여야 한다: &quot; + raw, e);   // e 를 원인으로
+}
+</code></pre>
+<p>이렇게 하면 스택 추적에 <code>Caused by: java.lang.NumberFormatException …</code> 가 이어 찍혀 처음 원인을 찾을 수 있다. 스택 추적은 위에서부터 &#39;어디서 던졌나&#39;를 보여 주고, 내 코드의 패키지 이름이 처음 나오는 줄과 가장 아래의 <code>Caused by</code> 를 먼저 읽는다. Java 15부터는 기본으로 NPE 메시지가 <code>Cannot invoke &quot;String.length()&quot; because the return value of &quot;Member.name()&quot; is null</code> 처럼 무엇이 null 이었는지까지 알려 준다.</p>
+<p>나쁜 처리의 대표는 다음 세 가지다.</p>
+<table>
+<thead>
+<tr>
+<th>나쁜 코드</th>
+<th>문제</th>
+<th>고치는 법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>catch (Exception e) {}</code></td>
+<td>예외를 <strong>삼켜</strong> 실패가 조용히 묻힌다</td>
+<td>처리할 수 없으면 잡지 말고 위로 보낸다</td>
+</tr>
+<tr>
+<td><code>catch (E e) { log.error(…); throw e; }</code> 를 계층마다</td>
+<td>같은 오류가 로그에 여러 번 찍힌다</td>
+<td>맨 위(전역 처리기) 한 곳에서만 로그</td>
+</tr>
+<tr>
+<td><code>throw new RuntimeException(&quot;실패&quot;)</code> 로 원인 없이 바꾸기</td>
+<td>처음 원인의 스택 추적이 사라진다</td>
+<td>생성자에 <code>e</code> 를 원인으로 넘긴다</td>
+</tr>
+</tbody></table>
+<p><code>catch (Throwable t)</code> 나 <code>catch (Error e)</code> 로 <code>OutOfMemoryError</code> 까지 잡아 계속 도는 것도 피한다. JVM 이 이미 망가진 상태일 수 있다.</p>
+<h2>직접 만드는 예외와 쓰지 말아야 할 곳</h2>
+<p>업무 규칙 위반(이미 가입한 이메일, 남은 포인트 부족)은 <strong>이름이 뜻을 말하는</strong> 비검사 예외로 만들고, 웹 계층의 전역 처리기(Spring 의 <code>@RestControllerAdvice</code>, spring 과목)가 그 예외를 HTTP 상태와 사용자 메시지로 바꾸게 하면 서비스 코드가 깔끔해진다.</p>
+<pre><code class="language-java">public class DuplicateEmailException extends RuntimeException {
+    public DuplicateEmailException(String email) {
+        super(&quot;이미 가입한 이메일&quot;);          // 사용자에게 보여도 되는 말만, 비밀·SQL 은 넣지 않는다
+    }
+}
+</code></pre>
+<p>예외는 만들 때 스택 추적을 채우느라 비용이 들고, 무엇보다 읽는 사람이 흐름을 따라가기 어렵다. &quot;문자열이 숫자인가?&quot; 처럼 <strong>자주 일어나는 정상적인 갈래</strong>를 예외로 처리하는 대신 먼저 검사하거나 <code>Optional</code>(07 목차)을 돌려준다. 예외는 정말 예외적인 상황에 남겨 둔다. <code>InterruptedException</code> 을 잡았을 때의 처리는 09 목차에서 다룬다.</p>

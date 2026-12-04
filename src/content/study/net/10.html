@@ -1,0 +1,101 @@
+<h2>HTTPS 는 HTTP + TLS</h2>
+<p>HTTPS 는 새로운 프로토콜이 아니라 <strong>TCP 연결 위에 TLS 를 한 겹 얹고 그 안에서 HTTP 를 그대로 주고받는 것</strong>이다. 기본 포트만 80 에서 443 으로 바뀌고, 요청·응답의 모양은 9장과 같다. TLS 가 주는 것은 세 가지다.</p>
+<table>
+<thead>
+<tr>
+<th>보장</th>
+<th>뜻</th>
+<th>없으면 생기는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>기밀성</td>
+<td>가운데서 엿봐도 내용을 읽을 수 없다</td>
+<td>공용 와이파이에서 비밀번호·쿠키 도청</td>
+</tr>
+<tr>
+<td>무결성</td>
+<td>가운데서 바꾸면 받는 쪽이 알아챈다</td>
+<td>통신사·공유기가 광고 스크립트 삽입</td>
+</tr>
+<tr>
+<td>서버 인증</td>
+<td>지금 대화하는 상대가 그 도메인의 주인이다</td>
+<td>가짜 서버가 진짜인 척 가로채기(MITM)</td>
+</tr>
+</tbody></table>
+<p>암호 알고리즘의 원리와 인증서 체계의 깊은 내용은 정보보안 과목에서 다룬다. 여기서는 <strong>연결이 어떤 순서로 만들어지고, 무엇이 언제 오가며, 운영에서 무엇이 문제가 되는지</strong>를 본다.</p>
+<p>TLS 는 두 단계로 동작한다. 처음의 <strong>핸드셰이크</strong>에서 서로 지원하는 방식을 맞추고, 서버 인증서를 확인하고, 둘만 아는 대칭 키를 만든다. 그 뒤 <strong>레코드 계층</strong>이 응용 데이터를 그 대칭 키로 암호화하고 인증 태그를 붙여 레코드 단위로 보낸다. 비싼 공개 키 연산은 핸드셰이크에서 한 번만 하고, 대량 데이터는 빠른 대칭 암호(AES-GCM, ChaCha20-Poly1305)로 처리하는 분업이다.</p>
+<h2>TLS 1.3 핸드셰이크</h2>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant C as 클라이언트
+  participant S as 서버
+  Note over C,S: TCP 3-way handshake 끝난 뒤 (1 RTT)
+  C-&gt;&gt;S: ClientHello (지원 버전·암호 묶음·키 공유값·SNI·ALPN)
+  S-&gt;&gt;C: ServerHello (고른 암호 묶음·키 공유값)
+  Note over S: 여기부터 암호화
+  S-&gt;&gt;C: EncryptedExtensions, Certificate, CertificateVerify, Finished
+  C-&gt;&gt;S: Finished + 첫 HTTP 요청
+  S-&gt;&gt;C: HTTP 응답
+</code></pre>
+<ol>
+<li><strong>ClientHello</strong>: 클라이언트가 지원하는 TLS 버전, 암호 묶음(cipher suite) 목록, 그리고 미리 계산한 <strong>(EC)DHE 키 공유값</strong>을 보낸다. 접속하려는 도메인 이름(<strong>SNI</strong>)과 원하는 응용 프로토콜(<strong>ALPN</strong>, 예: <code>h2</code>, <code>http/1.1</code>)도 여기 실린다.</li>
+<li><strong>ServerHello</strong>: 서버가 하나를 고르고 자기 키 공유값을 보낸다. 이 순간 양쪽은 디피-헬만으로 같은 비밀을 계산할 수 있으므로, <strong>이후 메시지는 모두 암호화된다</strong>.</li>
+<li>서버는 <strong>인증서 사슬</strong>과 <strong>CertificateVerify</strong>(핸드셰이크 내용에 개인 키로 한 서명)를 보내 그 인증서의 개인 키를 정말 가지고 있음을 증명하고, <strong>Finished</strong> 로 지금까지 오간 메시지 전체의 요약 값을 보내 중간 변조가 없었음을 확인한다.</li>
+<li>클라이언트도 Finished 를 보내고 곧바로 첫 요청을 함께 보낸다.</li>
+</ol>
+<p>TLS 1.2 는 키 교환에 왕복이 하나 더 필요해 <strong>2-RTT</strong> 였고, TLS 1.3 은 클라이언트가 처음부터 키 공유값을 보내 <strong>1-RTT</strong> 로 줄였다. TCP 핸드셰이크 1 RTT 를 더하면 HTTPS 첫 요청까지 최소 2 RTT 가 걸린다. HTTP/3 는 QUIC 이 전송과 TLS 를 합쳐 1 RTT 로 줄인다.</p>
+<p>TLS 1.3 은 정적 RSA 키 교환을 없애고 <strong>임시(ephemeral) DH 만</strong> 허용한다. 연결마다 새 키 쌍을 쓰므로, 나중에 서버 개인 키가 유출돼도 예전에 녹화해 둔 트래픽을 풀 수 없다. 이를 <strong>전방 비밀성(forward secrecy)</strong> 이라 한다.</p>
+<h2>인증서 검증과 이름 확인</h2>
+<p>서버가 보낸 인증서를 클라이언트는 다음 순서로 검사한다.</p>
+<ul>
+<li><strong>사슬</strong>: 서버(리프) 인증서 → 중간 CA 인증서 → 운영체제·브라우저에 미리 들어 있는 <strong>루트 CA</strong> 까지 서명이 이어지는가. 서버는 리프와 <strong>중간 인증서</strong>를 함께 보내야 한다. 중간 인증서를 빠뜨리면 어떤 브라우저는 캐시로 우연히 통과하지만, <code>curl</code>·모바일 앱·서버 간 호출은 실패한다.</li>
+<li><strong>이름</strong>: 접속한 도메인이 인증서의 <strong>SAN(Subject Alternative Name)</strong> 목록에 있는가. <code>*.example.com</code> 와일드카드는 한 단계(<code>a.example.com</code>)만 덮고 <code>example.com</code> 자체나 <code>a.b.example.com</code> 은 덮지 않는다.</li>
+<li><strong>기간</strong>: 유효 기간 안인가. 클라이언트 시계가 크게 틀리면 멀쩡한 인증서도 &quot;만료&quot; 로 보인다.</li>
+<li><strong>폐기 여부</strong>: OCSP 나 CRL 로 취소되지 않았는가. 서버가 OCSP 응답을 미리 받아 핸드셰이크에 붙여 주는 <strong>OCSP 스테이플링</strong>은 클라이언트가 CA 에 따로 묻는 지연을 없앤다.</li>
+</ul>
+<pre><code class="language-bash">openssl s_client -connect comma.rest:443 -servername comma.rest &lt;/dev/null
+curl -vI https://comma.rest
+</code></pre>
+<p>두 명령의 출력에서 받은 인증서 사슬, 합의된 TLS 버전, ALPN 결과를 확인할 수 있다.</p>
+<p>인증서는 &quot;이 공개 키는 이 도메인의 것&quot; 이라는 CA 의 서명이다. 이것이 없으면 키 교환은 암호화되어도 <strong>상대가 누구인지 모르므로</strong> 중간자가 양쪽과 각각 키를 맺어 모든 내용을 읽을 수 있다. 암호화만으로는 부족하고 인증이 함께 있어야 하는 이유다.</p>
+<h2>SNI·ALPN·재개</h2>
+<p><strong>SNI(Server Name Indication)</strong> 는 ClientHello 에 접속하려는 호스트 이름을 넣는 확장이다. 한 IP 에 여러 HTTPS 사이트가 있을 때, 서버는 HTTP 요청의 <code>Host</code> 를 보기 <strong>전에</strong> 어떤 인증서를 보낼지 정해야 하므로 SNI 가 필요하다. SNI 는 핸드셰이크 첫 메시지에 평문으로 실리므로 가운데서 <strong>어느 사이트에 접속하는지는 보인다</strong>(내용과 경로는 안 보인다). 이를 숨기려는 확장이 <strong>ECH(Encrypted Client Hello)</strong> 다.</p>
+<p><strong>ALPN</strong> 은 같은 ClientHello 안에서 응용 프로토콜을 정한다. 클라이언트가 <code>h2, http/1.1</code> 을 내밀면 서버가 <code>h2</code> 를 골라 ServerHello 쪽에서 알린다. 따로 왕복하지 않고 HTTP/2 를 쓸지 정하는 방법이다.</p>
+<p><strong>세션 재개</strong>: 한 번 연결한 서버에 다시 붙을 때는 앞서 받은 <strong>세션 티켓(PSK)</strong> 으로 인증서 검증과 키 교환 일부를 건너뛴다. TLS 1.3 은 여기에 <strong>0-RTT(early data)</strong> 를 더해 첫 메시지에 요청을 바로 실을 수 있다. 하지만 0-RTT 데이터는 공격자가 녹화해 <strong>다시 보내는(replay)</strong> 것을 막을 수 없으므로, 서버는 GET 처럼 멱등한 요청에만 허용해야 한다.</p>
+<h2>운영에서 만나는 문제</h2>
+<ul>
+<li><strong>HTTP → HTTPS 이동과 HSTS</strong>: 사용자가 <code>http://</code> 로 처음 접속하면 301 로 HTTPS 로 보내지만, 그 첫 평문 요청은 가로챌 수 있다(SSL 스트리핑). 응답에 <code>Strict-Transport-Security: max-age=31536000; includeSubDomains</code> 를 주면 브라우저가 그 기간 동안 <strong>처음부터 HTTPS 로만</strong> 접속한다. 브라우저에 미리 넣어 두는 <strong>preload 목록</strong>에 올리면 첫 방문도 보호된다.</li>
+<li><strong>혼합 콘텐츠</strong>: HTTPS 페이지가 <code>http://</code> 스크립트를 불러오면 그 부분이 가로채질 수 있어 브라우저가 막는다.</li>
+<li><strong>TLS 종료 지점</strong>: 로드밸런서나 리버스 프록시에서 TLS 를 풀고(TLS termination) 뒤쪽 서버와는 평문이나 내부 TLS 로 이야기하는 구성이 흔하다. 뒤쪽 앱은 원래 요청이 HTTPS 였는지 모르므로 <code>X-Forwarded-Proto</code> 헤더로 알려 준다. 중간에서 풀지 않고 그대로 넘기는 방식은 TLS 패스스루라 하며 L4 장비가 SNI 만 보고 나눈다.</li>
+<li><strong>인증서 만료</strong>: 가장 흔한 HTTPS 장애다. Let&#39;s Encrypt 는 90일짜리를 ACME 프로토콜로 자동 갱신하게 만들어 이 문제를 줄였다. 도메인 소유 확인은 HTTP-01(웹 경로에 토큰 두기)·DNS-01(TXT 레코드, 와일드카드 가능) 방식이 있다.</li>
+<li><strong>상호 TLS(mTLS)</strong>: 보통은 서버만 인증서를 내지만, 서비스 사이 통신에서는 클라이언트도 인증서를 내게 해 양쪽을 확인한다.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>증상</th>
+<th>흔한 원인</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>브라우저는 되는데 curl·앱은 인증서 오류</td>
+<td>중간 인증서 누락</td>
+</tr>
+<tr>
+<td><code>NET::ERR_CERT_COMMON_NAME_INVALID</code></td>
+<td>SAN 에 접속 도메인이 없음, 와일드카드 범위 밖</td>
+</tr>
+<tr>
+<td>특정 PC 에서만 &quot;만료&quot;</td>
+<td>클라이언트 시계 틀림</td>
+</tr>
+<tr>
+<td>오래된 기기만 접속 실패</td>
+<td>서버가 TLS 1.0/1.1 을 껐거나 루트 CA 가 오래됨</td>
+</tr>
+<tr>
+<td>다른 사이트 인증서가 나옴</td>
+<td>클라이언트가 SNI 를 안 보냄, 서버 기본 인증서가 응답</td>
+</tr>
+</tbody></table>

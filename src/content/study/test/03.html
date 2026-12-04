@@ -1,0 +1,130 @@
+<h2>테스트 더블의 종류</h2>
+<p>테스트하려는 코드가 DB·Redis·메일·외부 API 에 기대면, 테스트에서는 그 자리에 <strong>대신 서는 객체</strong>(테스트 더블)를 넣는다. 영화의 대역 배우(stunt double)에서 온 말이다. 원리는 lang 과목 &#39;테스트와 리팩터링&#39; 에서 짚었고, 여기서는 종류를 구별해 실제 코드로 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>하는 일</th>
+<th>확인하는 것</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>더미(dummy)</td>
+<td>자리만 채운다, 쓰이지 않음</td>
+<td>없음</td>
+<td>생성자에 넣는 <code>mock(Mails.class)</code> 중 이 테스트가 안 쓰는 것</td>
+</tr>
+<tr>
+<td>스텁(stub)</td>
+<td>정해 둔 답을 돌려준다</td>
+<td>결과(상태)</td>
+<td><code>when(repo.findByEmail(…)).thenReturn(Optional.empty())</code></td>
+</tr>
+<tr>
+<td>스파이(spy)</td>
+<td>진짜처럼 동작하며 호출을 기록</td>
+<td>호출 기록</td>
+<td>보낸 SQL 을 목록에 적는 <code>FakeJdbc</code></td>
+</tr>
+<tr>
+<td>목(mock)</td>
+<td>기대한 호출이 왔는지 확인</td>
+<td>상호작용</td>
+<td><code>verify(mailer).send(…)</code></td>
+</tr>
+<tr>
+<td>가짜(fake)</td>
+<td>단순하지만 실제로 동작하는 구현</td>
+<td>결과(상태)</td>
+<td>Redis 대신 <code>HashMap</code> 으로 세는 <code>FakeLimiter</code></td>
+</tr>
+</tbody></table>
+<p>Mockito 의 <code>mock()</code> 은 이름과 달리 쓰기에 따라 더미·스텁·목이 다 된다. 중요한 것은 이름이 아니라 <strong>무엇을 확인하느냐</strong>다. 스텁은 &quot;이 답을 받았을 때 결과가 맞나&quot; 를, 목은 &quot;이 호출을 했나&quot; 를 본다.</p>
+<h2>Mockito 로 스텁 만들기</h2>
+<pre><code class="language-java">MemberRepository members = mock(MemberRepository.class);
+when(members.findByEmail(&quot;a@b.c&quot;)).thenReturn(Optional.empty());
+when(members.count()).thenReturn(1L, 2L);         // 첫 번째 1, 그 뒤로는 계속 2
+when(members.findById(9L)).thenThrow(new IllegalStateException());
+</code></pre>
+<p>정해 두지 않은 메서드는 <strong>빈 값</strong>을 돌려준다: 객체는 <code>null</code>, 숫자는 <code>0</code>, <code>boolean</code> 은 <code>false</code>, 컬렉션은 빈 컬렉션, <code>Optional</code> 은 <code>Optional.empty()</code>. 그래서 스텁을 빠뜨려도 예외 없이 엉뚱한 길로 흘러가 테스트가 이상하게 통과·실패할 수 있다.</p>
+<p>돌려주는 값이 없는 <code>void</code> 메서드는 <code>when(...)</code> 안에 넣을 수 없어서 순서를 뒤집는다.</p>
+<pre><code class="language-java">doThrow(new RuntimeException(&quot;down&quot;)).when(mails).send(anyString(), anyString());
+</code></pre>
+<p>입력에 따라 답을 계산하려면 <code>thenAnswer</code> 를 쓴다. Redis 를 <code>HashMap</code> 에 이어 붙이는 식이다.</p>
+<pre><code class="language-java">Map&lt;String, String&gt; store = new HashMap&lt;&gt;();
+when(values.get(anyString())).thenAnswer(i -&gt; store.get(i.&lt;String&gt;getArgument(0)));
+</code></pre>
+<p><strong>인자 매처</strong>(<code>any()</code>, <code>anyString()</code>, <code>eq(…)</code>)는 한 호출 안에서 섞어 쓸 수 없다. 하나라도 매처를 쓰면 모든 인자를 매처로 써야 한다. <code>verify(jdbc).update(anyString(), 5)</code> 는 오류이고 <code>verify(jdbc).update(anyString(), eq(5))</code> 가 맞다.</p>
+<h2>상호작용 확인 — verify 와 캡처</h2>
+<pre><code class="language-java">verify(mails).send(eq(&quot;a@b.c&quot;), anyString());     // 한 번 불렸다
+verify(mails, times(2)).send(anyString(), anyString());
+verify(jdbc, never()).update(anyString(), any(Object[].class));  // 막혔으면 쓰기가 없어야 한다
+</code></pre>
+<p><code>never()</code> 는 &quot;권한이 없으면 DB 에 아무것도 쓰지 않는다&quot; 처럼 <strong>일어나지 말아야 할 일</strong>을 확인할 때 특히 쓸모 있다. 보낸 인자를 꺼내 자세히 보려면 <code>ArgumentCaptor</code> 를 쓴다.</p>
+<pre><code class="language-java">ArgumentCaptor&lt;String&gt; body = ArgumentCaptor.forClass(String.class);
+verify(mails).send(eq(&quot;a@b.c&quot;), body.capture());
+assertThat(body.getValue()).contains(&quot;123456&quot;);
+</code></pre>
+<p><code>@ExtendWith(MockitoExtension.class)</code> 와 <code>@Mock</code> 으로 만들면 기본으로 <strong>엄격한 스텁</strong> 검사가 켜져, 정해 두고 한 번도 쓰지 않은 스텁이 있으면 <code>UnnecessaryStubbingException</code> 으로 실패한다. 쓸모없는 준비 코드를 지우게 하는 장치다. 확장을 붙인 클래스 안에서는 <code>mock()</code> 을 직접 불러 만든 객체도 검사되고, 확장 없이 <code>mock()</code> 만 쓰는 테스트(예시 서비스 모양)에는 이 검사가 없다.</p>
+<p>스파이(<code>spy(진짜 객체)</code>)는 정하지 않은 메서드는 진짜를 부른다. 그래서 <code>when(spy.get(0))</code> 은 스텁을 정하는 순간 <strong>진짜 <code>get(0)</code> 이 한 번 실행</strong>된다(빈 목록이면 예외). 스파이에는 <code>doReturn(x).when(spy).get(0)</code> 을 쓴다.</p>
+<h2>손으로 만든 가짜가 나을 때</h2>
+<p>예시 서비스 백엔드 테스트는 Mockito 만큼 손으로 만든 가짜도 많이 쓴다.</p>
+<pre><code class="language-java">/** Redis 없이 쓰는 횟수 제한 — 키별 수만 메모리에 센다 */
+class FakeLimiter extends RateLimiter {
+    final Map&lt;String, Long&gt; counts = new HashMap&lt;&gt;();
+    FakeLimiter() { super(null); }
+    @Override public boolean tryAcquire(String key, int limit, Duration window) {
+        return counts.merge(key, 1L, Long::sum) &lt;= limit;
+    }
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Mockito 스텁</th>
+<th>손으로 만든 가짜</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>준비</td>
+<td>테스트마다 <code>when</code> 여러 줄</td>
+<td>한 번 만들면 여러 테스트가 재사용</td>
+</tr>
+<tr>
+<td>동작</td>
+<td>정한 답만</td>
+<td>실제처럼 상태가 바뀜(세고·지움)</td>
+</tr>
+<tr>
+<td>깨짐</td>
+<td>호출 방식이 바뀌면 스텁도 고침</td>
+<td>공개 동작만 따르면 덜 깨짐</td>
+</tr>
+<tr>
+<td>위험</td>
+<td>진짜와 다른 답을 정해도 모름</td>
+<td>가짜 자체에 버그가 있을 수 있음</td>
+</tr>
+</tbody></table>
+<p>상태가 이어지는 협력자(횟수 세기, 저장 후 읽기)는 가짜가, 한두 번 답만 필요한 협력자는 스텁이 편하다. <code>FakeLimiter</code> 가 &quot;만료는 보지 않음&quot; 이라고 적어 둔 것처럼, 가짜가 <strong>진짜와 다른 점</strong>은 꼭 적어 둔다. 그 차이에서 생기는 버그는 통합 테스트(07)가 잡는다.</p>
+<h2>프론트: Vitest 의 vi.fn 과 vi.mock</h2>
+<pre><code class="language-ts">import { vi, expect, it } from &#39;vitest&#39;;
+
+const send = vi.fn().mockResolvedValue({ ok: true });
+await notify(send, &#39;hi&#39;);
+expect(send).toHaveBeenCalledTimes(1);
+expect(send).toHaveBeenCalledWith(&#39;hi&#39;);
+
+vi.mock(&#39;./api&#39;, () =&gt; ({ fetchPosts: vi.fn(() =&gt; Promise.resolve([])) }));
+const spy = vi.spyOn(Math, &#39;random&#39;).mockReturnValue(0.5);
+</code></pre>
+<p><code>vi.mock</code> 은 파일 맨 위로 <strong>끌어올려져</strong> import 보다 먼저 실행된다. 그래서 그 안에서 바깥 변수를 쓰면 아직 초기화되지 않았다는 오류가 난다. <code>vi.spyOn</code> 으로 바꾼 전역(<code>Math.random</code>, <code>Date</code>)은 테스트가 끝나면 <code>mockRestore()</code>(또는 설정의 <code>restoreMocks</code>)로 되돌려야 다음 테스트에 새지 않는다.</p>
+<h2>목을 너무 많이 쓰면</h2>
+<ul>
+<li><strong>진짜와 다르게 정한 스텁</strong>: 저장소가 실제로는 <code>null</code> 을 안 돌려주는데 스텁이 <code>null</code> 을 돌려주면, 실제로 일어나지 않는 경우를 테스트한다.</li>
+<li><strong>구현을 그대로 베낀 테스트</strong>: 모든 협력자 호출을 <code>verify</code> 로 고정하면 코드를 한 줄씩 다시 적은 것과 같아 리팩터링이 막힌다.</li>
+<li><strong>내 것이 아닌 것을 목으로</strong>: <code>JdbcTemplate</code>·<code>HttpClient</code> 처럼 남이 만든 넓은 API 를 목으로 흉내 내면 &quot;SQL 이 맞는지&quot; 는 영원히 모른다. 내 코드의 얇은 포장(<code>Repository</code>) 경계에서 바꾸고, 포장 자체는 통합 테스트로 확인한다.</li>
+</ul>
+<p>목은 <strong>경계</strong>(느리거나, 바깥이거나, 부작용이 있는 것)에만 둔다. 같은 모듈 안의 순수한 계산 클래스까지 목으로 바꾸면 테스트가 아무것도 확인하지 않게 된다.</p>

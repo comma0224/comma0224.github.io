@@ -1,0 +1,147 @@
+<h2>글자를 날짜로 바꾼다</h2>
+<p>로그의 시각은 처음에 글자(<code>&quot;2026-10-05 09:30&quot;</code>)로 읽히는 경우가 많다. 글자 상태로는 &quot;몇 시에 많이 쓰나&quot;, &quot;주마다 얼마나 늘었나&quot; 같은 질문에 답하기 어렵다. 먼저 날짜 타입(<code>datetime64</code>)으로 바꾼다.</p>
+<pre><code class="language-python">log[&quot;t&quot;] = pd.to_datetime(log[&quot;t&quot;])                         # 형식을 알아서 읽음
+log[&quot;t&quot;] = pd.to_datetime(log[&quot;t&quot;], format=&quot;%Y-%m-%d %H:%M&quot;) # 형식을 정해 줌
+log[&quot;t&quot;] = pd.to_datetime(log[&quot;t&quot;], errors=&quot;coerce&quot;)        # 못 읽으면 빈칸(NaT)
+</code></pre>
+<p><code>05/10/2026</code> 처럼 일과 월의 순서가 헷갈리는 형식은 <code>format=&quot;%d/%m/%Y&quot;</code> 로 정해 주어야 한다. 정하지 않으면 5월 10일로 읽힐 수 있다. <code>errors=&quot;coerce&quot;</code> 는 편하지만 04 에서 본 것처럼 무엇이 빈칸이 되었는지 확인해야 한다.</p>
+<p>날짜 타입이 되면 <code>.dt</code> 로 여러 부분을 꺼낼 수 있다. 이 목차의 예시 시각 다섯 개로 보면 다음과 같다(2026-10-05 는 월요일).</p>
+<table>
+<thead>
+<tr>
+<th>시각</th>
+<th><code>.dt.day_of_week</code></th>
+<th><code>.dt.day_name()</code></th>
+<th><code>.dt.hour</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>2026-10-05 09:30</td>
+<td>0</td>
+<td>Monday</td>
+<td>9</td>
+</tr>
+<tr>
+<td>2026-10-05 23:10</td>
+<td>0</td>
+<td>Monday</td>
+<td>23</td>
+</tr>
+<tr>
+<td>2026-10-06 08:00</td>
+<td>1</td>
+<td>Tuesday</td>
+<td>8</td>
+</tr>
+<tr>
+<td>2026-10-08 21:45</td>
+<td>3</td>
+<td>Thursday</td>
+<td>21</td>
+</tr>
+<tr>
+<td>2026-10-11 13:00</td>
+<td>6</td>
+<td>Sunday</td>
+<td>13</td>
+</tr>
+</tbody></table>
+<p><code>day_of_week</code> 는 월요일이 0, 일요일이 6 이다. 그 밖에 <code>.dt.year</code>, <code>.dt.month</code>, <code>.dt.day</code>, <code>.dt.date</code>(시각을 뺀 날짜)를 자주 쓴다.</p>
+<h2>기간으로 거를 때 끝을 조심한다</h2>
+<p>&quot;10월 5일부터 6일까지&quot;를 거를 때 흔한 실수가 있다.</p>
+<pre><code class="language-python">log[(log[&quot;t&quot;] &gt;= &quot;2026-10-05&quot;) &amp; (log[&quot;t&quot;] &lt;= &quot;2026-10-06&quot;)]   # 6일 00:00 까지만
+log[(log[&quot;t&quot;] &gt;= &quot;2026-10-05&quot;) &amp; (log[&quot;t&quot;] &lt;  &quot;2026-10-07&quot;)]   # 6일 하루 전체
+</code></pre>
+<p><code>&quot;2026-10-06&quot;</code> 은 6일 0시 0분을 뜻한다. 그래서 첫 줄은 6일 08:00 기록을 빠뜨린다. 시각이 있는 데이터는 <strong>시작은 이상(&gt;=), 끝은 다음 날 미만(&lt;)</strong> 으로 거르는 것이 안전하다. 이 방식은 SQL 에서도 같다(10).</p>
+<h2>시간대</h2>
+<p>서버 로그는 보통 UTC(세계 표준시)로 기록되고, 한국 시간(KST)은 UTC 보다 9시간 빠르다. UTC 15:00 은 한국 시간으로 다음 날 0:00 이다.</p>
+<pre><code class="language-python">log[&quot;t_kst&quot;] = log[&quot;t&quot;].dt.tz_localize(&quot;UTC&quot;).dt.tz_convert(&quot;Asia/Seoul&quot;)
+</code></pre>
+<p>시간대를 맞추지 않으면 &quot;밤 11시에 사용이 가장 많다&quot;가 사실은 &quot;오전 8시&quot;일 수 있고, 날짜별 집계에서 하루가 9시간 어긋난다. <code>tz_localize</code> 는 &quot;이 시각은 UTC 다&quot;라고 이름표를 붙이는 것이고, <code>tz_convert</code> 는 다른 시간대로 바꿔 보여 주는 것이다.</p>
+<p>하루의 기준 시각이 자정이 아닌 경우도 있다. 게임의 &#39;하루&#39;가 새벽 4시에 바뀐다면, 4시간을 뺀 뒤 날짜를 꺼내면 된다: <code>(log[&quot;t&quot;] - pd.Timedelta(hours=4)).dt.date</code>. 이렇게 하면 6일 02:30 의 기록이 5일로 묶인다.</p>
+<h2>날·주·달로 묶기: resample</h2>
+<p>시각을 인덱스로 두고 <code>resample</code> 을 쓰면 일정한 간격으로 묶을 수 있다.</p>
+<pre><code class="language-python">s = log.set_index(&quot;t&quot;)
+s.resample(&quot;D&quot;)[&quot;n&quot;].sum()      # 날마다
+s.resample(&quot;W&quot;)[&quot;n&quot;].sum()      # 주마다(기본은 일요일에 끝나는 주)
+s.resample(&quot;MS&quot;)[&quot;n&quot;].sum()     # 달마다(달의 첫날로 이름표)
+</code></pre>
+<p><code>groupby(log[&quot;t&quot;].dt.date)</code> 와 <code>resample(&quot;D&quot;)</code> 는 비슷해 보이지만 큰 차이가 있다. <strong>groupby 는 기록이 있는 날만</strong> 결과에 나오고, <strong>resample 은 기록이 없는 날도 빠짐없이</strong> 만든다(합계는 0, 개수는 0).</p>
+<table>
+<thead>
+<tr>
+<th>날짜</th>
+<th>groupby(날짜) 합계</th>
+<th>resample(&quot;D&quot;) 합계</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>10-05</td>
+<td>3</td>
+<td>3</td>
+</tr>
+<tr>
+<td>10-06</td>
+<td>3</td>
+<td>3</td>
+</tr>
+<tr>
+<td>10-07</td>
+<td>(없음)</td>
+<td>0</td>
+</tr>
+<tr>
+<td>10-08</td>
+<td>4</td>
+<td>4</td>
+</tr>
+<tr>
+<td>10-09</td>
+<td>(없음)</td>
+<td>0</td>
+</tr>
+</tbody></table>
+<p>사용이 없던 날이 빠진 채 그래프를 그리면 선이 그날을 건너뛰어 이어져 감소가 보이지 않는다. 날짜별 추세를 볼 때는 빈 날을 채운 결과를 쓴다.</p>
+<h2>이동 평균과 변화량</h2>
+<p>날마다의 값은 들쭉날쭉하다(주말에 높고 평일에 낮음). 추세를 보려면 <strong>이동 평균</strong>을 쓴다.</p>
+<pre><code class="language-python">daily = s.resample(&quot;D&quot;)[&quot;n&quot;].sum()
+daily.rolling(7).mean()        # 최근 7일 평균
+</code></pre>
+<p><code>rolling(7)</code> 은 앞의 6개 + 자기 자신, 7개의 평균이다. 처음 6개는 7개가 모이지 않아 빈칸이다. 7일 창은 요일마다 하나씩 들어가므로 요일 효과가 상쇄된다.</p>
+<table>
+<thead>
+<tr>
+<th>코드</th>
+<th>하는 일</th>
+<th><code>[10, 20, 30]</code> 에서</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>shift(1)</code></td>
+<td>한 칸 뒤로 밀기(어제 값)</td>
+<td>NaN, 10, 20</td>
+</tr>
+<tr>
+<td><code>diff()</code></td>
+<td>어제와의 차이</td>
+<td>NaN, 10, 10</td>
+</tr>
+<tr>
+<td><code>pct_change()</code></td>
+<td>어제 대비 변화율</td>
+<td>NaN, 1.0, 0.5</td>
+</tr>
+</tbody></table>
+<p>전주 같은 요일과 비교하려면 <code>diff(7)</code>·<code>pct_change(7)</code> 을 쓴다. 월요일과 일요일처럼 성격이 다른 날을 바로 비교하는 것보다 공정하다.</p>
+<h2>시간의 길이</h2>
+<p>두 시각의 차이는 <code>Timedelta</code> 다.</p>
+<pre><code class="language-python">hunt[&quot;dur_min&quot;] = (hunt[&quot;end&quot;] - hunt[&quot;start&quot;]).dt.total_seconds() / 60
+(pd.Timestamp(&quot;2026-10-23&quot;) - pd.Timestamp(&quot;2026-10-01&quot;)).days      # 22
+</code></pre>
+<p><code>.dt.total_seconds()</code> 는 전체 길이를 초로, <code>.days</code> 는 날 수만 준다. 09:00 에 시작해 11:30 에 끝난 사냥은 150분이다. 끝 시각이 자정을 넘는 기록(23:30 → 01:10)은 날짜까지 함께 있어야 음수가 나오지 않는다. 시각만 저장된 데이터라면 끝이 시작보다 작을 때 하루를 더해 준다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[글자 시각] --&gt;|to_datetime| B[날짜 타입]
+  B --&gt;|tz_convert| C[한국 시간]
+  C --&gt;|resample| D[날·주·달 합계]
+  D --&gt;|rolling 7| E[추세]
+</code></pre>

@@ -1,0 +1,144 @@
+<h2>BFS 를 쓸까 DFS 를 쓸까</h2>
+<p>그래프 탐색 원리는 ds 과목 &#39;그래프 탐색&#39;에서 다뤘다. 실전 선택 기준은 단순하다.</p>
+<table>
+<thead>
+<tr>
+<th>묻는 것</th>
+<th>고를 것</th>
+<th>까닭</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>가중치 없는 최단 거리·최소 횟수</td>
+<td>BFS</td>
+<td>가까운 것부터 차례로 퍼져, 처음 닿은 때가 최단</td>
+</tr>
+<tr>
+<td>연결 요소 개수·영역 크기</td>
+<td>아무거나(반복 DFS·BFS)</td>
+<td>모두 한 번씩 보면 된다</td>
+</tr>
+<tr>
+<td>모든 경로·조합 찾기</td>
+<td>DFS(백트래킹)</td>
+<td>경로를 들고 다니며 되돌림</td>
+</tr>
+<tr>
+<td>사이클 여부·위상 순서</td>
+<td>DFS 또는 진입 차수 BFS</td>
+<td>방문 상태 세 가지 또는 차수</td>
+</tr>
+</tbody></table>
+<p>&quot;최소 몇 번 만에&quot;·&quot;가장 짧은&quot; 이 보이고 간선마다 비용이 같으면 BFS 다. 비용이 다르면 다익스트라(09 목차)다.</p>
+<h2>격자 BFS 의 틀</h2>
+<pre><code class="language-python">from collections import deque
+def bfs(grid, sr, sc):
+    n, m = len(grid), len(grid[0])
+    dist = [[-1] * m for _ in range(n)]     # -1 = 아직 안 감
+    dist[sr][sc] = 0
+    q = deque([(sr, sc)])
+    while q:
+        r, c = q.popleft()
+        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nr, nc = r + dr, c + dc
+            if 0 &lt;= nr &lt; n and 0 &lt;= nc &lt; m and grid[nr][nc] == &#39;.&#39; and dist[nr][nc] == -1:
+                dist[nr][nc] = dist[r][c] + 1   # 넣을 때 표시
+                q.append((nr, nc))
+    return dist
+</code></pre>
+<p><code>dist</code> 하나가 방문 표시와 거리를 함께 맡는다. <strong>방문 표시는 큐에 넣을 때</strong> 한다. 꺼낼 때 표시하면 같은 칸이 큐에 여러 번 들어가 시간·메모리가 몇 배로 는다(답은 맞아도 시간 초과가 난다). 큐는 반드시 <code>deque</code> 를 쓴다 — <code>list.pop(0)</code> 은 O(n) 이다.</p>
+<p>도착점까지의 거리만 필요하면 도착점을 꺼낼 때 바로 돌려줘도 되지만, 닿지 못하는 경우(-1)를 꼭 처리한다.</p>
+<h2>그래프 입력과 인접 리스트</h2>
+<pre><code class="language-python">import sys
+input = sys.stdin.readline
+n, m = map(int, input().split())
+g = [[] for _ in range(n + 1)]          # 정점 1…n
+for _ in range(m):
+    u, v = map(int, input().split())
+    g[u].append(v)
+    g[v].append(u)                      # 양방향이면 두 번
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>실수</th>
+<th>증상</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>양방향인데 한쪽만 넣음</td>
+<td>한 방향으로만 가 연결 요소가 쪼개짐</td>
+</tr>
+<tr>
+<td>정점이 1부터인데 크기 n</td>
+<td>마지막 정점에서 IndexError</td>
+</tr>
+<tr>
+<td>인접 행렬 n × n (n = 10^5)</td>
+<td>메모리 초과 — 인접 리스트로</td>
+</tr>
+<tr>
+<td>방문 순서를 묻는데 정렬 안 함</td>
+<td>작은 번호부터 가라는 조건을 놓침</td>
+</tr>
+</tbody></table>
+<h2>연결 요소와 영역 크기</h2>
+<p>모든 정점(칸)을 돌며 아직 안 간 곳에서 탐색을 시작하면, 시작한 횟수가 연결 요소 수다. 탐색 한 번에 센 칸 수가 그 영역의 크기다.</p>
+<pre><code class="language-python">def count_regions(grid):
+    n, m = len(grid), len(grid[0])
+    seen = [[False] * m for _ in range(n)]
+    sizes = []
+    for i in range(n):
+        for j in range(m):
+            if grid[i][j] == &#39;#&#39; and not seen[i][j]:
+                seen[i][j] = True
+                st, size = [(i, j)], 0
+                while st:                       # 반복 DFS — 재귀 한도 걱정 없음
+                    r, c = st.pop(); size += 1
+                    for nr, nc in ((r+1, c), (r-1, c), (r, c+1), (r, c-1)):
+                        if 0 &lt;= nr &lt; n and 0 &lt;= nc &lt; m and grid[nr][nc] == &#39;#&#39; and not seen[nr][nc]:
+                            seen[nr][nc] = True
+                            st.append((nr, nc))
+                sizes.append(size)
+    return sizes
+</code></pre>
+<p>재귀 DFS 는 짧지만 1000 × 1000 격자가 한 덩어리면 깊이가 10^6 이 되어 재귀 한도에 걸린다. 연결 요소·영역 크기처럼 <strong>순서가 중요하지 않으면 스택 리스트로 쓰는 반복 DFS</strong> 가 안전하다.</p>
+<h2>여러 출발점과 상태 BFS</h2>
+<p><strong>여러 출발점 BFS</strong>: &quot;불이 여러 곳에서 동시에 번진다&quot;처럼 시작점이 여럿이면 모두를 거리 0 으로 큐에 넣고 한 번 돌린다. 출발점마다 BFS 를 따로 돌리면 시작점 수만큼 곱해진다.</p>
+<p><strong>상태 BFS</strong>: 위치만으로 상황이 정해지지 않으면 상태에 정보를 더한다. &quot;벽을 최대 한 번 부술 수 있다&quot;면 상태는 (행, 열, 부순 횟수)이고 방문 표시도 그만큼 칸이 늘어난다.</p>
+<pre><code class="language-python">dist = [[[-1] * 2 for _ in range(m)] for _ in range(n)]   # dist[r][c][부쉈나]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>상태에 넣는 것</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>남은 능력 횟수</td>
+<td>벽 부수기 k 번 → <code>k + 1</code> 배</td>
+</tr>
+<tr>
+<td>가진 열쇠</td>
+<td>열쇠 6 종 → 비트마스크 2^6 배</td>
+</tr>
+<tr>
+<td>바라보는 방향</td>
+<td>회전 비용이 있는 로봇 → 4 배</td>
+</tr>
+</tbody></table>
+<p>상태 수 × 이동 수가 허용량 안인지 먼저 센다.</p>
+<p><strong>0-1 BFS</strong>: 간선 비용이 0 또는 1 뿐이면 덱을 써서 비용 0 은 앞에(<code>appendleft</code>), 1 은 뒤에 넣는다. 다익스트라보다 가볍게 최단 거리를 구한다.</p>
+<h2>사이클과 이분 그래프</h2>
+<p>무방향 그래프의 사이클은 &quot;방문한 이웃인데 부모가 아니면&quot; 있다. 방향 그래프는 방문 상태를 셋(안 감·탐색 중·끝남)으로 두고 <strong>탐색 중</strong>인 정점을 다시 만나면 사이클이다. 위상 정렬은 진입 차수 0 인 정점을 큐에 넣고 빼며 이웃의 차수를 줄인다 — 다 빼지 못하면 사이클이 있다.</p>
+<p>이분 그래프 판정은 BFS 로 정점을 두 색으로 칠하며, 이웃이 같은 색이면 실패다. 그래프가 여러 조각이면 <strong>조각마다</strong> 새로 칠하기 시작해야 한다.</p>
+<pre><code class="language-mermaid">flowchart TD
+  A[그래프 문제] --&gt; B{간선 비용}
+  B --&gt;|모두 같음| C{무엇을 묻나}
+  B --&gt;|0 또는 1| D[0-1 BFS]
+  B --&gt;|여러 값| E[다익스트라 09]
+  C --&gt;|최단 횟수| F[BFS 넣을 때 방문 표시]
+  C --&gt;|개수·크기| G[반복 DFS 또는 BFS]
+  C --&gt;|모든 경로| H[DFS 백트래킹]
+</code></pre>

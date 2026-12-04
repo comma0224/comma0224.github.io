@@ -1,0 +1,146 @@
+<h2>트리의 용어</h2>
+<p>트리는 한 노드(루트)에서 가지가 뻗어 나가되 <strong>순환이 없는</strong> 계층 구조다. 노드 n 개짜리 트리는 간선이 정확히 n − 1 개이고, 어느 두 노드 사이든 경로가 딱 하나다. 폴더 구조, HTML DOM, 조직도, 수식 트리가 모두 트리다.</p>
+<table>
+<thead>
+<tr>
+<th>용어</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>루트</td>
+<td>부모가 없는 맨 위 노드</td>
+</tr>
+<tr>
+<td>리프(잎)</td>
+<td>자식이 없는 노드</td>
+</tr>
+<tr>
+<td>깊이</td>
+<td>루트에서 그 노드까지 간선 수</td>
+</tr>
+<tr>
+<td>높이</td>
+<td>그 노드에서 가장 먼 리프까지 간선 수. 트리의 높이 = 루트의 높이</td>
+</tr>
+<tr>
+<td>서브트리</td>
+<td>어떤 노드와 그 자손 전체</td>
+</tr>
+<tr>
+<td>차수</td>
+<td>자식 수. 이진 트리는 최대 2</td>
+</tr>
+</tbody></table>
+<p><strong>이진 트리</strong>는 자식이 최대 둘(왼쪽·오른쪽)인 트리다. 높이가 h 인 이진 트리의 노드 수는 최대 2^(h+1) − 1 이고, 반대로 노드 n 개를 담으려면 높이가 최소 ⌊log₂n⌋ 이다. 이 &quot;log n 높이&quot; 가 트리 자료구조의 성능 근거다. 모든 층이 꽉 찬 것이 포화 이진 트리, 마지막 층만 왼쪽부터 채워진 것이 <strong>완전 이진 트리</strong>다. 완전 이진 트리는 빈틈이 없어 배열에 담을 수 있다(i 의 자식은 2i+1, 2i+2) — 힙이 이것을 쓴다.</p>
+<pre><code class="language-mermaid">graph TD
+  R((8)) --&gt; A((3)) &amp; B((10))
+  A --&gt; C((1)) &amp; D((6))
+  B --&gt; E(( )) &amp; F((14))
+  D --&gt; G((4)) &amp; H((7))
+  style E fill:none,stroke:none
+</code></pre>
+<h2>순회</h2>
+<p>트리를 빠짐없이 한 번씩 방문하는 방법이다. 재귀로 쓰면 자신·왼쪽·오른쪽을 어느 순서로 처리하느냐에 따라 세 가지가 나온다.</p>
+<pre><code class="language-python">def preorder(n):   # 자신 → 왼 → 오
+    if n: visit(n); preorder(n.left); preorder(n.right)
+
+def inorder(n):    # 왼 → 자신 → 오
+    if n: inorder(n.left); visit(n); inorder(n.right)
+
+def postorder(n):  # 왼 → 오 → 자신
+    if n: postorder(n.left); postorder(n.right); visit(n)
+</code></pre>
+<ul>
+<li><strong>전위(pre)</strong>: 트리를 복사하거나 직렬화할 때. 루트가 먼저 나오므로 구조를 그대로 재현할 수 있다.</li>
+<li><strong>중위(in)</strong>: 이진 탐색 트리에서 <strong>정렬된 순서</strong>가 나온다.</li>
+<li><strong>후위(post)</strong>: 자식을 먼저 처리해야 할 때. 폴더 크기 합산, 트리 삭제(자식 먼저 해제), 수식 트리 계산.</li>
+<li><strong>레벨 순서(BFS)</strong>: 큐를 써서 층별로 방문한다. 재귀가 아니라 큐다.</li>
+</ul>
+<p>위 그림을 중위로 돌면 1, 3, 4, 6, 7, 8, 10, 14 로 정렬된다. 전위와 중위 결과가 둘 다 있으면 트리를 유일하게 복원할 수 있다(전위의 첫 원소가 루트, 중위에서 그 위치로 좌우를 가른다).</p>
+<h2>이진 탐색 트리(BST)</h2>
+<p><strong>왼쪽 서브트리의 모든 값 &lt; 자신 &lt; 오른쪽 서브트리의 모든 값</strong>. 이 규칙 하나가 BST 다. 바로 자식만이 아니라 서브트리 전체에 대해 성립해야 한다는 점이 자주 틀리는 부분이다.</p>
+<p>탐색은 루트에서 시작해 작으면 왼쪽, 크면 오른쪽으로 한 층씩 내려간다. 한 번 비교할 때마다 한 서브트리를 통째로 버리므로 비용은 <strong>높이 h 에 비례</strong>한다.</p>
+<pre><code class="language-python">def search(n, key):
+    while n and n.val != key:
+        n = n.left if key &lt; n.val else n.right
+    return n
+
+def insert(n, key):
+    if n is None: return Node(key)
+    if key &lt; n.val: n.left = insert(n.left, key)
+    elif key &gt; n.val: n.right = insert(n.right, key)
+    return n            # 같으면 무시(중복 정책은 설계 선택)
+</code></pre>
+<p>삽입은 탐색이 실패한 자리(null)에 새 노드를 단다. 항상 리프 자리에 들어간다.</p>
+<p>삭제는 세 경우로 나뉜다.</p>
+<ol>
+<li>리프: 그냥 뗀다.</li>
+<li>자식 하나: 그 자식을 자기 자리에 올린다.</li>
+<li>자식 둘: <strong>오른쪽 서브트리의 최솟값(중위 후속자)</strong> 또는 왼쪽의 최댓값(중위 선행자)으로 자기 값을 바꾸고, 그 노드를 대신 지운다. 후속자는 왼쪽 자식이 없으므로 1·2 번 경우로 귀결된다.</li>
+</ol>
+<p>최솟값은 왼쪽으로 끝까지, 최댓값은 오른쪽으로 끝까지 가면 된다. 모두 O(h) 다.</p>
+<h2>높이가 전부다</h2>
+<p>BST 의 모든 연산은 O(h) 다. 노드 n 개가 고르게 퍼지면 h ≈ log₂n 이라 O(log n) 이지만, <strong>정렬된 순서로 삽입하면</strong> 매번 오른쪽에만 달려 연결 리스트가 되고 h = n 이 된다. 1, 2, 3, …, n 을 차례로 넣는 것만으로 O(log n) 이 O(n) 으로 무너진다.</p>
+<table>
+<thead>
+<tr>
+<th>상태</th>
+<th>높이</th>
+<th>탐색·삽입·삭제</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>균형 잡힘</td>
+<td>log n</td>
+<td>O(log n)</td>
+</tr>
+<tr>
+<td>한쪽으로 치우침(편향)</td>
+<td>n</td>
+<td>O(n)</td>
+</tr>
+</tbody></table>
+<p>무작위 순서로 삽입하면 노드의 평균 깊이가 약 1.39 log₂n(높이도 평균 약 3 log₂n)으로 괜찮지만, 실제 데이터는 정렬돼 들어오는 일이 흔하다. 그래서 삽입·삭제 때마다 높이를 log n 으로 유지하는 <strong>균형 트리</strong>(AVL, 레드-블랙)가 필요하며 다음 목차에서 다룬다.</p>
+<h2>해시와 비교</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>해시 테이블</th>
+<th>BST(균형)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>조회</td>
+<td>평균 O(1)</td>
+<td>O(log n)</td>
+</tr>
+<tr>
+<td>정렬 순 순회</td>
+<td>불가(O(n log n) 정렬 필요)</td>
+<td>중위 순회 O(n)</td>
+</tr>
+<tr>
+<td>범위 질의·k 번째</td>
+<td>불가</td>
+<td>O(log n + k)</td>
+</tr>
+<tr>
+<td>최솟값·최댓값·전후 값</td>
+<td>O(n)</td>
+<td>O(log n)</td>
+</tr>
+<tr>
+<td>키 조건</td>
+<td>해시 가능</td>
+<td>비교 가능</td>
+</tr>
+</tbody></table>
+<p>&quot;이 키가 있는가&quot; 만 묻는다면 해시가 빠르다. 키의 <strong>순서</strong>에 대해 묻는 순간 트리가 필요하다. 자바 TreeMap·C++ std::map 이 균형 BST 이고, 데이터베이스 인덱스의 B-트리도 같은 원리를 디스크에 맞게 넓힌 것이다.</p>
+<h2>그 밖의 트리</h2>
+<ul>
+<li><strong>트라이(trie)</strong>: 문자열의 글자 하나를 간선으로 쓰는 트리. 접두어 검색·자동 완성에 쓰이며 탐색이 키 길이 O(L) 로 노드 수와 무관하다.</li>
+<li><strong>수식 트리</strong>: 내부 노드가 연산자, 리프가 피연산자. 후위 순회가 곧 후위 표기식이다.</li>
+<li><strong>세그먼트 트리·펜윅 트리</strong>: 구간 합·구간 최솟값을 O(log n) 에 갱신·질의한다(14 목차).</li>
+</ul>

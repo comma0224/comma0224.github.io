@@ -1,0 +1,147 @@
+<h2>왜 바이트코드인가</h2>
+<p>트리 순회 인터프리터는 노드가 메모리 곳곳에 흩어져 있고, 노드마다 재귀 호출과 분기를 한다. <strong>바이트코드</strong>(bytecode)는 AST 를 <strong>평평한 명령 배열</strong>로 바꾼 것이다. 명령 하나는 보통 1바이트짜리 <strong>명령 코드</strong>(opcode)와 몇 개의 피연산자로 되어 있어서 이런 이름이 붙었다. 이 배열을 읽어 실행하는 프로그램이 <strong>가상 머신</strong>(VM)이다.</p>
+<table>
+<thead>
+<tr>
+<th>비교</th>
+<th>트리 순회</th>
+<th>바이트코드 VM</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>실행 단위</td>
+<td>AST 노드(객체)</td>
+<td>배열의 명령(숫자)</td>
+</tr>
+<tr>
+<td>메모리 배치</td>
+<td>흩어짐, 포인터 따라가기</td>
+<td>촘촘히 이어짐, 캐시에 유리</td>
+</tr>
+<tr>
+<td>진행 방식</td>
+<td>재귀 호출</td>
+<td>반복문 하나 + 명령 포인터</td>
+</tr>
+<tr>
+<td>저장·전송</td>
+<td>어려움</td>
+<td>파일로 저장 가능(.class, .pyc)</td>
+</tr>
+<tr>
+<td>만들기</td>
+<td>쉬움</td>
+<td>컴파일 단계가 하나 더 필요</td>
+</tr>
+</tbody></table>
+<p>Java 의 <code>.class</code>, Python 의 <code>.pyc</code>, V8 의 Ignition 바이트코드, React Native 엔진 Hermes 의 바이트코드 묶음이 모두 이 방식이다. 바이트코드는 CPU 가 직접 읽는 기계어가 아니라 <strong>가상의 기계</strong>를 위한 명령이므로, VM 만 있으면 어떤 CPU 에서도 같은 파일이 돈다.</p>
+<h2>스택 VM — 계산기 바이트코드 설계</h2>
+<p>가장 단순한 VM 은 <strong>스택 기계</strong>다. 명령은 값을 스택에 넣거나(push) 꺼내 계산한 결과를 다시 넣는다.</p>
+<pre><code class="language-ts">enum Op { Const, Load, Store, Add, Sub, Mul, Div, Neg, Print, Jump, JumpIfFalse, Call, Return, Halt }
+
+type Chunk = { code: number[]; consts: number[]; names: string[] };
+</code></pre>
+<p><code>1 + 2 * 3</code> 은 다음 명령이 된다. 숫자는 명령 안에 직접 두지 않고 <strong>상수 풀</strong>(constant pool)에 모아 두고 번호로 가리킨다.</p>
+<pre><code class="language-text">consts: [1, 2, 3]
+0: Const 0      스택: [1]
+2: Const 1      스택: [1, 2]
+4: Const 2      스택: [1, 2, 3]
+6: Mul          스택: [1, 6]
+7: Add          스택: [7]
+8: Print        출력 7, 스택: []
+</code></pre>
+<p>스택 VM 의 명령은 피연산자 위치를 적을 필요가 없어(늘 스택 꼭대기) 짧고, 컴파일러가 만들기도 쉽다. JVM·CPython·WebAssembly 가 스택 기계 모양이다.</p>
+<h2>AST 를 바이트코드로 — 후위 순회 컴파일</h2>
+<p>AST 를 바이트코드로 바꾸는 컴파일러는 놀랄 만큼 짧다. 자식 코드를 먼저 내보내고 부모 명령을 나중에 내보내는 <strong>후위 순회</strong>를 하면, 스택 기계에 맞는 순서가 저절로 나온다.</p>
+<pre><code class="language-ts">function compileExpr(e: Expr, c: Chunk) {
+  switch (e.type) {
+    case &#39;num&#39;: c.code.push(Op.Const, addConst(c, e.value)); break;
+    case &#39;var&#39;: c.code.push(Op.Load, nameIndex(c, e.name)); break;
+    case &#39;neg&#39;: compileExpr(e.operand, c); c.code.push(Op.Neg); break;
+    case &#39;bin&#39;:
+      compileExpr(e.left, c);                 // 왼쪽 값이 스택에
+      compileExpr(e.right, c);                // 오른쪽 값이 그 위에
+      c.code.push({ &#39;+&#39;: Op.Add, &#39;-&#39;: Op.Sub, &#39;*&#39;: Op.Mul, &#39;/&#39;: Op.Div }[e.op]);
+      break;
+  }
+}
+</code></pre>
+<p>조건과 반복은 <strong>점프</strong> 명령으로 바꾼다. <code>if (c) A else B</code> 는 다음 모양이 된다.</p>
+<pre><code class="language-text">   [c 의 코드]
+   JumpIfFalse  ELSE     c 가 거짓이면 ELSE 로
+   [A 의 코드]
+   Jump         END      A 를 마치면 B 를 건너뜀
+ELSE:
+   [B 의 코드]
+END:
+</code></pre>
+<p><code>JumpIfFalse</code> 를 내보내는 순간에는 <code>ELSE</code> 가 몇 번 칸인지 아직 모른다. 그래서 자리만 비워 두고 명령 위치를 기억했다가, <code>B</code> 를 내보내기 직전에 그 자리를 채운다. 이것을 <strong>백패칭</strong>(backpatching)이라 한다. <code>while</code> 은 조건 검사 위치로 거꾸로 뛰는 <code>Jump</code> 를 본문 끝에 둔다. 앞 목차의 단락 평가 <code>a &amp;&amp; b</code> 도 &quot;a 가 거짓이면 b 를 건너뛰는 점프&quot;로 같은 방식으로 만든다.</p>
+<h2>VM 의 디스패치 루프</h2>
+<p>VM 은 <strong>명령 포인터</strong>(ip, instruction pointer)가 가리키는 명령을 읽고 실행한 뒤 다음 명령으로 가는 반복문이다.</p>
+<pre><code class="language-ts">function run(c: Chunk, out: string[]) {
+  const stack: number[] = [];
+  const globals = new Map&lt;string, number&gt;();
+  let ip = 0;
+  while (true) {
+    const op = c.code[ip++];
+    switch (op) {
+      case Op.Const: stack.push(c.consts[c.code[ip++]]); break;
+      case Op.Load:  stack.push(globals.get(c.names[c.code[ip++]])!); break;
+      case Op.Store: globals.set(c.names[c.code[ip++]], stack.pop()!); break;
+      case Op.Add: { const b = stack.pop()!, a = stack.pop()!; stack.push(a + b); break; }
+      case Op.Sub: { const b = stack.pop()!, a = stack.pop()!; stack.push(a - b); break; }
+      case Op.Print: out.push(String(stack.pop())); break;
+      case Op.Jump: ip = c.code[ip]; break;
+      case Op.JumpIfFalse: { const t = c.code[ip++]; if (!stack.pop()) ip = t; break; }
+      case Op.Halt: return;
+    }
+  }
+}
+</code></pre>
+<p><code>Sub</code> 에서 먼저 꺼낸 값이 <strong>오른쪽</strong> 피연산자라는 점에 주의한다. 스택은 나중에 넣은 것이 먼저 나오기 때문이다. 이 <code>while</code> + <code>switch</code> 를 <strong>디스패치 루프</strong>(dispatch loop)라 하고, VM 성능의 대부분이 여기서 정해진다. C 로 만든 VM 은 명령마다 다음 명령의 처리 위치로 바로 뛰는 <strong>스레디드 코드</strong>(computed goto)로 switch 의 범위 검사와 분기 예측 실패를 줄이기도 한다. V8 의 Ignition 은 명령 처리기마다 미리 만든 기계어 조각을 두고 그 사이를 바로 잇는다.</p>
+<h2>레지스터 VM 과 실제 바이트코드</h2>
+<p>스택 VM 과 다른 설계가 <strong>레지스터 VM</strong> 이다. 명령이 &quot;레지스터 r1 과 r2 를 더해 r0 에&quot; 처럼 피연산자 위치를 직접 적는다.</p>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>스택 VM</th>
+<th>레지스터 VM</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>명령 예</td>
+<td><code>Load a</code>, <code>Load b</code>, <code>Add</code></td>
+<td><code>Add r0, r1, r2</code></td>
+</tr>
+<tr>
+<td>명령 수</td>
+<td>많음(넣고 빼기가 따로)</td>
+<td>적음</td>
+</tr>
+<tr>
+<td>명령 길이</td>
+<td>짧음</td>
+<td>김(위치를 적음)</td>
+</tr>
+<tr>
+<td>대표</td>
+<td>JVM, CPython, WebAssembly</td>
+<td>Lua, V8 Ignition(누산기 + 레지스터), Dalvik</td>
+</tr>
+</tbody></table>
+<p>명령 수가 적으면 디스패치 횟수가 줄어 빨라지기 쉽고, 스택 VM 은 바이트코드가 작고 컴파일러가 단순하다. V8 의 Ignition 은 결과를 담는 <strong>누산기</strong>(accumulator) 하나와 레지스터 파일을 쓰는 섞인 모양이다(글 쓴 때 기준).</p>
+<p>JVM 바이트코드는 <code>javap -c</code> 로 볼 수 있다. <code>int add(int a, int b) { return a + b; }</code> 는 다음 모양이다.</p>
+<pre><code class="language-text">iload_1        지역 변수 1(a)을 스택에
+iload_2        지역 변수 2(b)를 스택에
+iadd           두 int 를 더함
+ireturn        int 를 돌려줌
+</code></pre>
+<p>명령 이름 앞의 <code>i</code> 는 int 용이라는 뜻이다. JVM 은 타입마다 명령이 따로 있다(<code>ladd</code>·<code>dadd</code>). 그래서 클래스를 불러올 때 <strong>바이트코드 검증기</strong>(verifier)가 &quot;스택에 int 가 있어야 할 자리에 객체 참조가 오지 않는가, 점프가 명령 중간으로 가지 않는가&quot;를 미리 확인한다. 바이트코드 파일은 다른 사람이 만들 수도 있기 때문에, 검증 없이 실행하면 VM 이 깨질 수 있다.</p>
+<h2>함수 호출과 프레임</h2>
+<p>함수를 부르면 VM 은 <strong>호출 프레임</strong>(call frame)을 하나 쌓는다. 프레임에는 돌아갈 명령 위치, 이 함수의 지역 변수 칸, 스택에서 이 함수가 쓰는 시작 위치가 들어 있다.</p>
+<pre><code class="language-mermaid">flowchart TB
+  F2[&quot;프레임: sq — ip, 지역 n=4, 스택 시작 3&quot;] --&gt; F1[&quot;프레임: main — ip, 지역 x, 스택 시작 0&quot;]
+</code></pre>
+<p><code>Call</code> 은 인자를 스택에 둔 채 새 프레임을 쌓고 그 함수 코드의 처음으로 ip 를 옮긴다. <code>Return</code> 은 결과 값을 들고 프레임을 내린 뒤 저장해 둔 ip 로 돌아간다. 이렇게 하면 계산기 언어의 재귀가 더는 구현 언어의 재귀가 아니다. 프레임 배열이 VM 자신의 것이므로 깊이 한도를 정하기 쉽고, 트리 순회보다 훨씬 깊게 갈 수 있다. 지역 변수도 이름 대신 <strong>칸 번호</strong>(JVM 의 <code>iload_1</code>)로 읽어 <code>Map</code> 찾기가 사라진다. 지역 변수 번호는 컴파일할 때 의미 분석 결과로 정한다.</p>
+<p>바이트코드 VM 은 트리 순회보다 대개 몇 배 빠르지만, 여전히 명령마다 디스패치 비용을 낸다. 이 비용까지 없애려면 바이트코드를 <strong>기계어</strong>로 바꿔야 하고, 그것이 다음 목차들의 코드 생성과 JIT 이다.</p>

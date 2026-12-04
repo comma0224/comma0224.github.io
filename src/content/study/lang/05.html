@@ -1,0 +1,104 @@
+<h2>왜 객체인가</h2>
+<p>프로그램이 커지면 데이터와 그 데이터를 다루는 함수가 따로 흩어진다. 회원의 이름·잔액은 어딘가의 배열에 있고, 잔액을 바꾸는 함수는 다른 파일에 있으며, 잔액이 음수가 되면 안 된다는 규칙은 그 함수를 부르는 모든 곳이 각자 지켜야 한다. 한 곳이라도 빠뜨리면 잘못된 데이터가 생기고 어디서 생겼는지 찾기 어렵다.</p>
+<p><strong>객체지향</strong>은 <strong>데이터와 그 데이터를 다루는 동작을 한 덩어리(객체)로 묶자</strong>는 생각이다. 잔액과 &quot;출금&quot; 동작을 한 객체에 두고, 잔액은 그 객체의 동작을 통해서만 바꿀 수 있게 하면 &quot;음수 금지&quot; 규칙은 출금 메서드 한 곳에만 적으면 된다.</p>
+<h2>클래스와 객체</h2>
+<p><strong>클래스</strong>는 설계도이고 **객체(인스턴스)**는 그 설계도로 만든 실체다. 클래스 <code>Account</code> 는 하나지만 계좌 객체는 회원 수만큼 만들어진다. 각 객체는 자기만의 데이터(필드)를 가지며, 동작(메서드)은 클래스에 한 번 정의되어 모든 객체가 공유한다.</p>
+<pre><code class="language-java">public class Account {
+    private String owner;       // 필드(상태)
+    private long balance;
+
+    public Account(String owner, long initial) {   // 생성자
+        this.owner = owner;
+        this.balance = initial;
+    }
+
+    public void withdraw(long amount) {            // 메서드(동작)
+        if (amount &lt;= 0) throw new IllegalArgumentException(&quot;금액은 양수여야 한다&quot;);
+        if (amount &gt; balance) throw new IllegalStateException(&quot;잔액 부족&quot;);
+        balance -= amount;
+    }
+
+    public long getBalance() { return balance; }
+}
+
+Account a = new Account(&quot;철수&quot;, 10_000);
+Account b = new Account(&quot;영희&quot;, 5_000);
+a.withdraw(3_000);          // a.balance 만 7,000 이 된다
+</code></pre>
+<ul>
+<li><strong>필드</strong>: 객체가 가진 데이터. 객체마다 따로 있다</li>
+<li><strong>메서드</strong>: 객체의 동작. 메서드 안에서 <code>this</code> 는 지금 메서드가 불린 그 객체를 가리킨다. <code>a.withdraw(3000)</code> 안에서 <code>this</code> 는 <code>a</code> 다</li>
+<li><strong>생성자</strong>: 객체를 만들 때 한 번 실행되어 필드를 초기화한다. 이름이 클래스와 같고 반환 타입이 없다. 생성자에서 필수 값을 받으면 &quot;만들어진 객체는 항상 올바른 상태&quot;를 보장할 수 있다</li>
+</ul>
+<p><code>static</code> 이 붙은 필드·메서드는 객체가 아니라 <strong>클래스에 속한다</strong>. 모든 객체가 공유하는 값(생성된 계좌 수)이나 특정 객체와 무관한 유틸리티(<code>Math.max</code>)에 쓴다. <code>static</code> 메서드 안에서는 <code>this</code> 가 없으므로 인스턴스 필드를 쓸 수 없다.</p>
+<h2>캡슐화: 숨기고 경계를 만든다</h2>
+<p><strong>캡슐화</strong>는 객체의 내부 상태를 밖에서 직접 만지지 못하게 숨기고, 정해진 메서드(공개 인터페이스)를 통해서만 접근하게 하는 것이다. 위 코드에서 <code>balance</code> 가 <code>private</code> 인 이유다. 만약 <code>public</code> 이었다면 어디서든 <code>a.balance = -500</code> 이 가능하고, 출금 메서드에 적어 둔 규칙은 무의미해진다.</p>
+<p>접근 제어자가 경계를 만든다.</p>
+<table>
+<thead>
+<tr>
+<th>자바 제어자</th>
+<th>접근 가능 범위</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>private</code></td>
+<td>그 클래스 안에서만</td>
+</tr>
+<tr>
+<td>(기본, package-private)</td>
+<td>같은 패키지</td>
+</tr>
+<tr>
+<td><code>protected</code></td>
+<td>같은 패키지 + 자식 클래스</td>
+</tr>
+<tr>
+<td><code>public</code></td>
+<td>어디서나</td>
+</tr>
+</tbody></table>
+<p>원칙은 <strong>가능한 한 좁게</strong>다. 필드는 <code>private</code> 로 두고, 밖에 꼭 보여 줄 것만 메서드로 연다. 캡슐화가 주는 이득은 세 가지다.</p>
+<ol>
+<li><strong>불변식 보호</strong>: &quot;잔액은 0 이상&quot;처럼 항상 지켜져야 할 조건을 한 곳에서 지킨다</li>
+<li><strong>변경의 자유</strong>: 내부 표현을 바꿔도 밖의 코드는 영향받지 않는다. <code>balance</code> 를 <code>long</code> 에서 <code>BigDecimal</code> 로 바꿔도 <code>getBalance()</code> 를 쓰는 쪽은 그대로다</li>
+<li><strong>이해의 단위</strong>: 객체를 쓰는 사람은 공개 메서드만 보면 된다</li>
+</ol>
+<pre><code class="language-mermaid">graph LR
+  subgraph Account 객체
+    direction TB
+    S[&quot;private balance\nprivate owner&quot;]
+    M[&quot;public withdraw()\npublic deposit()\npublic getBalance()&quot;]
+    M --&gt; S
+  end
+  C[외부 코드] --&gt; M
+  C -. 직접 접근 불가 .-&gt; S
+</code></pre>
+<h2>게터·세터의 함정</h2>
+<p>필드를 <code>private</code> 로 두고 모든 필드에 <code>getX()</code>·<code>setX()</code> 를 기계적으로 만드는 것은 캡슐화가 아니다. <code>setBalance(-500)</code> 이 가능하면 <code>public balance</code> 와 다를 바 없다. 캡슐화의 핵심은 <strong>접근 방법을 숨기는 것이 아니라 규칙을 객체 안에 두는 것</strong>이다.</p>
+<p>세터 대신 <strong>의도를 드러내는 메서드</strong>를 둔다. <code>setBalance(balance - amount)</code> 가 아니라 <code>withdraw(amount)</code>, <code>setStatus(&quot;CANCELLED&quot;)</code> 가 아니라 <code>cancel()</code> 이다. 이렇게 하면 &quot;취소는 배송 전에만 가능&quot;이라는 규칙을 <code>cancel()</code> 안에 둘 수 있다. 게터도 필요한 것만 둔다. 내부 컬렉션을 게터로 그대로 내주면 밖에서 <code>getItems().clear()</code> 로 바꿀 수 있으므로, 읽기 전용 뷰나 복사본을 돌려준다.</p>
+<pre><code class="language-java">// 밖에서 내부 리스트를 바꿀 수 있다 — 캡슐화 깨짐
+public List&lt;Item&gt; getItems() { return items; }
+
+// 읽기 전용으로 내준다
+public List&lt;Item&gt; getItems() { return Collections.unmodifiableList(items); }
+</code></pre>
+<p>데이터를 꺼내 밖에서 판단하지 말고 객체에게 시키라는 원칙을 **&quot;묻지 말고 시켜라(Tell, Don&#39;t Ask)&quot;**라고 한다. <code>if (order.getStatus() == SHIPPED) order.setStatus(DELIVERED)</code> 보다 <code>order.deliver()</code> 가 낫다.</p>
+<h2>불변 객체</h2>
+<p>필드를 바꾸는 메서드가 전혀 없는 객체가 <strong>불변 객체</strong>다. 모든 필드를 <code>private final</code> 로 두고 생성자에서만 값을 넣으며, 값을 바꾸는 대신 바뀐 값을 가진 <strong>새 객체</strong>를 돌려준다.</p>
+<pre><code class="language-java">public final class Money {
+    private final long amount;
+    private final String currency;
+
+    public Money(long amount, String currency) { this.amount = amount; this.currency = currency; }
+
+    public Money plus(Money other) {
+        if (!currency.equals(other.currency)) throw new IllegalArgumentException(&quot;통화가 다르다&quot;);
+        return new Money(amount + other.amount, currency);   // 자신은 바꾸지 않는다
+    }
+}
+</code></pre>
+<p>불변 객체는 공유해도 안전하고, 여러 스레드가 동시에 읽어도 문제가 없으며, 해시 키로 써도 값이 바뀌어 못 찾게 되는 일이 없다. 자바의 <code>String</code>·<code>Integer</code>·<code>LocalDate</code> 가 불변이다. 자바 16 의 <code>record</code> 는 이런 불변 데이터 클래스를 한 줄로 만든다 — <code>record Money(long amount, String currency) {}</code>.</p>
+<h2>객체의 동등성과 해시</h2>
+<p>두 <code>Money(1000, &quot;KRW&quot;)</code> 객체는 다른 객체지만 <strong>같은 값</strong>이다. 이런 비교를 하려면 <code>equals</code> 를 재정의해야 하고, <code>equals</code> 를 재정의하면 <strong>반드시 <code>hashCode</code> 도 함께</strong> 재정의해야 한다. <code>HashMap</code>·<code>HashSet</code> 은 먼저 <code>hashCode</code> 로 칸을 찾고 그 칸에서 <code>equals</code> 로 비교하므로, 같다고 판단되는 두 객체의 해시가 다르면 집합에 같은 값이 두 번 들어가거나 넣은 것을 못 찾는다.</p>
+<p>규칙은 &quot;equals 가 참이면 hashCode 도 같아야 한다&quot;이다. 반대(해시가 같으면 equals 도 참)는 요구되지 않는다 — 해시 충돌은 허용된다. 불변 객체는 필드가 바뀌지 않아 해시도 바뀌지 않으므로 이 규칙을 지키기 쉽다. <code>record</code> 는 모든 필드로 <code>equals</code>·<code>hashCode</code>·<code>toString</code> 을 자동으로 만들어 준다.</p>

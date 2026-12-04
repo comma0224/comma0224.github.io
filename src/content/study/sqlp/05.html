@@ -1,0 +1,148 @@
+<h2>조건부 집계: 한 번 읽고 여러 숫자</h2>
+<p>리포트에는 &quot;전체 주문 수, 그중 결제 완료 수, 취소 수, 결제 완료 금액&quot; 처럼 조건만 다른 숫자가 나란히 들어간다. 조건마다 쿼리를 따로 보내거나 UNION 으로 이으면 같은 표를 여러 번 읽는다. <strong>조건부 집계</strong>는 표를 한 번 읽으면서 행마다 조건에 따라 더할지 말지를 정한다.</p>
+<pre><code class="language-sql">SELECT
+  COUNT(*)                                             AS total,
+  SUM(CASE WHEN status = &#39;PAID&#39; THEN 1 ELSE 0 END)     AS paid_cnt,
+  COUNT(CASE WHEN status = &#39;CANCELED&#39; THEN 1 END)      AS cancel_cnt,   -- ELSE 없으면 NULL → 안 셈
+  SUM(CASE WHEN status = &#39;PAID&#39; THEN amount ELSE 0 END) AS paid_amount
+FROM orders
+WHERE ordered_at &gt;= &#39;2026-10-01&#39; AND ordered_at &lt; &#39;2026-11-01&#39;;
+</code></pre>
+<p><code>COUNT(CASE WHEN … THEN 1 END)</code> 는 ELSE 가 없어 조건이 거짓이면 NULL 이 되고 COUNT 가 세지 않는다. 이때 <code>ELSE 0</code> 을 붙이면 0 도 NULL 이 아닌 값이라 <strong>모든 행을 세어 버린다</strong> — COUNT 와 SUM 의 차이를 헷갈리기 쉬운 곳이다. MariaDB 에서는 비교식이 1·0 을 돌려주므로 <code>SUM(status = &#39;PAID&#39;)</code> 처럼 줄여 쓸 수도 있지만, 다른 DB 로 옮기면 동작하지 않으니 CASE 가 더 넓게 통한다.</p>
+<p>비율은 분모를 조심한다. MariaDB 는 0 으로 나누면 NULL 을 돌려주고(<code>sql_mode</code> 의 <code>ERROR_FOR_DIVISION_BY_ZERO</code> 가 있으면 INSERT·UPDATE 에서는 오류) 다른 DB 는 오류를 낸다. <code>paid_cnt / NULLIF(total, 0)</code> 처럼 분모를 NULLIF 로 감싸 0 을 NULL 로 바꾸는 것이 어디서나 통하는 습관이다.</p>
+<h2>피벗: 행을 칸으로</h2>
+<p>&quot;월별 × 상태별 주문 수&quot; 를 월을 행으로, 상태를 칸으로 펼친 표가 피벗이다. MariaDB 에는 PIVOT 문법이 없으므로 조건부 집계로 만든다.</p>
+<pre><code class="language-sql">SELECT DATE_FORMAT(ordered_at, &#39;%Y-%m&#39;) AS ym,
+       SUM(status = &#39;PAID&#39;)     AS paid,
+       SUM(status = &#39;CANCELED&#39;) AS canceled,
+       SUM(status = &#39;REFUNDED&#39;) AS refunded
+FROM orders
+GROUP BY ym
+ORDER BY ym;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>ym</th>
+<th>paid</th>
+<th>canceled</th>
+<th>refunded</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>2026-09</td>
+<td>120</td>
+<td>8</td>
+<td>2</td>
+</tr>
+<tr>
+<td>2026-10</td>
+<td>150</td>
+<td>5</td>
+<td>4</td>
+</tr>
+</tbody></table>
+<p>칸이 될 값(상태 종류)은 <strong>쿼리에 미리 적어야 한다</strong>. 상태가 새로 생기면 쿼리를 고쳐야 하고, 칸 목록이 자주 바뀌거나 수십 개라면 SQL 에서 피벗하지 말고 <code>GROUP BY ym, status</code> 의 긴 결과를 받아 앱이나 화면에서 펼치는 편이 낫다. 동적 SQL 로 칸을 만들어 내는 방법도 있지만 읽기 어렵고 주입 위험을 다뤄야 한다.</p>
+<p>반대로 칸을 행으로 내리는 언피벗은 <code>UNION ALL</code> 로 한다. <code>(SELECT id, &#39;q1&#39; AS q, q1 AS v FROM t) UNION ALL (SELECT id, &#39;q2&#39;, q2 FROM t) …</code> 처럼 칸마다 한 덩어리씩 쌓는다. 칸이 여럿인 표를 이렇게 자주 내려야 한다면 처음부터 (id, 항목, 값) 모양으로 저장하는 것이 맞는지 설계를 돌아본다(10 목차).</p>
+<h2>날짜로 묶기와 시간대</h2>
+<p>일·주·월로 묶는 것은 리포트의 기본이다. 묶는 식은 SELECT·GROUP BY 에 쓰고, <strong>거르는 조건은 칸을 그대로 둔 범위로</strong> 쓴다(칸에 함수를 씌우면 인덱스를 못 쓴다, 06·08 목차).</p>
+<table>
+<thead>
+<tr>
+<th>단위</th>
+<th>MariaDB 식</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>일</td>
+<td><code>DATE(t)</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>월</td>
+<td><code>DATE_FORMAT(t, &#39;%Y-%m&#39;)</code></td>
+<td>문자열이 된다</td>
+</tr>
+<tr>
+<td>주</td>
+<td><code>YEARWEEK(t, 3)</code></td>
+<td>모드에 따라 주의 시작 요일·첫 주가 다르다</td>
+</tr>
+<tr>
+<td>시</td>
+<td><code>DATE_FORMAT(t, &#39;%Y-%m-%d %H:00&#39;)</code></td>
+<td>—</td>
+</tr>
+</tbody></table>
+<p><strong>시간대</strong>는 리포트 숫자를 조용히 틀리게 하는 흔한 원인이다. 서버가 시각을 UTC 로 저장하는데 한국 날짜로 묶으면, 한국 0시…9시 주문이 전날로 들어간다. 한국 하루는 UTC 로 전날 15:00 부터 그날 15:00 전까지다.</p>
+<pre><code class="language-sql">-- UTC 로 저장된 ordered_at 을 한국 날짜로 묶기 (MariaDB)
+SELECT DATE(ordered_at + INTERVAL 9 HOUR) AS kst_day, COUNT(*)
+FROM orders
+WHERE ordered_at &gt;= &#39;2026-09-30 15:00:00&#39;   -- 한국 10-01 00:00
+  AND ordered_at &lt;  &#39;2026-10-31 15:00:00&#39;   -- 한국 11-01 00:00
+GROUP BY kst_day;
+</code></pre>
+<p><code>CONVERT_TZ(t, &#39;+00:00&#39;, &#39;+09:00&#39;)</code> 도 같은 일을 하며, &#39;Asia/Seoul&#39; 같은 이름을 쓰려면 DB 에 시간대 표가 들어 있어야 한다. 한국은 서머타임이 없어 +9 시간 고정으로 충분하지만, 서머타임이 있는 지역이면 이름으로 바꿔야 한다. 저장 칸이 <code>TIMESTAMP</code> 면 연결의 <code>time_zone</code> 에 따라 보이는 값이 바뀌고, <code>DATETIME</code> 이면 넣은 값 그대로라는 점도 기억해 둔다.</p>
+<h2>소계와 합계: WITH ROLLUP</h2>
+<p><code>GROUP BY a, b WITH ROLLUP</code> 은 (a, b) 묶음에 더해 a 별 소계와 전체 합계 행을 붙인다.</p>
+<pre><code class="language-sql">SELECT category, status, COUNT(*) AS cnt
+FROM orders
+GROUP BY category, status WITH ROLLUP;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>category</th>
+<th>status</th>
+<th>cnt</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>도서</td>
+<td>CANCELED</td>
+<td>2</td>
+</tr>
+<tr>
+<td>도서</td>
+<td>PAID</td>
+<td>10</td>
+</tr>
+<tr>
+<td>도서</td>
+<td>NULL</td>
+<td>12</td>
+</tr>
+<tr>
+<td>음반</td>
+<td>PAID</td>
+<td>5</td>
+</tr>
+<tr>
+<td>음반</td>
+<td>NULL</td>
+<td>5</td>
+</tr>
+<tr>
+<td>NULL</td>
+<td>NULL</td>
+<td>17</td>
+</tr>
+</tbody></table>
+<p>소계 행은 묶지 않은 칸이 NULL 로 나온다. 그래서 원래 NULL 이던 값과 구분하기 어렵다 — status 가 NULL 인 주문이 있으면 그 묶음과 소계 행이 똑같이 보인다. 묶는 칸의 NULL 을 미리 <code>COALESCE(status, &#39;(없음)&#39;)</code> 로 바꿔 두거나, MySQL 8.0 처럼 <code>GROUPING()</code> 함수가 있는 버전이면 그것으로 가린다(지원 여부는 제품·버전마다 다르다). WITH ROLLUP 과 ORDER BY 를 함께 쓸 수 있는지도 버전마다 다르다. 소계·합계 줄이 복잡하면 SQL 은 상세 묶음만 내고 합계는 앱에서 더하는 편이 단순할 때가 많다.</p>
+<h2>문자열 모으기와 기타 집계</h2>
+<p><code>GROUP_CONCAT</code> 은 묶음 안의 값을 한 문자열로 잇는다. &quot;주문마다 상품 이름 목록&quot; 을 한 칸에 보여 줄 때 쓴다.</p>
+<pre><code class="language-sql">SELECT order_id,
+       GROUP_CONCAT(product_name ORDER BY id SEPARATOR &#39;, &#39;) AS items
+FROM order_items GROUP BY order_id;
+</code></pre>
+<p>결과 길이는 <code>group_concat_max_len</code> 에서 <strong>조용히 잘린다</strong>(경고만 남는다). 기본값은 MySQL·MariaDB 버전마다 다르므로(MySQL 은 1024바이트로 작다) 긴 목록이면 값을 확인하거나 세션에서 늘린다. 목록이 길어질 수 있는 화면이라면 문자열로 이어 붙이지 말고 행으로 받아 앱에서 묶는 편이 안전하다. 순서가 필요하면 GROUP_CONCAT 안에 ORDER BY 를 쓴다 — 바깥 ORDER BY 는 안의 순서를 정하지 않는다.</p>
+<p>중앙값은 평균보다 이상치에 덜 흔들려 응답 시간·주문 금액 리포트에 자주 쓴다. MySQL 에는 MEDIAN 이 없고, MariaDB 는 10.3 부터 <code>MEDIAN()</code>·<code>PERCENTILE_CONT()</code> 를 <strong>윈도 함수</strong>로 제공한다(<code>PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY x) OVER (PARTITION BY …)</code>). 집계가 아니라 윈도 함수라 결과가 행마다 붙으므로 DISTINCT 나 바깥 묶기로 줄인다.</p>
+<h2>리포트를 매번 계산하지 않기</h2>
+<p>대시보드가 열릴 때마다 1년치 주문을 묶으면 데이터가 늘수록 느려지고, 그 사이 다른 쿼리도 느려진다. 자주 보는 리포트는 <strong>요약 표</strong>를 둔다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[orders 원본] --&gt;|매일 새벽 어제치만 집계| B[daily_sales 요약 표]
+  B --&gt;|빠른 조회| C[대시보드]
+  A --&gt;|오늘치만 실시간 집계| C
+</code></pre>
+<p>지난 날짜는 값이 바뀌지 않으므로 하루 한 번 어제치만 집계해 <code>daily_sales(day, category, cnt, amount)</code> 에 넣고, 화면은 요약 표 + 오늘치 실시간 집계를 합쳐 보여 준다. 다시 집계할 때 같은 날짜가 두 번 들어가지 않게 (day, category) 에 기본 키를 두고 <code>INSERT … ON DUPLICATE KEY UPDATE</code> 로 덮어쓴다. 환불처럼 지난 데이터가 나중에 바뀌는 경우가 있으면 최근 며칠을 다시 집계하는 규칙을 함께 둔다.</p>

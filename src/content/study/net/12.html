@@ -1,0 +1,159 @@
+<h2>주소창에서 화면까지</h2>
+<p>브라우저 주소창에 <code>https://shop.example.com/items</code> 를 입력하고 화면이 뜨기까지, 앞 장들에서 본 프로토콜이 차례로 맞물린다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[URL 해석] --&gt; B[DNS 조회]
+  B --&gt; C[TCP 연결]
+  C --&gt; D[TLS 핸드셰이크]
+  D --&gt; E[HTTP 요청]
+  E --&gt; F[응답 HTML 파싱]
+  F --&gt; G[CSS·JS·이미지 추가 요청]
+  G --&gt; H[렌더링]
+</code></pre>
+<ol>
+<li><strong>URL 해석과 캐시 확인</strong>: 스킴(<code>https</code>)·호스트·경로를 나눈다. HSTS 목록에 있으면 <code>http</code> 도 <code>https</code> 로 바꾼다. 서비스 워커나 HTTP 캐시에 신선한 응답이 있으면 네트워크에 가지 않는다.</li>
+<li><strong>DNS</strong>: 브라우저·OS 캐시를 보고, 없으면 리졸버에 묻는다(8장).</li>
+<li><strong>TCP 연결</strong>과 <strong>TLS 핸드셰이크</strong>: 2 RTT 정도(10장). HTTP/3 를 안다면 QUIC 으로 1 RTT.</li>
+<li><strong>HTTP 요청</strong>: 쿠키와 함께 <code>GET /items</code> 를 보낸다. 서버(또는 앞단 프록시·CDN)가 응답한다.</li>
+<li><strong>HTML 파싱</strong>: 읽어 가며 <code>&lt;link&gt;</code>·<code>&lt;script&gt;</code>·<code>&lt;img&gt;</code> 를 발견할 때마다 추가 요청을 보낸다. 같은 호스트면 열린 연결을 재사용하고(HTTP/2 는 한 연결에 다중화), 다른 호스트면 1~3단계를 다시 거친다.</li>
+<li><strong>렌더링</strong>: DOM 과 CSSOM 이 준비되면 화면을 그린다. <code>&lt;head&gt;</code> 의 동기 스크립트는 파싱을 멈추므로 <code>defer</code>·<code>async</code> 로 미룬다.</li>
+</ol>
+<p>첫 화면 지연의 대부분은 <strong>왕복 횟수</strong>다. 대역폭을 늘려도 RTT 는 줄지 않는다. 그래서 다른 출처에 미리 연결해 두는 <code>&lt;link rel=&quot;preconnect&quot;&gt;</code>, 요청을 줄이는 번들링과 캐시, 사용자 가까이에서 응답하는 CDN(13장)이 효과가 크다.</p>
+<h2>출처와 CORS</h2>
+<p>브라우저 보안의 기본은 <strong>동일 출처 정책(Same-Origin Policy)</strong> 이다. <strong>출처(origin)</strong> 는 <code>스킴 + 호스트 + 포트</code> 세 가지이며 하나라도 다르면 다른 출처다.</p>
+<table>
+<thead>
+<tr>
+<th>페이지</th>
+<th>요청 대상</th>
+<th>같은 출처?</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>https://a.com</code></td>
+<td><code>https://a.com/api</code></td>
+<td>같음</td>
+</tr>
+<tr>
+<td><code>https://a.com</code></td>
+<td><code>http://a.com/api</code></td>
+<td>다름(스킴)</td>
+</tr>
+<tr>
+<td><code>https://a.com</code></td>
+<td><code>https://api.a.com</code></td>
+<td>다름(호스트)</td>
+</tr>
+<tr>
+<td><code>https://a.com</code></td>
+<td><code>https://a.com:8443</code></td>
+<td>다름(포트)</td>
+</tr>
+</tbody></table>
+<p>페이지의 스크립트는 다른 출처로 요청을 <strong>보낼 수는 있지만 응답을 읽을 수는 없다</strong>. 그렇지 않으면 악성 페이지가 사용자의 로그인 쿠키를 실어 은행 API 를 부르고 결과를 읽어 갈 수 있다. 다른 출처의 응답을 읽게 허락하는 방법이 <strong>CORS(Cross-Origin Resource Sharing)</strong> 이며, 허락은 <strong>서버가 응답 헤더로</strong> 한다.</p>
+<pre><code class="language-http">OPTIONS /api/orders HTTP/1.1
+Origin: https://shop.example.com
+Access-Control-Request-Method: PUT
+Access-Control-Request-Headers: content-type
+
+HTTP/1.1 204 No Content
+Access-Control-Allow-Origin: https://shop.example.com
+Access-Control-Allow-Methods: GET, PUT
+Access-Control-Allow-Headers: content-type
+Access-Control-Max-Age: 600
+</code></pre>
+<p>GET·POST 에 단순한 헤더만 쓰는 <strong>단순 요청</strong>은 바로 보내고, 응답의 <code>Access-Control-Allow-Origin</code> 을 보고 스크립트에 넘길지 정한다. PUT·DELETE 나 <code>Content-Type: application/json</code> 처럼 단순하지 않은 요청은 먼저 <strong>OPTIONS 사전 요청(preflight)</strong> 으로 허락을 받고, 허락되면 본 요청을 보낸다. <code>Max-Age</code> 동안은 사전 요청 결과를 기억한다. 쿠키를 함께 보내려면(<code>credentials: &#39;include&#39;</code>) 서버가 <code>Access-Control-Allow-Credentials: true</code> 를 주고, 이때 Allow-Origin 에 <code>*</code> 를 쓸 수 없고 정확한 출처를 적어야 한다.</p>
+<p>CORS 는 <strong>브라우저가 지키는 규칙</strong>이다. curl 이나 서버 간 호출에는 적용되지 않으므로 API 를 보호하는 수단이 아니라, 브라우저 안에서 사용자를 보호하는 수단이다. 같은 사이트에서 <code>/api</code> 를 리버스 프록시로 같은 출처에 두면 CORS 자체가 필요 없다.</p>
+<h2>상태 유지: 쿠키·세션·토큰</h2>
+<p>HTTP 는 무상태이므로 &quot;이 요청은 로그인한 철수의 것&quot; 이라는 정보를 요청마다 실어야 한다.</p>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>저장 위치</th>
+<th>서버가 하는 일</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>세션 쿠키</td>
+<td>브라우저 쿠키에 세션 ID, 서버 저장소에 내용</td>
+<td>요청마다 ID 로 저장소 조회</td>
+<td>즉시 무효화 쉬움, 서버 저장소 필요</td>
+</tr>
+<tr>
+<td>토큰(JWT 등)</td>
+<td>쿠키나 <code>Authorization: Bearer</code> 헤더</td>
+<td>서명만 검증, 조회 없음</td>
+<td>서버가 상태를 안 가짐, 만료 전 무효화 어려움</td>
+</tr>
+</tbody></table>
+<p>쿠키는 브라우저가 <strong>조건이 맞는 요청마다 자동으로</strong> 붙인다. 편리하지만, 다른 사이트에서 시작된 요청에도 붙을 수 있어 <strong>CSRF</strong> 를 막아야 한다(<code>SameSite</code>, CSRF 토큰). 반대로 <code>Authorization</code> 헤더는 스크립트가 직접 넣어야 하므로 CSRF 에는 강하지만, 토큰을 스크립트가 읽을 수 있는 곳에 두면 <strong>XSS</strong> 에 털린다. 흔한 절충은 짧은 수명의 access 토큰을 메모리에 두고, 긴 수명의 refresh 토큰은 <code>HttpOnly; Secure; SameSite</code> 쿠키에 두는 것이다.</p>
+<p>쿠키 범위도 알아 둔다. <code>Domain</code> 을 지정하지 않으면 그 호스트에만, <code>Domain=example.com</code> 이면 하위 도메인 모두에 보낸다. <code>Path</code> 는 경로 범위다. 쿠키가 많고 크면 같은 도메인의 모든 요청(이미지까지)에 실려 상향 대역폭을 낭비하므로, 정적 파일은 쿠키 없는 별도 도메인에 두기도 한다.</p>
+<h2>API 스타일</h2>
+<table>
+<thead>
+<tr>
+<th>스타일</th>
+<th>전송</th>
+<th>모양</th>
+<th>어울리는 곳</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>REST</td>
+<td>HTTP</td>
+<td>자원 URL + 메서드 + 상태 코드, 보통 JSON</td>
+<td>공개 API, 캐시가 중요한 조회</td>
+</tr>
+<tr>
+<td>GraphQL</td>
+<td>HTTP POST 한 곳</td>
+<td>클라이언트가 필요한 필드를 질의로 지정</td>
+<td>화면마다 필요한 데이터가 다른 앱</td>
+</tr>
+<tr>
+<td>gRPC</td>
+<td>HTTP/2</td>
+<td><code>.proto</code> 로 정의한 함수 호출, 이진 직렬화</td>
+<td>서비스 사이 내부 통신, 스트리밍</td>
+</tr>
+</tbody></table>
+<p>REST 는 HTTP 의 의미를 그대로 쓴다. <code>GET /orders/42</code> 는 조회라 캐시·재시도가 자연스럽고, 상태 코드가 결과를 말한다. GraphQL 은 한 번의 요청으로 여러 자원을 원하는 모양으로 받아 <strong>과다·과소 조회</strong>를 줄이지만, 모든 요청이 POST 한 주소로 가므로 HTTP 캐시를 쓰기 어렵다. gRPC 는 HTTP/2 의 스트림 위에서 이진 메시지를 주고받아 빠르고 양방향 스트리밍을 지원하지만, 브라우저에서 직접 쓰려면 변환 계층이 필요하다.</p>
+<h2>실시간 통신</h2>
+<p>서버에서 생긴 일을 브라우저가 바로 알아야 할 때(채팅·알림·주가)는 요청-응답 모델이 맞지 않는다. 방법은 네 가지다.</p>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>동작</th>
+<th>장점</th>
+<th>단점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>폴링</td>
+<td>N초마다 요청</td>
+<td>가장 단순, 어디서나 됨</td>
+<td>변화가 없어도 요청, 최대 N초 지연</td>
+</tr>
+<tr>
+<td>롱 폴링</td>
+<td>요청을 받아 두고 변화가 생기면 응답, 곧 다시 요청</td>
+<td>지연이 짧음</td>
+<td>연결을 오래 붙잡음, 응답마다 새 요청</td>
+</tr>
+<tr>
+<td>SSE</td>
+<td>한 HTTP 응답을 끝내지 않고 <code>text/event-stream</code> 으로 이벤트를 계속 흘림</td>
+<td>표준 HTTP, 자동 재연결</td>
+<td>서버→클라이언트 한 방향, 글자만</td>
+</tr>
+<tr>
+<td>WebSocket</td>
+<td>HTTP 로 시작해 101 로 전환한 뒤 양방향 프레임</td>
+<td>양방향, 낮은 오버헤드</td>
+<td>프록시·로드밸런서 설정 필요, 재연결은 직접</td>
+</tr>
+</tbody></table>
+<p>WebSocket 은 <code>GET</code> 요청에 <code>Upgrade: websocket</code>·<code>Connection: Upgrade</code>·<code>Sec-WebSocket-Key</code> 를 실어 보내고, 서버가 <strong>101 Switching Protocols</strong> 와 키로 계산한 <code>Sec-WebSocket-Accept</code> 로 답하면 그 TCP 연결이 WebSocket 으로 바뀐다. 이후로는 HTTP 가 아니라 작은 헤더를 가진 <strong>프레임</strong>이 양쪽에서 자유롭게 오간다. 오래 붙어 있는 연결이므로 중간 프록시의 유휴 타임아웃을 피하려고 ping/pong 프레임을 주기적으로 보내고, 끊기면 클라이언트가 지수 백오프로 다시 붙는다.</p>
+<p>계속 붙은 연결은 서버 자원(연결·메모리)을 상시 점유하고, 서버를 여러 대로 늘리면 &quot;이 사용자의 연결은 어느 서버에 있는가&quot; 를 추적해야 한다. 알림 개수처럼 몇십 초 늦어도 되는 정보라면 <strong>가끔 묻는 폴링</strong>이 오히려 운영이 단순하고 튼튼하다. 지연 요구와 운영 비용을 함께 보고 고른다.</p>

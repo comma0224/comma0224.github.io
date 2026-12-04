@@ -1,0 +1,87 @@
+<h2>TCP 가 약속하는 것</h2>
+<p>IP 는 패킷을 잃어버리고, 순서를 바꾸고, 중복해서 보낼 수 있다. TCP(Transmission Control Protocol)는 그 위에서 <strong>연결 지향·신뢰성·순서 보장·흐름 제어·혼잡 제어</strong>를 제공하는 전송 계층 프로토콜이다. 응용은 소켓에 바이트를 쓰기만 하면 상대에게 <strong>빠짐없이, 순서대로, 한 번씩</strong> 도착한다고 믿어도 된다. 그 대가로 연결 설정 지연, 재전송 대기, 헤더 오버헤드(기본 20바이트)가 생긴다.</p>
+<p>TCP 는 <strong>바이트 스트림</strong>이다. 보내는 쪽이 <code>write</code> 를 세 번 했다고 받는 쪽이 <code>read</code> 세 번에 똑같이 나뉘어 받는다는 보장이 없다. 메시지 경계는 응용 프로토콜(HTTP 의 Content-Length, 줄바꿈 구분 등)이 스스로 정해야 한다.</p>
+<h2>헤더와 핵심 필드</h2>
+<pre><code>| 출발지 포트 16 | 목적지 포트 16 |
+| 순서 번호(Sequence Number) 32 |
+| 확인 번호(Acknowledgment Number) 32 |
+| 헤더 길이 4 | 예약 | 플래그(URG ACK PSH RST SYN FIN) | 윈도 크기 16 |
+| 체크섬 16 | 긴급 포인터 16 |
+| 옵션 (MSS, 윈도 스케일, SACK, 타임스탬프 …) |
+</code></pre>
+<ul>
+<li><strong>순서 번호</strong>: 이 세그먼트의 첫 바이트가 스트림의 몇 번째 바이트인지. 시작값은 보안상 임의로 고른다(ISN).</li>
+<li><strong>확인 번호</strong>: &quot;여기까지 잘 받았으니 다음엔 이 번호부터 보내라&quot;. <strong>누적 확인</strong>이라 1<del>1000, 1001</del>2000 을 받고 ACK 2001 하나로 둘 다 확인한다.</li>
+<li><strong>윈도 크기</strong>: 내가 지금 더 받을 수 있는 바이트 수(수신 버퍼의 빈 자리). 흐름 제어의 수단이다.</li>
+<li><strong>플래그</strong>: SYN(연결 시작), ACK(확인 번호 유효), FIN(보낼 것 끝), RST(강제 끊기·거부), PSH(버퍼에 두지 말고 바로 올려라).</li>
+<li><strong>MSS</strong> 옵션: 한 세그먼트에 실을 최대 데이터. 보통 MTU 1500 − IP 20 − TCP 20 = 1460바이트.</li>
+</ul>
+<h2>연결 설정 — 3-way handshake</h2>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant C as 클라이언트
+  participant S as 서버 (LISTEN)
+  C-&gt;&gt;S: SYN, seq=x
+  Note over C: SYN_SENT
+  S-&gt;&gt;C: SYN+ACK, seq=y, ack=x+1
+  Note over S: SYN_RECEIVED
+  C-&gt;&gt;S: ACK, ack=y+1
+  Note over C,S: 둘 다 ESTABLISHED
+</code></pre>
+<p>양쪽이 <strong>각자의 시작 순서 번호를 알리고 상대 것을 확인</strong>해야 하므로 세 번이 필요하다. 두 번이면 서버는 자기 SYN 이 도착했는지 모른다. SYN 자체는 데이터가 없어도 순서 번호 1 을 소비하므로 ack 는 x+1 이다.</p>
+<p>서버가 SYN 을 받고 SYN+ACK 를 보냈는데 마지막 ACK 가 영영 오지 않으면 반쯤 열린 연결이 메모리를 차지한다. 가짜 출발지로 SYN 만 대량으로 보내는 <strong>SYN 플러딩</strong> 공격이 이를 노린다. 서버는 상태를 저장하지 않고 순서 번호에 정보를 암호화해 넣는 <strong>SYN 쿠키</strong>로 방어한다.</p>
+<h2>연결 종료 — 4-way handshake 와 TIME_WAIT</h2>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant A as 먼저 닫는 쪽
+  participant B as 상대
+  A-&gt;&gt;B: FIN
+  Note over A: FIN_WAIT_1
+  B-&gt;&gt;A: ACK
+  Note over A: FIN_WAIT_2 / B: CLOSE_WAIT
+  Note over B: 남은 데이터 다 보냄
+  B-&gt;&gt;A: FIN
+  Note over B: LAST_ACK
+  A-&gt;&gt;B: ACK
+  Note over A: TIME_WAIT (2MSL) → CLOSED
+</code></pre>
+<p>TCP 는 <strong>양방향이 따로</strong> 닫힌다. A 가 FIN 을 보내도 &quot;나는 더 보낼 게 없다&quot;는 뜻일 뿐 B 는 계속 보낼 수 있어서(half-close) FIN 과 ACK 가 양쪽 각각 필요해 네 번이 된다. B 가 ACK 와 FIN 을 합치면 세 번으로 끝나기도 한다.</p>
+<p>먼저 닫은 쪽은 마지막 ACK 를 보낸 뒤 바로 사라지지 않고 <strong>TIME_WAIT</strong> 상태로 2MSL(최대 세그먼트 수명의 두 배, 보통 60초 안팎) 기다린다. 이유는 둘이다. ① 마지막 ACK 가 유실되어 B 가 FIN 을 재전송하면 다시 ACK 해 주기 위해. ② 이 연결의 늦게 도착한 옛 세그먼트가 같은 포트로 새로 열린 연결에 섞여 들지 않게 하기 위해. 서버가 짧은 연결을 초당 수천 개 닫으면 TIME_WAIT 소켓이 수만 개 쌓여 포트가 모자랄 수 있어, 서버가 아니라 <strong>클라이언트가 먼저 닫게</strong> 설계하거나 커넥션을 재사용(keep-alive)한다. 상대가 FIN 을 보냈는데 응용이 <code>close</code> 를 안 해 <strong>CLOSE_WAIT</strong> 가 쌓이는 것은 전형적인 애플리케이션 버그 신호다.</p>
+<h2>신뢰성 — 재전송과 ACK</h2>
+<p>보낸 세그먼트마다 <strong>타이머</strong>를 걸고 ACK 가 제때 안 오면 다시 보낸다. 타이머 값(RTO)은 RTT 를 계속 측정해 평균과 변동폭으로 계산하고, 재전송할 때마다 두 배로 늘린다(지수 백오프). RTO 만 기다리면 느리므로 <strong>빠른 재전송</strong>도 쓴다. 수신자는 순서가 빠진 세그먼트를 받으면 기대하는 번호로 <strong>중복 ACK</strong> 를 보내고, 송신자는 같은 번호의 중복 ACK 를 <strong>3번</strong> 받으면 타이머를 기다리지 않고 그 세그먼트를 바로 재전송한다.</p>
+<p>누적 ACK 는 &quot;어디까지 연속으로 받았나&quot;만 말해서 중간 하나가 빠지면 뒤에 잘 받은 것까지 다시 보내게 될 수 있다. <strong>SACK</strong>(선택적 확인) 옵션은 &quot;1001<del>2000 은 빠졌지만 2001</del>5000 은 받았다&quot;고 알려 빠진 것만 보내게 한다. 수신자는 순서가 어긋난 세그먼트를 버리지 않고 버퍼에 두었다가 빈 칸이 채워지면 응용에 순서대로 올린다.</p>
+<h2>흐름 제어 — 수신자를 넘치게 하지 않기</h2>
+<p>수신자는 ACK 마다 <strong>수신 윈도</strong>(rwnd, 버퍼의 빈 공간)를 알린다. 송신자는 ACK 받지 않은 데이터를 이 크기 이상 보내지 않는다. 응용이 데이터를 안 읽어 버퍼가 차면 rwnd = 0 이 되고 송신자는 멈춘다. 이후 송신자는 작은 <strong>윈도 탐색</strong> 세그먼트를 가끔 보내 버퍼가 비었는지 확인한다(비었다는 통지가 유실되어도 교착에 빠지지 않게).</p>
+<p>16비트 윈도는 최대 64KB 라 긴 거리·고속 링크에서 턱없이 부족하다(RTT 100ms 라면 초당 640KB 가 상한). <strong>윈도 스케일</strong> 옵션으로 최대 1GB 까지 키운다. 한 연결의 이론 최대 처리량은 <code>윈도 크기 / RTT</code> — 그래서 같은 대역폭이라도 멀리 있는 서버에서 내려받는 속도가 느리다.</p>
+<h2>혼잡 제어 — 네트워크를 넘치게 하지 않기</h2>
+<p>흐름 제어가 상대를 배려한다면, 혼잡 제어는 <strong>중간 라우터</strong>를 배려한다. 라우터 큐가 넘치면 패킷이 버려지고, 모두가 재전송하면 더 혼잡해지는 <strong>혼잡 붕괴</strong>가 1986년 실제로 일어났다. TCP 는 송신자가 스스로 <strong>혼잡 윈도</strong>(cwnd)를 관리하고, 실제 보내는 양은 <code>min(rwnd, cwnd)</code> 로 정한다. 네트워크는 혼잡을 직접 말해 주지 않으므로 <strong>패킷 손실을 혼잡 신호</strong>로 삼는다.</p>
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>동작</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>느린 시작(slow start)</td>
+<td>cwnd 를 작은 값(고전 교재는 1 MSS, 지금 리눅스 기본 초기값은 10 MSS)에서 시작해 ACK 마다 1 MSS 늘림 → RTT 마다 <strong>두 배</strong></td>
+</tr>
+<tr>
+<td>혼잡 회피</td>
+<td>임계값(ssthresh)을 넘으면 RTT 마다 <strong>1 MSS</strong> 씩만 (가산 증가)</td>
+</tr>
+<tr>
+<td>3 중복 ACK (가벼운 손실)</td>
+<td>ssthresh = cwnd/2, cwnd 도 절반에서 재시작 (빠른 회복, Reno) — <strong>감산 감소</strong></td>
+</tr>
+<tr>
+<td>타임아웃 (심한 손실)</td>
+<td>ssthresh = cwnd/2, cwnd = 1 로 느린 시작부터</td>
+</tr>
+</tbody></table>
+<p>이 <strong>AIMD</strong>(가산 증가·감산 감소) 패턴이 톱니 모양 그래프를 만들며, 여러 연결이 대역폭을 공평하게 나누게 한다. 현대 리눅스 기본인 <strong>CUBIC</strong> 은 감소 뒤 세제곱 곡선으로 빠르게 회복해 고속 링크에서 효율을 높였고, 구글의 <strong>BBR</strong> 은 손실 대신 RTT 와 전달률을 재서 큐가 차기 전에 속도를 맞춘다(무선처럼 손실이 혼잡과 무관한 환경에 유리). 라우터가 버리기 전에 헤더에 혼잡을 표시하는 <strong>ECN</strong> 도 있다.</p>
+<h2>성능에 관한 작은 규칙들</h2>
+<ul>
+<li><strong>Nagle 알고리즘</strong>: 작은 데이터를 모아 보내 세그먼트 수를 줄인다. 키 입력·게임처럼 지연이 중요하면 <code>TCP_NODELAY</code> 로 끈다.</li>
+<li><strong>지연 ACK</strong>: 수신자는 ACK 를 바로 보내지 않고 잠깐(최대 200ms) 기다려 데이터와 함께 보낸다. Nagle 과 만나면 서로 기다리는 지연이 생기는 함정이 있다.</li>
+<li><strong>Keep-alive</strong>: 오래 조용한 연결이 살아 있는지 가끔 빈 세그먼트로 확인한다(기본 2시간, 응용 수준 하트비트를 따로 두는 경우가 많다).</li>
+<li><strong>RST</strong>: 닫힌 포트로 SYN 이 오거나 비정상 세그먼트가 오면 RST 로 즉시 거부한다. &quot;Connection reset by peer&quot; 는 상대가 RST 를 보냈다는 뜻이다.</li>
+</ul>

@@ -1,0 +1,144 @@
+<h2>프로토타입 체인 — 없으면 위로 올라가 찾는다</h2>
+<p>JavaScript 객체는 숨은 연결 하나를 가진다. 사양 이름으로 <code>[[Prototype]]</code> 이고, <code>Object.getPrototypeOf(obj)</code> 로 읽는다(옛 접근자 <code>obj.__proto__</code> 도 있지만 새 코드에서는 쓰지 않는다). 속성을 <strong>읽을 때</strong> 객체 자신에게 없으면 이 연결을 따라 올라가며 찾고, 끝(<code>null</code>)까지 없으면 <code>undefined</code> 다. 이 사슬을 <strong>프로토타입 체인</strong>이라 한다.</p>
+<pre><code class="language-js">const animal = { eats: true, walk() { return this.name + &#39; 걷는다&#39;; } };
+const dog = Object.create(animal);   // dog 의 [[Prototype]] = animal
+dog.name = &#39;바둑이&#39;;
+dog.eats;     // true — animal 에서 찾음
+dog.walk();   // &#39;바둑이 걷는다&#39; — this 는 점 앞의 dog(03)
+</code></pre>
+<pre><code class="language-mermaid">flowchart LR
+  D[&quot;dog { name }&quot;] --&gt;|&quot;[[Prototype]]&quot;| A[&quot;animal { eats, walk }&quot;]
+  A --&gt;|&quot;[[Prototype]]&quot;| O[&quot;Object.prototype { toString, hasOwnProperty … }&quot;]
+  O --&gt;|&quot;[[Prototype]]&quot;| N[null]
+</code></pre>
+<p><strong>쓰기는 다르다.</strong> <code>dog.eats = false</code> 는 animal 을 바꾸지 않고 dog 에 자기 속성을 새로 만든다(가림, shadowing). 자기 속성을 <code>delete</code> 하면 다시 프로토타입 값이 보인다. 예외가 둘 있다. 프로토타입 쪽 속성이 <strong>setter</strong> 면 setter 가 불리고, <strong>쓰기 금지</strong>(freeze·writable false)면 자식에 만들지도 못한다(일반 모드는 조용히 무시, 엄격 모드는 TypeError).</p>
+<p>함정은 프로토타입에 <strong>배열·객체 같은 바뀌는 값</strong>을 두는 것이다. <code>dog.tags.push(&#39;x&#39;)</code> 는 쓰기가 아니라 &#39;읽은 배열을 고치는 것&#39; 이라 프로토타입의 배열 하나를 모든 자식이 함께 바꾼다. 인스턴스마다 따로 가져야 할 값은 생성자나 클래스 필드에서 만든다.</p>
+<h2>함수의 prototype 속성과 new</h2>
+<p>함수(화살표·메서드 문법 제외)는 만들어질 때 <code>prototype</code> 이라는 <strong>보통 속성</strong>을 하나 갖는다. 이름이 비슷해 헷갈리지만 함수 자신의 <code>[[Prototype]]</code> 과는 다르다. <code>new F()</code> 로 만든 객체의 <code>[[Prototype]]</code> 이 <code>F.prototype</code> 을 가리키게 될 뿐이다(03 의 new 단계).</p>
+<table>
+<thead>
+<tr>
+<th>이름</th>
+<th>무엇인가</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>F.prototype</code></td>
+<td>new F() 로 만든 객체들이 물려받을 객체(보통 속성)</td>
+</tr>
+<tr>
+<td><code>Object.getPrototypeOf(F)</code></td>
+<td>함수 F 자신의 부모 — <code>Function.prototype</code></td>
+</tr>
+<tr>
+<td><code>F.prototype.constructor</code></td>
+<td>거꾸로 F 를 가리킴</td>
+</tr>
+</tbody></table>
+<pre><code class="language-js">function User(name) { this.name = name; }
+User.prototype.hello = function () { return &#39;안녕 &#39; + this.name; };
+const u = new User(&#39;콤마&#39;);
+Object.getPrototypeOf(u) === User.prototype; // true
+u.hasOwnProperty(&#39;hello&#39;);                    // false — 프로토타입에 있음
+&#39;hello&#39; in u;                                  // true — 체인 전체를 봄
+</code></pre>
+<p>메서드를 프로토타입에 두면 인스턴스가 천 개여도 함수는 하나다. 체인은 <strong>실시간 연결</strong>이라서 나중에 <code>User.prototype.bye = …</code> 를 더하면 이미 만든 인스턴스도 쓸 수 있다. 반대로 <code>User.prototype = { … }</code> 처럼 <strong>객체를 통째로 바꾸면</strong> 이미 만든 인스턴스는 옛 객체를 계속 가리키고, <code>u instanceof User</code> 는 거짓이 된다.</p>
+<p><code>instanceof</code> 는 &#39;이 생성자로 만들었나&#39; 가 아니라 <strong>오른쪽의 <code>prototype</code> 객체가 왼쪽의 체인 어딘가에 있는가</strong>를 본다. 그래서 프로토타입을 바꾸면 결과가 달라진다. 다른 iframe·realm 에서 온 배열은 그 쪽 Array.prototype 을 써서 <code>instanceof Array</code> 가 거짓이 되므로 배열 확인은 <code>Array.isArray</code> 를 쓴다.</p>
+<h2>속성 찾기와 열거</h2>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>자기 속성만?</th>
+<th>열거 불가 포함?</th>
+<th>심볼 키</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Object.keys</code>·<code>Object.entries</code></td>
+<td>예</td>
+<td>아니오</td>
+<td>아니오</td>
+</tr>
+<tr>
+<td><code>for…in</code></td>
+<td><strong>체인 포함</strong></td>
+<td>아니오</td>
+<td>아니오</td>
+</tr>
+<tr>
+<td><code>Object.hasOwn(o, k)</code></td>
+<td>예</td>
+<td>예</td>
+<td>예</td>
+</tr>
+<tr>
+<td><code>k in o</code></td>
+<td>체인 포함</td>
+<td>예</td>
+<td>예</td>
+</tr>
+<tr>
+<td><code>Object.getOwnPropertyNames</code></td>
+<td>예</td>
+<td>예</td>
+<td>아니오</td>
+</tr>
+</tbody></table>
+<p><code>for…in</code> 은 프로토타입의 <strong>열거 가능한</strong> 속성까지 돈다. <code>Object.create(proto)</code> 로 만든 객체나, 누가 <code>Object.prototype</code> 에 속성을 더한 환경에서 뜻밖의 키가 나온다. 클래스 메서드는 열거 불가로 정의되어 <code>for…in</code> 에 나오지 않는다.</p>
+<p><code>Object.create(null)</code> 은 체인이 아예 없는 객체를 만든다. <code>toString</code>·<code>hasOwnProperty</code> 도 없어 사용자 입력을 키로 쓰는 사전에 안전하다. 보통 객체에 <code>&#39;__proto__&#39;</code> 같은 키를 넣거나, <code>JSON.parse</code> 결과를 깊게 합치는 함수가 <code>__proto__</code> 키를 그대로 따라 들어가면 <code>Object.prototype</code> 이 오염된다(<strong>프로토타입 오염</strong>, sec 과목). 키 사전은 <code>Map</code> 이나 null 프로토타입 객체를 쓴다.</p>
+<h2>class 는 프로토타입 위의 문법</h2>
+<p><code>class</code> 는 새 객체 모델이 아니라 위의 생성자 함수 + 프로토타입을 다듬은 문법이다. 그래도 차이가 몇 있다.</p>
+<pre><code class="language-js">class Animal {
+  static count = 0;            // 클래스(함수) 자신의 속성
+  #secret = 1;                 // 비공개 필드 — 인스턴스마다, 밖에서 못 읽음
+  sound = &#39;...&#39;;               // 공개 필드 — 인스턴스마다
+  constructor(name) { this.name = name; Animal.count++; }
+  speak() { return `${this.name}: ${this.sound}`; }   // Animal.prototype 에 하나
+}
+class Dog extends Animal {
+  sound = &#39;멍&#39;;
+  constructor(name) { super(name); }                    // super() 전에 this 금지
+  speak() { return super.speak() + &#39;!&#39;; }              // 부모 메서드 부르기
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>함수 생성자와 다른 점</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>new</code> 필수</td>
+<td>그냥 부르면 TypeError</td>
+</tr>
+<tr>
+<td>몸체는 엄격 모드</td>
+<td>꺼낸 메서드의 this 가 undefined(03)</td>
+</tr>
+<tr>
+<td>메서드는 열거 불가</td>
+<td><code>for…in</code>·<code>Object.keys(prototype)</code> 에 안 보임</td>
+</tr>
+<tr>
+<td>선언은 TDZ</td>
+<td>선언 줄 전에 쓰면 ReferenceError</td>
+</tr>
+<tr>
+<td><code>extends</code> 는 체인 두 개</td>
+<td><code>Dog.prototype → Animal.prototype</code>, <code>Dog → Animal</code>(static 상속)</td>
+</tr>
+</tbody></table>
+<p><code>extends</code> 를 쓴 클래스의 생성자는 <code>super()</code> 를 부르기 전에 <code>this</code> 를 쓰면 ReferenceError 다. 부모 생성자가 객체를 만들어 주기 때문이다. 필드 초기화는 <strong><code>super()</code> 가 돌아온 직후</strong>에 일어난다. 그래서 부모 생성자 안에서 자식이 덮어쓴 메서드를 부르면, 그 메서드는 자식 필드가 아직 없는 상태의 객체를 본다.</p>
+<pre><code class="language-js">class Base { constructor() { this.init(); } init() {} }
+class Child extends Base {
+  label = &#39;자식&#39;;
+  init() { this.copy = this.label; }    // 이 시점엔 label 이 아직 없다
+}
+new Child().copy;  // undefined
+</code></pre>
+<p>비공개 필드 <code>#x</code> 는 이름 규칙이 아니라 언어가 막는 진짜 비공개다. 클래스 밖에서 <code>obj.#x</code> 는 문법 오류이고, 클래스 안에서도 그 필드가 없는 객체에 쓰면 TypeError 다(<code>#x in obj</code> 로 먼저 확인할 수 있다). 프로토타입으로 상속되지도 않는다.</p>
+<h2>상속보다 조합, 그리고 성능</h2>
+<p>프로토타입 체인이 길면 없는 속성을 찾을 때 끝까지 올라가야 하지만, 엔진은 객체 모양별 인라인 캐시로 대부분 빠르게 처리한다(compiler 09). 오히려 이미 만든 객체의 프로토타입을 <code>Object.setPrototypeOf</code> 로 바꾸면 그 최적화가 깨져 느려지므로 피한다.</p>
+<p>설계 측면에서는 깊은 상속보다 <strong>조합</strong>(필요한 기능 객체를 속성으로 갖기)이 고치기 쉽다(lang 06). JavaScript 에서 상속이 자연스러운 곳은 <code>Error</code> 를 넓힌 오류 클래스(<code>class ApiError extends Error</code>)처럼 짧은 한두 단계다. <code>Object.prototype</code>·<code>Array.prototype</code> 같은 내장 프로토타입에 메서드를 더하는 일은 다른 라이브러리·미래 표준과 이름이 부딪칠 수 있어 하지 않는다.</p>

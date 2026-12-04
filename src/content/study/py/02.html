@@ -1,0 +1,99 @@
+<h2>변수는 이름표다</h2>
+<p>파이썬의 변수는 값을 담는 상자가 아니라 <strong>값(객체)에 붙이는 이름표</strong>다. <code>count = 3</code> 은 &quot;정수 객체 3 을 만들고 거기에 count 라는 이름을 붙인다&quot;는 뜻이다. 변수에 타입을 선언하지 않으며, 같은 이름에 나중에 다른 타입의 값을 붙여도 된다. 타입은 이름이 아니라 <strong>값이 가진다</strong>. (정적·동적 타입의 일반 개념은 lang 과목에서 다뤘다.)</p>
+<pre><code class="language-python">count = 3
+print(type(count))        # &lt;class &#39;int&#39;&gt;
+count = &quot;세 개&quot;
+print(type(count))        # &lt;class &#39;str&#39;&gt;
+</code></pre>
+<p>파이썬에서는 숫자·문자열·리스트·함수까지 <strong>모든 것이 객체</strong>다. 그래서 <code>(3).bit_length()</code> 처럼 숫자에도 메서드가 있다. 이름표 모델을 이해하면 다음 결과가 자연스럽다.</p>
+<pre><code class="language-python">a = [1, 2]
+b = a              # 같은 리스트에 이름표를 하나 더 붙임
+b.append(3)
+print(a)           # [1, 2, 3] — a 와 b 는 같은 객체
+</code></pre>
+<p><code>b = a</code> 는 복사가 아니다. 별도의 리스트가 필요하면 <code>b = a.copy()</code> 나 <code>b = list(a)</code> 를 쓴다. 여러 이름을 한 번에 붙이는 <code>a, b = 1, 2</code> 와, 임시 변수 없이 값을 맞바꾸는 <code>a, b = b, a</code> 도 자주 쓰는 관용구다.</p>
+<h2>숫자: int 와 float</h2>
+<table>
+<thead>
+<tr>
+<th>타입</th>
+<th>예</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>int</code></td>
+<td><code>42</code>, <code>-7</code>, <code>1_000_000</code>, <code>0xFF</code></td>
+<td>크기 제한이 없다(오버플로 없음)</td>
+</tr>
+<tr>
+<td><code>float</code></td>
+<td><code>3.14</code>, <code>1e-3</code>, <code>float(&#39;inf&#39;)</code></td>
+<td>64비트 부동소수점, 오차가 있다</td>
+</tr>
+<tr>
+<td><code>bool</code></td>
+<td><code>True</code>, <code>False</code></td>
+<td>int 의 하위 타입(True 는 1)</td>
+</tr>
+<tr>
+<td><code>complex</code></td>
+<td><code>2+3j</code></td>
+<td>복소수, 일상 코드에선 드묾</td>
+</tr>
+</tbody></table>
+<p>파이썬의 <code>int</code> 는 메모리가 허락하는 한 얼마든지 커진다. <code>2 ** 100</code> 도 정확히 계산된다. 큰 숫자는 <code>1_000_000</code> 처럼 밑줄로 자릿수를 나눠 쓸 수 있다.</p>
+<p>나눗셈 연산자는 셋이고, 다른 언어에서 온 사람이 가장 많이 헷갈리는 부분이다.</p>
+<pre><code class="language-python">7 / 2      # 3.5   — / 는 항상 float
+6 / 2      # 3.0   — 나누어떨어져도 float
+7 // 2     # 3     — 바닥 나눗셈(내림)
+-7 // 2    # -4    — 0 쪽이 아니라 아래로 내림
+-7 % 2     # 1     — 나머지는 나누는 수와 부호가 같다
+2 ** 10    # 1024  — 거듭제곱
+</code></pre>
+<p><code>//</code> 는 소수점을 버리는 것이 아니라 <strong>내림</strong>이라 음수에서 결과가 다르다. 반면 <code>int(-3.9)</code> 는 0 쪽으로 잘라 <code>-3</code> 이 된다. 반올림 <code>round()</code> 는 정확히 반인 경우 <strong>짝수 쪽</strong>으로 보낸다(은행가 반올림). 그래서 <code>round(2.5)</code> 는 <code>2</code>, <code>round(3.5)</code> 는 <code>4</code> 다.</p>
+<p>float 는 2진수로 저장되므로 <code>0.1 + 0.2 == 0.3</code> 이 <code>False</code> 다. 실수 비교는 <code>math.isclose(a, b)</code> 를 쓰고, 돈처럼 10진 자릿수가 정확해야 하는 값은 <code>decimal.Decimal(&quot;0.1&quot;)</code> 이나 정수(원 단위·센트 단위)로 다룬다.</p>
+<h2>bool 과 None, 참으로 치는 값</h2>
+<p><code>bool</code> 은 <code>True</code>·<code>False</code> 두 값뿐이고 int 를 물려받아 <code>True + True</code> 가 <code>2</code> 다. 파이썬은 <code>if</code> 조건에 bool 이 아닌 값도 받는다. 이때 <strong>거짓으로 치는 값(falsy)</strong> 은 정해져 있다.</p>
+<table>
+<thead>
+<tr>
+<th>거짓으로 치는 값</th>
+<th>나머지</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>False</code>, <code>None</code>, <code>0</code>, <code>0.0</code>, <code>&quot;&quot;</code>, <code>[]</code>, <code>()</code>, <code>{}</code>, <code>set()</code></td>
+<td>모두 참</td>
+</tr>
+</tbody></table>
+<p>그래서 &quot;리스트가 비었는가&quot; 는 <code>if len(files) == 0:</code> 대신 <code>if not files:</code> 로 쓰는 것이 파이썬답다. 주의할 점은 <code>bool(&quot;False&quot;)</code> 가 <code>True</code> 라는 것이다. 비어 있지 않은 문자열은 내용과 관계없이 참이다. 설정 파일에서 읽은 &quot;false&quot; 문자열을 그대로 조건에 쓰면 늘 참이 된다.</p>
+<p><code>None</code> 은 &quot;값이 없음&quot;을 뜻하는 유일한 객체다. 아무것도 반환하지 않는 함수는 <code>None</code> 을 돌려준다. None 인지 확인할 때는 <code>== None</code> 이 아니라 <strong><code>is None</code></strong> 을 쓴다.</p>
+<h2>같음(==)과 같은 객체(is), 바뀌는 값과 안 바뀌는 값</h2>
+<p><code>==</code> 는 <strong>값이 같은지</strong>, <code>is</code> 는 <strong>같은 객체인지</strong>를 본다. 리스트 두 개가 내용이 같으면 <code>==</code> 는 참이지만 서로 다른 객체이므로 <code>is</code> 는 거짓이다. 작은 정수나 짧은 문자열은 CPython 이 객체를 재사용해 <code>is</code> 가 우연히 참이 되기도 하는데, 이것은 구현 세부라 믿으면 안 된다. <code>is</code> 는 <code>None</code>·<code>True</code>·<code>False</code> 같은 유일한 객체를 비교할 때만 쓴다.</p>
+<pre><code class="language-python">x = [1, 2]
+y = [1, 2]
+print(x == y, x is y)   # True False
+print(3 == 3.0)         # True — 숫자는 타입이 달라도 값으로 비교
+</code></pre>
+<p>객체는 <strong>바뀌는(mutable)</strong> 것과 <strong>안 바뀌는(immutable)</strong> 것으로 나뉜다. int·float·bool·str·tuple·None 은 안 바뀐다. <code>s = s + &quot;!&quot;</code> 는 기존 문자열을 고치는 것이 아니라 새 문자열을 만들어 이름표를 옮기는 것이다. list·dict·set 은 제자리에서 바뀐다. 이 차이는 함수에 값을 넘길 때와 딕셔너리 키를 고를 때(안 바뀌는 값만 키가 된다) 중요해진다.</p>
+<h2>타입 변환과 타입 힌트</h2>
+<p>타입 이름이 곧 변환 함수다. 파일이나 명령행, HTTP 응답에서 읽은 값은 대부분 문자열이므로 변환을 자주 쓴다.</p>
+<pre><code class="language-python">int(&quot;42&quot;)        # 42
+int(&quot; 42\n&quot;)     # 42 — 앞뒤 공백은 허용
+int(&quot;4.2&quot;)       # ValueError — 소수 문자열은 int 로 바로 못 바꿈
+int(float(&quot;4.2&quot;))  # 4
+float(&quot;1e3&quot;)     # 1000.0
+str(3.0)         # &#39;3.0&#39;
+int(&quot;ff&quot;, 16)    # 255 — 진법 지정
+</code></pre>
+<p>파이썬은 <code>&quot;3&quot; + 4</code> 처럼 다른 타입을 섞으면 알아서 바꾸지 않고 <code>TypeError</code> 를 낸다(강한 타입). 숫자끼리는 예외라 <code>1 + 2.0</code> 은 <code>3.0</code> 이 된다. 어떤 타입인지 확인할 때는 <code>type(x) == int</code> 보다 하위 타입까지 받아 주는 <code>isinstance(x, int)</code> 를 쓴다.</p>
+<p><strong>타입 힌트</strong>는 변수와 함수에 기대하는 타입을 적는 표기다.</p>
+<pre><code class="language-python">def resize(path: str, width: int = 800) -&gt; bool:
+    ...
+
+limit: int = 100
+names: list[str] = []
+maybe: str | None = None
+</code></pre>
+<p>힌트는 <strong>실행할 때 검사하지 않는다</strong>. <code>resize(123, &quot;큰&quot;)</code> 도 그대로 실행된다. 대신 편집기 자동 완성이 좋아지고, mypy 같은 검사 도구가 실행 전에 실수를 찾아 준다. 작은 스크립트에서는 생략해도 되지만, 함수 인자에만이라도 달아 두면 나중에 읽기 쉽다.</p>

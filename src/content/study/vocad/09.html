@@ -1,0 +1,292 @@
+<h2>이 목차의 단어</h2>
+<p>이 목차는 개발 영단어 401번부터 450번까지 50개를 다룬다. 웹 API 를 부르고, 로그인과 보안을 다루고, 네트워크로 데이터를 주고받을 때 쓰는 말을 모았다. API 문서의 절 제목(Authentication, Rate limits, Errors)과 브라우저 개발자 도구의 네트워크 탭에 나오는 말이 중심이다.</p>
+<p>단어와 예문 옆의 🔊 버튼을 누르면 미국식 발음으로 읽어 준다(기기마다 목소리는 조금 다르다). 단어만 외우기보다 예문을 소리 내어 따라 읽으면 쓰임까지 함께 기억된다. 뜻 칸의 쉼표는 뜻이 여러 개라는 표시이고, 괄호는 어떤 뜻인지 덧붙인 설명이다.</p>
+<h2>요청과 응답</h2>
+<table>
+<thead>
+<tr>
+<th>단어</th>
+<th>뜻</th>
+<th>예문</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="say" lang="en">endpoint</span></td>
+<td>엔드포인트(API 의 주소 하나)</td>
+<td><span class="say" lang="en">The new endpoint returns the list of orders.</span><br>새 엔드포인트는 주문 목록을 돌려준다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">payload</span></td>
+<td>페이로드(요청·응답에 실린 본문 데이터)</td>
+<td><span class="say" lang="en">The payload is too large, so send it in parts.</span><br>페이로드가 너무 크니 나눠서 보내라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">header</span></td>
+<td>헤더(요청·응답 앞에 붙는 정보 줄)</td>
+<td><span class="say" lang="en">Put the token in the Authorization header.</span><br>토큰을 Authorization 헤더에 넣어라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">status code</span></td>
+<td>상태 코드(200·404 같은 결과 번호)</td>
+<td><span class="say" lang="en">The server returned status code 500.</span><br>서버가 상태 코드 500 을 돌려주었다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">request body</span></td>
+<td>요청 본문</td>
+<td><span class="say" lang="en">Send the new user data in the request body.</span><br>새 사용자 데이터를 요청 본문에 담아 보내라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">response body</span></td>
+<td>응답 본문</td>
+<td><span class="say" lang="en">The response body is empty when the status is 204.</span><br>상태가 204 이면 응답 본문이 비어 있다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">query string</span></td>
+<td>쿼리 문자열(주소 ? 뒤의 값들)</td>
+<td><span class="say" lang="en">Put the page number in the query string.</span><br>페이지 번호를 쿼리 문자열에 넣어라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">HTTP method</span></td>
+<td>HTTP 메서드(GET·POST 등)</td>
+<td><span class="say" lang="en">Use the DELETE HTTP method to remove a post.</span><br>글을 지우려면 DELETE HTTP 메서드를 써라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">content type</span></td>
+<td>콘텐츠 형식(본문이 어떤 형식인지)</td>
+<td><span class="say" lang="en">Set the content type to application/json.</span><br>콘텐츠 형식을 application/json 으로 설정하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">user agent</span></td>
+<td>사용자 에이전트(요청을 보낸 브라우저·도구 정보)</td>
+<td><span class="say" lang="en">The log shows the user agent of each visitor.</span><br>로그에 방문자마다 사용자 에이전트가 나온다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">API key</span></td>
+<td>API 키(호출할 때 쓰는 비밀 열쇠)</td>
+<td><span class="say" lang="en">Never commit your API key to the repository.</span><br>API 키를 저장소에 커밋하지 마라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">base URL</span></td>
+<td>기본 주소(API 주소의 공통 앞부분)</td>
+<td><span class="say" lang="en">Change the base URL to point to the test server.</span><br>기본 주소가 시험 서버를 가리키게 바꿔라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">webhook</span></td>
+<td>웹훅(일이 생기면 상대 서버가 내 주소를 불러 줌)</td>
+<td><span class="say" lang="en">GitHub sends a webhook when someone pushes.</span><br>누군가 푸시하면 GitHub 이 웹훅을 보낸다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">polling</span></td>
+<td>폴링(바뀐 게 있는지 주기적으로 물어봄)</td>
+<td><span class="say" lang="en">Polling every second puts load on the server.</span><br>1초마다 폴링하면 서버에 부담이 된다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">rate limit</span></td>
+<td>호출 한도(정해진 시간에 부를 수 있는 횟수)</td>
+<td><span class="say" lang="en">We hit the rate limit after one hundred calls.</span><br>백 번 부른 뒤 호출 한도에 걸렸다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">throttle</span></td>
+<td>호출 속도를 조절하다(제한하다)</td>
+<td><span class="say" lang="en">The client will throttle requests to ten per second.</span><br>클라이언트가 요청을 초당 10개로 제한한다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">REST API</span></td>
+<td>레스트 API(주소와 HTTP 메서드로 자원을 다루는 방식)</td>
+<td><span class="say" lang="en">The mobile app talks to a REST API.</span><br>모바일 앱은 REST API 와 통신한다.</td>
+</tr>
+</tbody></table>
+<h2>로그인과 보안</h2>
+<table>
+<thead>
+<tr>
+<th>단어</th>
+<th>뜻</th>
+<th>예문</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="say" lang="en">authentication</span></td>
+<td>인증(누구인지 확인)</td>
+<td><span class="say" lang="en">Authentication failed: wrong password.</span><br>인증 실패: 비밀번호가 틀렸다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">authorization</span></td>
+<td>인가, 권한 확인(무엇을 해도 되는지)</td>
+<td><span class="say" lang="en">Authorization decides who can delete posts.</span><br>권한 확인이 누가 글을 지울 수 있는지 정한다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">access token</span></td>
+<td>액세스 토큰(짧게 쓰는 출입증)</td>
+<td><span class="say" lang="en">The access token expires after fifteen minutes.</span><br>액세스 토큰은 15분 뒤 만료된다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">refresh token</span></td>
+<td>리프레시 토큰(새 액세스 토큰을 받는 열쇠)</td>
+<td><span class="say" lang="en">Use the refresh token to get a new access token.</span><br>리프레시 토큰으로 새 액세스 토큰을 받아라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">session</span></td>
+<td>세션(로그인한 동안의 연결 상태)</td>
+<td><span class="say" lang="en">Your session ended, so please sign in again.</span><br>세션이 끝났으니 다시 로그인해 주세요.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">credentials</span></td>
+<td>인증 정보(아이디·비밀번호·키 등)</td>
+<td><span class="say" lang="en">Store the credentials in a secret manager.</span><br>인증 정보는 비밀 관리 도구에 보관하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">encrypt</span></td>
+<td>암호화하다</td>
+<td><span class="say" lang="en">Encrypt the backup before you upload it.</span><br>올리기 전에 백업을 암호화하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">decrypt</span></td>
+<td>복호화하다(암호를 풀다)</td>
+<td><span class="say" lang="en">Only the server can decrypt the message.</span><br>서버만 그 메시지를 복호화할 수 있다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">hash</span></td>
+<td>해시하다(되돌릴 수 없게 바꾸다)</td>
+<td><span class="say" lang="en">Always hash passwords before you store them.</span><br>비밀번호는 저장하기 전에 늘 해시하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">brute force</span></td>
+<td>무차별 대입(모든 값을 하나씩 넣어 봄)</td>
+<td><span class="say" lang="en">Lock the account after five failed logins to stop brute force.</span><br>무차별 대입을 막으려면 로그인을 다섯 번 실패하면 계정을 잠가라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">plaintext</span></td>
+<td>평문(암호화하지 않은 글)</td>
+<td><span class="say" lang="en">The old system kept passwords in plaintext.</span><br>옛 시스템은 비밀번호를 평문으로 두었다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">unauthorized</span></td>
+<td>인증되지 않은(401)</td>
+<td><span class="say" lang="en">401 Unauthorized means you need to log in first.</span><br>401 Unauthorized 는 먼저 로그인해야 한다는 뜻이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">forbidden</span></td>
+<td>금지된, 권한이 없는(403)</td>
+<td><span class="say" lang="en">403 Forbidden means you are logged in but not allowed.</span><br>403 Forbidden 은 로그인은 했지만 허락되지 않았다는 뜻이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">CORS</span></td>
+<td>교차 출처 자원 공유(다른 출처의 요청 허용 규칙)</td>
+<td><span class="say" lang="en">The browser blocked the call because of CORS.</span><br>브라우저가 CORS 때문에 그 호출을 막았다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">HTTPS</span></td>
+<td>암호화된 HTTP 통신</td>
+<td><span class="say" lang="en">The login page must use HTTPS.</span><br>로그인 화면은 HTTPS 를 써야 한다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">OAuth</span></td>
+<td>외부 계정 로그인 표준(다른 서비스 계정으로 로그인하게 함)</td>
+<td><span class="say" lang="en">Users can sign in with Google through OAuth.</span><br>사용자는 OAuth 로 구글 계정 로그인을 할 수 있다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">expired</span></td>
+<td>만료된</td>
+<td><span class="say" lang="en">Your link has expired, so request a new one.</span><br>링크가 만료되었으니 새로 요청하라.</td>
+</tr>
+</tbody></table>
+<h2>연결과 전송</h2>
+<table>
+<thead>
+<tr>
+<th>단어</th>
+<th>뜻</th>
+<th>예문</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="say" lang="en">protocol</span></td>
+<td>프로토콜(통신 규칙)</td>
+<td><span class="say" lang="en">HTTP is the protocol of the web.</span><br>HTTP 는 웹의 프로토콜이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">port</span></td>
+<td>포트(한 기계 안의 연결 번호)</td>
+<td><span class="say" lang="en">The app listens on port 8080.</span><br>앱은 8080 포트에서 연결을 기다린다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">hostname</span></td>
+<td>호스트 이름(기계·서버의 이름 주소)</td>
+<td><span class="say" lang="en">Use the hostname, not the IP address.</span><br>IP 주소가 아니라 호스트 이름을 써라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">proxy</span></td>
+<td>프록시(중간에서 요청을 대신 전달하는 서버)</td>
+<td><span class="say" lang="en">Our office traffic goes through a proxy.</span><br>사무실 트래픽은 프록시를 거쳐 나간다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">reverse proxy</span></td>
+<td>리버스 프록시(서버 앞에서 요청을 받아 나눠 주는 서버)</td>
+<td><span class="say" lang="en">Nginx works as a reverse proxy in front of the app.</span><br>Nginx 가 앱 앞에서 리버스 프록시로 일한다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">redirect</span></td>
+<td>다른 주소로 보내다, 리디렉션하다</td>
+<td><span class="say" lang="en">Redirect the user to the login page.</span><br>사용자를 로그인 화면으로 보내라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">latency</span></td>
+<td>지연 시간(응답이 오기까지 걸리는 시간)</td>
+<td><span class="say" lang="en">The latency from Europe is about 300 milliseconds.</span><br>유럽에서의 지연 시간은 300밀리초쯤이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">bandwidth</span></td>
+<td>대역폭(한 번에 보낼 수 있는 데이터 양)</td>
+<td><span class="say" lang="en">Video calls use a lot of bandwidth.</span><br>영상 통화는 대역폭을 많이 쓴다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">packet loss</span></td>
+<td>패킷 손실(보낸 데이터 조각이 사라짐)</td>
+<td><span class="say" lang="en">Packet loss makes the video call choppy.</span><br>패킷 손실 때문에 영상 통화가 뚝뚝 끊긴다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">handshake</span></td>
+<td>핸드셰이크(연결 전에 서로 확인하는 절차)</td>
+<td><span class="say" lang="en">The TLS handshake failed because of an old certificate.</span><br>낡은 인증서 때문에 TLS 핸드셰이크가 실패했다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">encode</span></td>
+<td>인코딩하다(정해진 형식으로 바꾸다)</td>
+<td><span class="say" lang="en">Encode the file name before you put it in the URL.</span><br>주소에 넣기 전에 파일 이름을 인코딩하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">decode</span></td>
+<td>디코딩하다(원래 형식으로 되돌리다)</td>
+<td><span class="say" lang="en">Decode the token to read the user id.</span><br>사용자 id 를 읽으려면 토큰을 디코딩하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">serialize</span></td>
+<td>직렬화하다(객체를 글·바이트로 바꾸다)</td>
+<td><span class="say" lang="en">Serialize the object to JSON before you send it.</span><br>보내기 전에 객체를 JSON 으로 직렬화하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">deserialize</span></td>
+<td>역직렬화하다(글·바이트를 객체로 되돌리다)</td>
+<td><span class="say" lang="en">The client will deserialize the response into a User object.</span><br>클라이언트는 응답을 User 객체로 역직렬화한다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">DNS</span></td>
+<td>도메인 이름 체계(이름을 IP 주소로 바꿈)</td>
+<td><span class="say" lang="en">The new domain does not work until the DNS update spreads.</span><br>DNS 변경이 퍼질 때까지 새 도메인이 안 된다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">websocket</span></td>
+<td>웹소켓(계속 열어 두는 양방향 연결)</td>
+<td><span class="say" lang="en">The chat uses a websocket for live messages.</span><br>채팅은 실시간 메시지에 웹소켓을 쓴다.</td>
+</tr>
+</tbody></table>
+<h2>헷갈리는 단어와 쓰임</h2>
+<ul>
+<li><strong>authentication 과 authorization</strong>: authentication(인증)은 &#39;누구인가&#39;를, authorization(인가)은 &#39;그 사람이 무엇을 해도 되는가&#39;를 확인한다. 줄여서 authn·authz 라고도 쓴다.</li>
+<li><strong>401 Unauthorized 와 403 Forbidden</strong>: 401 은 이름과 달리 &#39;인증이 안 됨(로그인 필요)&#39;, 403 은 &#39;누군지는 알지만 권한이 없음&#39;이다.</li>
+<li><strong>encrypt 와 hash</strong>: encrypt 한 것은 열쇠로 decrypt 해서 되돌릴 수 있지만, hash 한 것은 되돌릴 수 없다. 그래서 비밀번호는 encrypt 가 아니라 hash 해서 저장한다.</li>
+<li><strong>encode 와 encrypt</strong>: encode(인코딩)는 형식만 바꾸는 것이라 누구나 decode 할 수 있다. 숨기려면 encrypt(암호화)해야 한다.</li>
+<li><strong>latency 와 bandwidth</strong>: latency 는 &#39;얼마나 빨리 도착하나&#39;(지연 시간), bandwidth 는 &#39;한 번에 얼마나 많이 보내나&#39;(대역폭)이다. 길로 치면 latency 는 거리, bandwidth 는 차로 수이다.</li>
+<li><strong>polling 과 webhook</strong>: polling 은 내가 계속 &#39;바뀐 것 있어요?&#39; 하고 묻는 것이고, webhook 은 상대가 일이 생기면 나를 불러 주는 것이다.</li>
+</ul>

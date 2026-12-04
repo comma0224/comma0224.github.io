@@ -1,0 +1,144 @@
+<h2>상태를 네 갈래로 나눈다</h2>
+<p>앱의 &quot;상태&quot;는 한 덩어리로 다루면 금방 엉킨다. 어디에 둘지는 <strong>누가 주인인가</strong>와 <strong>얼마나 오래 살아야 하는가</strong>로 나눈다.</p>
+<table>
+<thead>
+<tr>
+<th>갈래</th>
+<th>예</th>
+<th>주인</th>
+<th>두는 곳</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>화면 안 상태</td>
+<td>입력칸 글자, 펼침 여부</td>
+<td>그 화면</td>
+<td><code>useState</code></td>
+</tr>
+<tr>
+<td>서버 데이터</td>
+<td>글 목록, 내 정보</td>
+<td>서버 — 앱은 사본</td>
+<td>데이터 캐시(TanStack Query 등)</td>
+</tr>
+<tr>
+<td>앱 전역 상태</td>
+<td>로그인 여부, 화면 모드</td>
+<td>앱</td>
+<td>Context·Zustand 같은 작은 저장소</td>
+</tr>
+<tr>
+<td>오래 남길 값</td>
+<td>설정, 작성 중 글, 토큰</td>
+<td>앱(기기)</td>
+<td>기기 저장소(아래 표)</td>
+</tr>
+</tbody></table>
+<p>웹에서 익힌 원칙이 그대로 통한다. 서버 데이터를 전역 저장소에 복사해 두고 손으로 맞추지 말고, 데이터 캐시 라이브러리가 &quot;언제 받아 왔는지·언제 다시 받을지&quot;를 관리하게 한다. 앱에서 다른 점은 <strong>화면이 오래 살아 있고</strong>(05), <strong>앱이 백그라운드에 갔다 오며</strong>, <strong>기기 안 저장소가 웹과 다르다</strong>는 것이다.</p>
+<h2>기기 저장소: localStorage 는 없다</h2>
+<p>React Native 에는 브라우저가 없으므로 <code>localStorage</code>·<code>IndexedDB</code>·쿠키 저장소가 없다. 대신 목적에 맞는 저장소를 고른다.</p>
+<table>
+<thead>
+<tr>
+<th>저장소</th>
+<th>성질</th>
+<th>알맞은 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AsyncStorage</td>
+<td>키-글자열, 비동기, 암호화 없음</td>
+<td>설정, 작은 캐시</td>
+</tr>
+<tr>
+<td>MMKV</td>
+<td>키-값, 동기·아주 빠름(네이티브 모듈)</td>
+<td>자주 읽는 설정, 상태 저장</td>
+</tr>
+<tr>
+<td>SQLite(expo-sqlite 등)</td>
+<td>표·색인·쿼리</td>
+<td>많은 기록, 검색·정렬이 필요한 오프라인 데이터</td>
+</tr>
+<tr>
+<td>SecureStore(Keychain·Keystore)</td>
+<td>OS 가 암호화해 보관</td>
+<td>로그인 토큰, 비밀번호 같은 비밀</td>
+</tr>
+<tr>
+<td>파일 시스템</td>
+<td>큰 파일</td>
+<td>받은 그림·음성, 내보낼 파일</td>
+</tr>
+</tbody></table>
+<pre><code class="language-ts">import AsyncStorage from &#39;@react-native-async-storage/async-storage&#39;;
+import * as SecureStore from &#39;expo-secure-store&#39;;
+
+await AsyncStorage.setItem(&#39;settings&#39;, JSON.stringify({ theme: &#39;dark&#39; }));
+const raw = await AsyncStorage.getItem(&#39;settings&#39;);           // 없으면 null
+const settings = raw ? JSON.parse(raw) : { theme: &#39;system&#39; };
+
+await SecureStore.setItemAsync(&#39;refreshToken&#39;, token);       // OS 암호화 저장소
+const saved = await SecureStore.getItemAsync(&#39;refreshToken&#39;);
+</code></pre>
+<p>주의할 점이 몇 가지 있다.</p>
+<ul>
+<li><strong>AsyncStorage 는 암호화되지 않는다.</strong> 기기를 조사하면 읽힐 수 있으므로 토큰·비밀번호는 SecureStore 에 둔다(보안 원리는 sec 과목).</li>
+<li><strong>AsyncStorage 는 글자열만</strong> 저장한다. 객체는 <code>JSON.stringify</code> 로 바꾸고, 읽을 때 없으면 <code>null</code> 이 오는 것을 처리한다.</li>
+<li><strong>비동기</strong>다. 앱을 켤 때 저장된 설정을 읽는 동안 화면이 기본값으로 잠깐 그려졌다가 바뀌는 깜빡임이 생기므로, 첫 화면(스플래시)을 읽기가 끝날 때까지 유지하거나 동기 저장소(MMKV)를 쓴다.</li>
+<li><strong>큰 목록을 한 키에 통째로</strong> 넣고 매번 다시 쓰면 느려진다. 기록이 쌓이는 데이터는 SQLite 처럼 한 줄씩 넣고 찾는 저장소가 맞다.</li>
+<li>앱 안에 <strong>서버 비밀 키를 넣지 않는다.</strong> 앱 파일은 누구나 풀어 볼 수 있다. 비밀이 필요한 호출은 서버를 거친다.</li>
+</ul>
+<h2>앱이 백그라운드로 갈 때</h2>
+<p>앱은 언제든 백그라운드로 내려가고, 그 상태에서 OS 가 프로세스를 끝낼 수 있다(01). 그래서 &quot;나중에 저장&quot;은 위험하다. React Native 는 <code>AppState</code> 로 앞·뒤 상태를 알려 준다.</p>
+<pre><code class="language-ts">import { AppState } from &#39;react-native&#39;;
+
+useEffect(() =&gt; {
+  const sub = AppState.addEventListener(&#39;change&#39;, (state) =&gt; {
+    if (state === &#39;background&#39;) saveDraft();          // 내려갈 때 작성 중 글 저장
+    if (state === &#39;active&#39;) refetchStaleQueries();     // 돌아오면 오래된 데이터 다시
+  });
+  return () =&gt; sub.remove();
+}, []);
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>상태</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>active</code></td>
+<td>앞에 보이고 입력을 받는 중</td>
+</tr>
+<tr>
+<td><code>inactive</code></td>
+<td>(iOS) 전화가 오거나 앱 전환 화면처럼 잠깐 가려짐</td>
+</tr>
+<tr>
+<td><code>background</code></td>
+<td>다른 앱이 앞에 있음 — 언제 끝날지 모름</td>
+</tr>
+</tbody></table>
+<p><code>background</code> 로 간 뒤에는 오래 걸리는 일을 할 시간이 보장되지 않는다. 그래서 작성 중 글은 입력이 멈출 때마다(예: 1초 debounce) 조금씩 저장해 두고, 백그라운드 신호는 마지막 안전장치로 쓴다.</p>
+<p>데이터 캐시는 웹 브라우저의 &quot;창에 다시 포커스&quot;에 해당하는 신호로 앱의 <code>active</code> 를 쓴다. TanStack Query 는 웹에서 창 포커스 때 오래된 데이터를 다시 받는데, React Native 에서는 이 연결을 <code>AppState</code> 로 직접 이어 준다(<code>focusManager</code>). 휴대폰은 몇 시간씩 백그라운드에 있다가 돌아오는 일이 흔하므로 이 연결이 특히 중요하다.</p>
+<h2>저장한 값도 버전이 있다</h2>
+<p>웹의 localStorage 도 그렇지만, 앱은 옛 버전이 오래 남고 업데이트로 새 코드가 <strong>옛 코드가 저장한 값</strong>을 읽게 된다. 저장 모양을 바꾸면 새 코드가 옛 모양을 읽다 깨질 수 있다.</p>
+<pre><code class="language-ts">type SettingsV2 = { version: 2; theme: &#39;light&#39; | &#39;dark&#39; | &#39;system&#39;; fontScale: number };
+
+function migrate(raw: any): SettingsV2 {
+  if (!raw) return { version: 2, theme: &#39;system&#39;, fontScale: 1 };
+  if (raw.version === 2) return raw;
+  // v1 은 { dark: boolean } 이었다
+  return { version: 2, theme: raw.dark ? &#39;dark&#39; : &#39;light&#39;, fontScale: 1 };
+}
+</code></pre>
+<p>저장 값에 버전 번호를 넣고, 읽을 때 옛 버전이면 바꿔 주는 함수를 두면 업데이트가 안전하다. SQLite 를 쓰면 DB 스키마 변경 스크립트(마이그레이션)를 앱 시작 때 차례로 돌린다. 서버 DB 의 Flyway 같은 일을 사용자 기기마다 하는 셈이다.</p>
+<p>그 밖에 기기 저장소의 수명도 알아 둔다.</p>
+<ul>
+<li>앱을 지우면 앱 저장소는 대개 함께 지워진다. 다만 iOS Keychain 의 값은 앱을 지워도 남는 경우가 있어, 다시 설치했을 때 &quot;처음 실행&quot;을 따로 표시해 두고 옛 토큰을 정리하기도 한다.</li>
+<li>OS 백업(안드로이드 자동 백업, iCloud)이 앱 데이터를 새 기기로 옮길 수 있다. 기기에 묶여야 하는 값(기기 식별 토큰 등)은 백업에서 빼는 설정을 검토한다.</li>
+<li>기기 저장 공간이 모자라면 OS 가 캐시 폴더를 비울 수 있다. 다시 받을 수 있는 것만 캐시 폴더에 둔다.</li>
+</ul>
+<p>결국 원칙은 하나다. <strong>서버가 원본</strong>인 데이터는 기기에 사본으로만 두고 언제든 다시 받을 수 있게, <strong>기기가 원본</strong>인 데이터(작성 중 글, 설정)는 자주·작게 저장하고 버전을 붙인다.</p>

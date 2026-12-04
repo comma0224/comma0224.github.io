@@ -1,0 +1,77 @@
+<h2>생각할 자리를 주기</h2>
+<p>1장에서 본 것처럼 모델은 한 토큰씩 앞에서부터 쓴다. 그래서 어려운 문제에 <strong>답부터</strong> 쓰게 하면 근거를 따져 보기 전에 결론이 정해져 버린다. 반대로 &quot;먼저 단계별로 따져 본 뒤 마지막에 답을 써라&quot; 라고 하면, 앞에 쓴 추론이 뒤의 답을 받쳐 주어 계산·논리 문제에서 정확도가 오르는 경우가 많다. 이를 <strong>생각의 사슬(chain of thought)</strong> 이라 부른다.</p>
+<pre><code class="language-text">아래 두 일정이 겹치는지 판단하라.
+먼저 &lt;thinking&gt; 안에 각 일정의 시작·끝 시각을 적고 비교한 뒤,
+마지막 줄에 &lt;answer&gt;겹침&lt;/answer&gt; 또는 &lt;answer&gt;안 겹침&lt;/answer&gt; 만 써라.
+</code></pre>
+<p>생각과 답을 태그로 나누면, 코드는 <code>&lt;answer&gt;</code> 안만 꺼내 쓰고 사람은 <code>&lt;thinking&gt;</code> 을 읽어 어디서 틀렸는지 볼 수 있다. 요즘은 답하기 전에 스스로 긴 추론을 하는 <strong>추론(사고) 기능</strong> 을 가진 모델도 많다. 이런 모델은 지시하지 않아도 생각하지만, 생각한 토큰도 시간과 비용이 들므로 쉬운 일(분류·형식 바꾸기)에는 끄거나 짧게 두고 어려운 일에만 넉넉히 준다.</p>
+<p>생각을 길게 시키는 것이 늘 좋지는 않다. 단순한 추출에 긴 추론을 붙이면 느리고 비싸기만 하고, 생각 중에 엉뚱한 가정을 만들어 오히려 틀리기도 한다.</p>
+<h2>일을 쪼개 잇기: 프롬프트 연쇄</h2>
+<p>한 프롬프트에 &quot;읽고, 고르고, 판단하고, 글로 써라&quot; 를 모두 넣으면 어느 단계에서 틀렸는지 알기 어렵고, 한 단계가 흔들리면 전체가 흔들린다. 일을 단계로 나눠 <strong>한 단계의 출력을 다음 단계의 입력</strong> 으로 넘기는 방식을 <strong>프롬프트 연쇄(prompt chaining)</strong> 라고 한다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[문의 글] --&gt; B[1단계 추출: 기종·증상·오류 문구 JSON]
+  B --&gt; C{코드 검사: 필드 다 있나?}
+  C --&gt;|빠짐| D[되묻기 답장]
+  C --&gt;|됨| E[2단계 분류: 버그·제안·질문]
+  E --&gt; F[3단계 답장 초안]
+</code></pre>
+<p>나누면 좋은 점이 많다. 단계마다 <strong>작고 분명한 지시</strong> 를 줄 수 있고, 단계 사이에 <strong>코드 검사</strong> 를 끼울 수 있으며, 쉬운 단계에는 작은 모델을 써서 비용을 줄일 수 있다. 서로 기다릴 필요 없는 단계(여러 문서 각각 요약)는 <strong>동시에(병렬로)</strong> 보내 시간을 줄인다. 대신 호출이 늘어 전체 지연이 길어질 수 있으므로, 한 번에 해도 잘 되는 일까지 억지로 나누지는 않는다.</p>
+<h2>구조화 출력: 코드가 받을 모양으로</h2>
+<p>모델의 답을 코드가 받아 쓰려면 모양이 정확해야 한다. 방법은 세 단계로 강해진다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>내용</th>
+<th>한계</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>지시로 요청</td>
+<td>&quot;이 필드로 JSON 만 써라&quot; + 예시</td>
+<td>가끔 앞뒤에 설명 글이 붙거나 필드가 빠진다</td>
+</tr>
+<tr>
+<td>JSON 모드·스키마 지정</td>
+<td>API 의 구조화 출력 기능에 JSON 스키마를 넘김</td>
+<td>기능·지원 범위가 서비스마다 다르다</td>
+</tr>
+<tr>
+<td>받는 쪽 검증</td>
+<td>스키마 검사 라이브러리로 확인, 실패 시 재시도</td>
+<td>늘 필요하다 — 값의 &#39;뜻&#39;까지는 못 막는다</td>
+</tr>
+</tbody></table>
+<pre><code class="language-python">from pydantic import BaseModel, ValidationError
+from typing import Literal
+
+class Ticket(BaseModel):
+    kind: Literal[&quot;bug&quot;, &quot;idea&quot;, &quot;question&quot;]   # 정해진 값만 허용
+    summary: str
+
+def parse(raw: str) -&gt; Ticket | None:
+    try:
+        return Ticket.model_validate_json(raw)
+    except ValidationError:
+        return None                             # 다시 요청하거나 사람에게 넘긴다
+</code></pre>
+<p>TypeScript 쪽에서는 zod 같은 라이브러리로 같은 일을 한다. 범주처럼 값이 정해진 칸은 <strong>열거형(enum)</strong> 으로 막아 두면 &quot;버그&quot;, &quot;Bug&quot;, &quot;bug report&quot; 처럼 제멋대로인 값이 들어오지 않는다. 다만 형식이 맞아도 <strong>내용이 맞는지</strong> 는 따로다. 금액 칸에 숫자가 들어 있어도 원문과 다른 숫자일 수 있다.</p>
+<h2>긴 문서 다루기</h2>
+<p>긴 문서를 넣을 때는 순서와 방식이 결과를 바꾼다.</p>
+<ul>
+<li><strong>문서를 먼저, 질문을 끝에</strong> 둔다. 긴 자료 뒤에 질문이 오면 모델이 질문을 염두에 두고 답을 시작한다.</li>
+<li><strong>인용 먼저 뽑기</strong>: &quot;먼저 질문과 관련된 문장을 원문 그대로 뽑고, 그 문장만 보고 답하라&quot; 고 하면 근거가 보이고 지어낼 여지가 줄어든다.</li>
+<li><strong>쪼개 요약하기</strong>: 창보다 긴 자료는 조각마다 요약한 뒤(map), 요약들을 다시 합쳐 요약한다(reduce). 조각 경계에서 문장이 잘리지 않게 겹침을 두고, 조각 요약에 출처(몇 번째 조각)를 남긴다.</li>
+</ul>
+<h2>검토시키고, 여러 번 뽑기</h2>
+<p>모델에게 자기 답을 <strong>다시 검토</strong> 하게 하면 실수를 일부 잡는다. &quot;초안 → 규칙 목록에 비춰 점검 → 고친 답&quot; 처럼 검토 기준을 분명히 줄수록 효과가 있다. 기준 없이 &quot;다시 봐&quot; 만 하면 맞는 답을 괜히 고치기도 한다.</p>
+<p>정답이 하나인 문제는 같은 질문을 온도를 조금 높여 <strong>여러 번 뽑고 다수결</strong> 로 고르면(자기 일관성, self-consistency) 한 번보다 안정적이다. 호출 수만큼 비용이 늘기 때문에, 틀리면 손해가 큰 판단에만 쓴다. 다른 모델(또는 같은 모델)에게 채점을 맡기는 방법은 10장에서 다룬다.</p>
+<h2>템플릿으로 조립하기</h2>
+<p>서비스에서는 프롬프트를 손으로 쓰지 않고 <strong>템플릿에 값을 채워</strong> 만든다.</p>
+<pre><code class="language-ts">const prompt = (post: string, rules: string) =&gt; `
+다음 &lt;rules&gt; 에 따라 &lt;post&gt; 가 홍보 글인지 판단하라.
+&lt;rules&gt;${rules}&lt;/rules&gt;
+&lt;post&gt;${post.replaceAll(&quot;&lt;/post&gt;&quot;, &quot;&quot;)}&lt;/post&gt;
+답은 {&quot;promo&quot;: true|false, &quot;reason&quot;: &quot;한 문장&quot;} JSON 하나.`;
+</code></pre>
+<p>사용자 입력이 구분자 태그를 흉내 내 경계를 깨지 않도록 닫는 태그를 지우거나 바꿔 넣는 것이 한 예다. 일부 API 는 답의 <strong>첫머리를 미리 채워(prefill)</strong> 보낼 수 있는데, 답을 <code>{</code> 로 시작하게 해 두면 앞에 설명 글이 붙는 일을 줄인다. 템플릿은 코드와 함께 저장소에 두고, 바꿀 때마다 평가 세트로 다시 확인한다.</p>

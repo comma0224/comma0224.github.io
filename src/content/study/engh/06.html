@@ -1,0 +1,209 @@
+<h2>어법 문제를 푸는 순서</h2>
+<p>어법 판단 문제는 글 속 밑줄이나 네모 안의 말이 문법에 맞는지 고르는 유형이다. 01…05 와 중학 영어에서 배운 문법이 모두 나오지만, 실제로 자주 묻는 자리는 정해져 있다. 밑줄을 보면 먼저 <strong>그 말이 문장에서 어떤 자리</strong>인지 확인하고, 아래 표의 점검 항목 중 해당하는 것을 떠올린다.</p>
+<table>
+<thead>
+<tr>
+<th>밑줄 친 말의 종류</th>
+<th>먼저 볼 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>동사 (is·are·has)</td>
+<td>주어 찾기 → 수 일치, 시제, 능동·수동</td>
+</tr>
+<tr>
+<td>동사 자리의 -ing·to·p.p.</td>
+<td>문장에 다른 동사가 있나 (동사 ↔ 준동사)</td>
+</tr>
+<tr>
+<td>관계사·접속사 (that·what·which·where)</td>
+<td>뒤 절이 완전한가</td>
+</tr>
+<tr>
+<td>형용사·부사</td>
+<td>꾸미는 대상이 명사인가, 보어 자리인가</td>
+</tr>
+<tr>
+<td>대명사 (it·them·itself)</td>
+<td>가리키는 명사의 수, 주어와 같은 대상인가</td>
+</tr>
+<tr>
+<td>분사 (-ing / -ed)</td>
+<td>꾸밈 받는 말과 능동·수동 관계</td>
+</tr>
+</tbody></table>
+<pre><code class="language-mermaid">graph TD
+  A[&quot;밑줄 친 말&quot;] --&gt; B{&quot;동사 자리인가?&quot;}
+  B -- 예 --&gt; C[&quot;주어 수 · 시제 · 능동/수동&quot;]
+  B -- 아니오 --&gt; D{&quot;관계사·접속사인가?&quot;}
+  D -- 예 --&gt; E[&quot;뒤 절 완전/불완전&quot;]
+  D -- 아니오 --&gt; F{&quot;수식어·보어인가?&quot;}
+  F -- 예 --&gt; G[&quot;형용사/부사 · 분사 능동/수동&quot;]
+  F -- 아니오 --&gt; H[&quot;대명사 수 · 재귀대명사 · 병렬&quot;]
+</code></pre>
+<h2>동사 — 수 일치 · 동사와 준동사 · 능동과 수동</h2>
+<p><strong>수 일치</strong>는 어법 문제에서 가장 많이 나온다. 주어와 동사 사이에 끼어든 수식어를 괄호로 묶고 핵심 명사만 본다(01 참고).</p>
+<table>
+<thead>
+<tr>
+<th>함정</th>
+<th>예문</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>주어 뒤 긴 수식어</td>
+<td><span class="say" lang="en">The books on the top shelf are dusty.</span></td>
+</tr>
+<tr>
+<td>주격 관계대명사 뒤 동사는 선행사에</td>
+<td><span class="say" lang="en">She is one of the students who are good at math.</span></td>
+</tr>
+<tr>
+<td>동명사·명사절 주어는 단수</td>
+<td><span class="say" lang="en">Keeping a diary helps you think clearly.</span></td>
+</tr>
+<tr>
+<td>도치된 주어</td>
+<td><span class="say" lang="en">Under the bridge live several ducks.</span></td>
+</tr>
+<tr>
+<td>부분 표현(most·half·some of)은 of 뒤 명사에</td>
+<td><span class="say" lang="en">Most of the water is polluted.</span> / <span class="say" lang="en">Most of the trees are old.</span></td>
+</tr>
+</tbody></table>
+<p><strong>동사 ↔ 준동사</strong>: 접속사·관계사 없이 시제 있는 동사가 이미 있으면 밑줄 자리는 준동사(-ing·p.p.·to부정사)여야 한다. 반대로 문장에 동사가 없으면 밑줄 자리가 동사여야 한다.</p>
+<p><strong>능동 ↔ 수동</strong>: 주어가 동작을 받으면 수동이다. 목적어를 갖지 않는 자동사(happen, appear, disappear, occur, remain, arrive)는 수동태가 없다. 5형식 수동태는 목적격 보어를 동사 뒤에 그대로 두되, 사역·지각동사의 원형 보어는 <strong>to부정사</strong>로 바뀐다.</p>
+<ul>
+<li><span class="say" lang="en">He was elected class president.</span> (그는 반장으로 뽑혔다.)</li>
+<li><span class="say" lang="en">She was made to wait for an hour.</span> (그녀는 한 시간 동안 기다려야 했다.) — make 의 원형 보어가 to wait 로</li>
+<li><span class="say" lang="en">The thief was seen to enter the house.</span> (그 도둑이 집에 들어가는 것이 목격되었다.)</li>
+</ul>
+<h2>관계사 · 접속사 — 완전한가 불완전한가</h2>
+<table>
+<thead>
+<tr>
+<th>뒤 절</th>
+<th>고를 말</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>불완전 + 앞에 선행사 있음</td>
+<td>which·who·that (관계대명사)</td>
+</tr>
+<tr>
+<td>불완전 + 선행사 없음</td>
+<td>what</td>
+</tr>
+<tr>
+<td>완전 + 선행사가 장소·때·이유</td>
+<td>where·when·why (관계부사)</td>
+</tr>
+<tr>
+<td>완전 + 선행사 없음, 명사절</td>
+<td>that (…라는 것) · whether·if</td>
+</tr>
+</tbody></table>
+<ul>
+<li><span class="say" lang="en">What matters most is your health.</span> (가장 중요한 것은 너의 건강이다.) — 주어가 빠진 절, 선행사 없음</li>
+<li><span class="say" lang="en">The problem is that we don&#39;t have enough time.</span> (문제는 시간이 충분하지 않다는 것이다.) — 완전한 절</li>
+</ul>
+<p>that 과 what 을 고르는 문제는 &#39;앞에 선행사가 있는가 + 뒤 절이 완전한가&#39; 두 가지만 보면 대부분 풀린다. 전치사 뒤에는 that 이 올 수 없다는 점(03)도 함께 기억한다.</p>
+<h2>형용사와 부사 · 분사 · 대명사</h2>
+<p><strong>형용사 ↔ 부사</strong>: 보어 자리에는 형용사, 동사·형용사·문장을 꾸미는 자리에는 부사다. 감각동사(look·sound·smell·taste·feel)와 상태·변화 동사(remain·stay·become·seem)의 보어, 5형식의 목적격 보어(keep·find·make + 목적어 + 형용사)가 함정이다.</p>
+<ul>
+<li><span class="say" lang="en">The soup tastes salty.</span> (그 수프는 짜다.) — &#39;tastes saltily&#39; 가 아니다</li>
+<li><span class="say" lang="en">She found the test surprisingly easy.</span> — easy 는 목적격 보어(형용사), surprisingly 는 easy 를 꾸미는 부사</li>
+</ul>
+<p><strong>분사의 능동·수동</strong>: 꾸밈 받는 명사가 동작을 하면 -ing, 받으면 p.p. 다. 감정 분사는 감정을 일으키면 -ing, 느끼면 -ed 다(중학 영어 11).</p>
+<p><strong>대명사</strong>: 가리키는 명사의 수(it ↔ them, that ↔ those)를 확인한다. 주어와 목적어가 같은 대상이면 재귀대명사(himself·themselves)를 쓴다. 비교 문장에서 앞 명사를 되받을 때는 that(단수)·those(복수)를 쓴다.</p>
+<ul>
+<li><span class="say" lang="en">Children often compare themselves with their friends.</span> (아이들은 종종 자신을 친구와 비교한다.)</li>
+<li><span class="say" lang="en">The climate of Korea is milder than that of Russia.</span> (한국의 기후는 러시아의 기후보다 온화하다.)</li>
+</ul>
+<h2>그 밖에 자주 나오는 자리</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>맞는 꼴</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>병렬</td>
+<td>and·or·but 앞뒤 꼴을 맞춘다 (to read and (to) write)</td>
+</tr>
+<tr>
+<td>목적어로 쓰는 준동사</td>
+<td>enjoy·avoid·finish·mind + -ing / want·decide·plan·refuse + to</td>
+</tr>
+<tr>
+<td>전치사 뒤</td>
+<td>동명사 (by working, without saying) — look forward to·be used to + -ing</td>
+</tr>
+<tr>
+<td>비교급 강조</td>
+<td>much·even·far·still·a lot (very 는 안 됨)</td>
+</tr>
+<tr>
+<td>때·조건 부사절</td>
+<td>미래 일도 현재 시제 (when he comes back)</td>
+</tr>
+<tr>
+<td>수량 형용사</td>
+<td>many·few + 셀 수 있는 명사, much·little + 셀 수 없는 명사</td>
+</tr>
+<tr>
+<td>가정법</td>
+<td>if 절 과거·had p.p. ↔ 주절 would + 원형·would have p.p. (04)</td>
+</tr>
+<tr>
+<td>도치</td>
+<td>부정어 뒤 조동사 + 주어, 수는 뒤 주어에 (05)</td>
+</tr>
+</tbody></table>
+<p>어법 문제의 보기는 한 문장에서 한 가지 규칙만 어기도록 만들어진다. 그러므로 밑줄 하나를 보고 &#39;왜 이 꼴이어야 하나&#39; 를 한 문장으로 설명할 수 있으면 맞는 것이다. 설명이 안 되는 밑줄을 먼저 의심한다.</p>
+<h2>자주 하는 실수</h2>
+<table>
+<thead>
+<tr>
+<th>실수</th>
+<th>틀린 예</th>
+<th>바른 예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>관계대명사 뒤 동사를 가까운 명사에</td>
+<td>&#39;one of the girls who sings&#39; (여럿 중 하나)</td>
+<td><span class="say" lang="en">She is one of the girls who sing in the choir.</span></td>
+</tr>
+<tr>
+<td>자동사 수동태</td>
+<td>&#39;The accident was happened.&#39;</td>
+<td><span class="say" lang="en">The accident happened last night.</span></td>
+</tr>
+<tr>
+<td>사역 수동에서 to 빼기</td>
+<td>&#39;He was made clean the room.&#39;</td>
+<td><span class="say" lang="en">He was made to clean the room.</span></td>
+</tr>
+<tr>
+<td>what 과 that</td>
+<td>&#39;This is that I wanted.&#39;</td>
+<td><span class="say" lang="en">This is what I wanted.</span></td>
+</tr>
+<tr>
+<td>감각동사 + 부사</td>
+<td>&#39;It sounds strangely.&#39;</td>
+<td><span class="say" lang="en">It sounds strange.</span></td>
+</tr>
+<tr>
+<td>재귀대명사 빼먹기</td>
+<td>&#39;They introduced them.&#39; (자기소개)</td>
+<td><span class="say" lang="en">They introduced themselves.</span></td>
+</tr>
+<tr>
+<td>비교 대상의 that/those</td>
+<td>&#39;The ears of a rabbit are longer than that of a cat.&#39;</td>
+<td><span class="say" lang="en">The ears of a rabbit are longer than those of a cat.</span></td>
+</tr>
+</tbody></table>

@@ -1,0 +1,143 @@
+<h2>JVM 프로세스의 메모리는 힙보다 크다</h2>
+<p>Spring Boot 서버의 메모리를 정할 때 가장 흔한 착각은 &quot;<code>-Xmx512m</code> 이면 512MB 를 쓴다&quot;는 생각이다. <code>-Xmx</code> 는 <strong>힙</strong>의 최대 크기일 뿐이고, JVM 프로세스는 힙 밖에서도 메모리를 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>영역</th>
+<th>담는 것</th>
+<th>크기에 영향 주는 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>힙(heap)</td>
+<td><code>new</code> 로 만든 객체</td>
+<td><code>-Xmx</code>·<code>-Xms</code>, <code>MaxRAMPercentage</code></td>
+</tr>
+<tr>
+<td>메타스페이스</td>
+<td>클래스 정보</td>
+<td>불러온 클래스 수(라이브러리가 많을수록 큼)</td>
+</tr>
+<tr>
+<td>스레드 스택</td>
+<td>스레드마다 호출 스택</td>
+<td>플랫폼 스레드 수 × 스택 크기(<code>-Xss</code>)</td>
+</tr>
+<tr>
+<td>코드 캐시</td>
+<td>JIT 가 만든 기계어</td>
+<td>실행되는 코드 양</td>
+</tr>
+<tr>
+<td>다이렉트 버퍼</td>
+<td>네트워크·파일 입출력용 힙 밖 버퍼</td>
+<td>Netty 등 라이브러리 사용량</td>
+</tr>
+<tr>
+<td>GC 자체</td>
+<td>GC 가 관리용으로 쓰는 표</td>
+<td>GC 종류와 힙 크기</td>
+</tr>
+</tbody></table>
+<p>그래서 프로세스 전체(운영체제가 보는 RSS)는 대개 힙 최대치보다 수백 MB 더 크다. 힙을 512MB 로 둔 작은 Spring Boot 서버도 프로세스는 700MB 를 넘기 쉽다. 컨테이너 메모리 한도를 힙과 같게 잡으면, 힙은 여유가 있는데도 프로세스 전체가 한도를 넘어 컨테이너가 강제로 죽는다. <strong>컨테이너 한도는 힙 최대치 + 힙 밖 몫 + 여유</strong>로 잡아야 한다. 힙 밖 몫은 실제로 재서 정한다(<code>jcmd &lt;pid&gt; VM.native_memory</code> 로 영역별 사용량을 볼 수 있다. 미리 <code>-XX:NativeMemoryTracking=summary</code> 로 켜 둬야 한다).</p>
+<h2>GC 는 무엇을 하고 왜 멈추나</h2>
+<p>자바는 쓰지 않는 객체를 <strong>가비지 컬렉터</strong>(GC)가 찾아 치운다. 대부분의 객체는 만들어지고 곧 버려진다(요청 하나 동안만 쓰는 DTO·문자열). 이 관찰(세대 가설)에 따라 힙을 <strong>젊은 영역</strong>(young)과 <strong>늙은 영역</strong>(old)으로 나눈다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  N[새 객체] --&gt; Y[젊은 영역&lt;br/&gt;자주, 빠르게 정리]
+  Y --&gt;|여러 번 살아남음| O[늙은 영역&lt;br/&gt;가끔, 크게 정리]
+  Y --&gt;|대부분 여기서 사라짐| X((회수))
+</code></pre>
+<ul>
+<li><strong>젊은 영역 GC</strong>(minor GC): 자주 일어나지만 살아 있는 객체만 옮기면 되므로 빠르다.</li>
+<li><strong>늙은 영역까지 포함한 GC</strong>(major·full GC): 드물지만 오래 걸릴 수 있다.</li>
+</ul>
+<p>GC 가 객체를 옮기거나 표시하는 동안 애플리케이션 스레드를 잠시 멈추는데, 이를 <strong>멈춤</strong>(stop-the-world pause)이라 한다. 이 멈춤이 요청 처리 도중에 걸리면 그 요청의 응답 시간이 늘어난다. p50 은 그대로인데 p99 만 튀는 꼬리 지연(01)의 흔한 원인이다.</p>
+<p>GC 는 종류마다 성격이 다르다. 현재 서버 JVM 의 기본인 <strong>G1</strong> 은 힙을 여러 구역으로 나눠 멈춤 시간을 목표 안에 두려 한다. <strong>ZGC</strong> 같은 저지연 GC 는 대부분의 일을 애플리케이션과 동시에 해 멈춤을 아주 짧게 만드는 대신 CPU 와 메모리를 조금 더 쓴다. 일반적인 웹 서버라면 기본값으로 시작하고, GC 로그로 문제가 확인될 때 바꾼다. GC 종류를 바꾸는 것보다 <strong>쓰레기를 덜 만드는 것</strong>과 <strong>힙을 알맞게 잡는 것</strong>이 먼저다.</p>
+<h2>컨테이너에서 힙 크기 정하기</h2>
+<p>최근 JVM 은 컨테이너 메모리 한도를 인식해 기본 최대 힙을 그 비율로 정한다. 글 쓴 때 기준으로 기본값은 컨테이너 메모리의 4분의 1 정도로 꽤 보수적이다. 정하는 방법은 둘이다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>예</th>
+<th>장점</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>고정 크기</td>
+<td><code>-Xmx512m -Xms512m</code></td>
+<td>힙이 정확히 예측됨, 힙 밖 몫을 계산하기 쉬움</td>
+<td>컨테이너 한도를 바꿀 때 함께 바꿔야 함</td>
+</tr>
+<tr>
+<td>비율</td>
+<td><code>-XX:MaxRAMPercentage=60</code></td>
+<td>한도를 바꾸면 힙이 따라감</td>
+<td>힙 밖 메모리를 많이 쓰는 앱(자식 프로세스·다이렉트 버퍼)이면 남는 몫이 모자랄 수 있음</td>
+</tr>
+</tbody></table>
+<p>서버에서는 <code>-Xms</code> 를 <code>-Xmx</code> 와 같게 두기도 한다. 힙이 커졌다 줄었다 하는 비용이 없고, 시작할 때 필요한 메모리를 다 잡아 두므로 &quot;나중에 커지려다 실패&quot;하는 일이 없다. 대신 처음부터 그만큼을 차지하므로 메모리가 빠듯한 PC 에서는 다른 서비스 몫을 함께 계산해야 한다(12).</p>
+<p>힙을 무조건 크게 잡는 것도 답이 아니다. 힙이 크면 GC 가 덜 자주 돌지만, 한 번 돌 때 볼 것이 많아지고 다른 프로세스가 쓸 메모리가 준다. 힙은 <strong>GC 뒤 늙은 영역에 남는 양(살아 있는 데이터)의 몇 배</strong> 정도로 잡고 GC 시간 비율을 보며 조정한다.</p>
+<h2>메모리 문제의 증상 읽기</h2>
+<p>먼저 GC 로그를 켠다. <code>-Xlog:gc</code> 처럼 켜 두면 GC 가 언제, 얼마나 멈췄고, 전후로 힙이 얼마였는지 남는다. 볼 것은 셋이다.</p>
+<ul>
+<li><strong>GC 시간 비율</strong>: 전체 시간 중 GC 에 쓴 비율. 이 값이 크면 일보다 청소에 시간을 쓰고 있다.</li>
+<li><strong>GC 뒤 남는 양의 추세</strong>: 매번 GC 뒤 늙은 영역 사용량이 계속 올라가기만 한다면 객체가 풀려나지 않는 <strong>누수</strong>다.</li>
+<li><strong>멈춤 시간 분포</strong>: 긴 멈춤이 응답 꼬리 지연과 같은 시각에 있는지.</li>
+</ul>
+<p>오류 종류에 따라 원인이 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>증상</th>
+<th>뜻</th>
+<th>먼저 볼 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>OutOfMemoryError: Java heap space</code></td>
+<td>힙이 가득 참</td>
+<td>힙 덤프로 무엇이 잡고 있는지, 누수인지 일시적 큰 작업인지</td>
+</tr>
+<tr>
+<td><code>OutOfMemoryError: Metaspace</code></td>
+<td>클래스 정보 공간 부족</td>
+<td>클래스를 계속 새로 만드는 코드, 다시 불러오기 반복</td>
+</tr>
+<tr>
+<td><code>unable to create native thread</code></td>
+<td>스레드를 더 못 만듦</td>
+<td>스레드 수, 프로세스·컨테이너 제한</td>
+</tr>
+<tr>
+<td>컨테이너가 로그 없이 죽음(종료 코드 137)</td>
+<td>운영체제의 OOM 킬러가 프로세스를 강제 종료</td>
+<td>힙 밖 메모리 포함 전체가 컨테이너 한도를 넘었는지</td>
+</tr>
+</tbody></table>
+<p>마지막 경우가 특히 헷갈린다. 자바의 <code>OutOfMemoryError</code> 는 JVM 이 스스로 &quot;힙이 모자라다&quot;고 알리는 것이고, OOM 킬러는 <strong>운영체제가 밖에서</strong> 프로세스를 죽이는 것이다. 후자는 자바 로그에 아무것도 남지 않으므로 <code>docker inspect</code> 의 <code>OOMKilled</code> 표시나 커널 로그(<code>dmesg</code>)로 확인한다.</p>
+<p><code>-XX:+HeapDumpOnOutOfMemoryError</code> 를 켜 두면 힙 OOM 순간의 힙 덤프를 남겨 원인을 찾을 수 있다. 다만 힙 크기만 한 파일이 디스크에 쓰이므로 경로와 여유 공간을 정해 둔다(03).</p>
+<h2>누수와 쓰레기를 줄이는 코드</h2>
+<p>자바의 메모리 누수는 &quot;아직 누군가 참조하고 있어서 GC 가 치울 수 없는 객체&quot;가 쌓이는 것이다. 흔한 원인은 이렇다.</p>
+<ul>
+<li><strong>상한 없는 캐시</strong>: <code>static Map</code> 에 넣기만 하고 지우지 않는다. 최대 개수와 만료가 있는 캐시를 쓴다(06).</li>
+<li><strong>해제하지 않은 등록</strong>: 리스너·콜백을 등록만 하고 떼지 않는다.</li>
+<li><strong>ThreadLocal</strong>: 스레드 풀의 스레드는 계속 살아 있어서, 요청 끝에 <code>remove()</code> 하지 않으면 값이 남는다.</li>
+<li><strong>한꺼번에 읽기</strong>: <code>findAll()</code> 로 수십만 행을 엔티티 목록으로 한 번에 올린다. 누수는 아니지만 순간 힙을 가득 채운다.</li>
+</ul>
+<pre><code class="language-java">// 나쁨: 100만 행을 한꺼번에 리스트로
+List&lt;Order&gt; all = orderRepository.findAll();
+all.forEach(this::export);
+
+// 좋음: 페이지(또는 키셋)로 나눠 처리하고, 처리한 묶음은 버린다
+long lastId = 0;
+List&lt;Order&gt; chunk;
+do {
+    chunk = orderRepository.findNext(lastId, 1000);   // WHERE id &gt; ? ORDER BY id LIMIT 1000
+    chunk.forEach(this::export);
+    if (!chunk.isEmpty()) lastId = chunk.get(chunk.size() - 1).getId();
+} while (!chunk.isEmpty());
+</code></pre>
+<p>할당 자체를 줄이면 GC 도 덜 돈다. 반복문 안의 문자열 <code>+</code> 연결 대신 <code>StringBuilder</code>, 숫자 목록을 <code>List&lt;Integer&gt;</code> 대신 기본형 배열, 큰 응답을 문자열로 다 만든 뒤 보내는 대신 스트림으로 쓰기 같은 것이다. 03 의 할당 프로파일로 가장 많이 만드는 곳을 찾아 그곳만 고친다.</p>
+<p>정리하면 JVM 메모리 작업의 순서는 이렇다. ① 프로세스 전체 메모리와 힙을 나눠 보고 컨테이너 한도와 맞춘다. ② GC 로그로 GC 시간 비율과 GC 뒤 남는 양의 추세를 본다. ③ 남는 양이 계속 오르면 힙 덤프로 누수를 찾고, 할당이 많으면 할당 프로파일로 쓰레기를 줄인다. ④ 그래도 멈춤이 문제면 그때 GC 종류와 설정을 바꾼다.</p>

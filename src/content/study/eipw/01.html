@@ -1,0 +1,232 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 Q-Net 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>소프트웨어 생명주기와 애자일</h2>
+<p><strong>소프트웨어 생명주기</strong>(SDLC)는 소프트웨어를 기획해서 만들고, 운영하다 폐기하기까지의 단계를 정한 틀이다. 시험에는 대표 모델의 특징과 &quot;어떤 상황에 맞는가&quot;가 자주 나온다. 원리는 swe 과목에서 자세히 다뤘으니 여기서는 구분 기준만 정리한다.</p>
+<table>
+<thead>
+<tr>
+<th>모델</th>
+<th>핵심</th>
+<th>어울리는 상황</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>폭포수(Waterfall)</td>
+<td>단계를 순서대로, 앞 단계가 끝나야 다음으로. 산출물 중심</td>
+<td>요구사항이 처음부터 분명하고 잘 안 바뀔 때</td>
+</tr>
+<tr>
+<td>프로토타입(Prototype)</td>
+<td>견본(시제품)을 먼저 만들어 사용자 반응을 받고 요구를 다듬음</td>
+<td>사용자가 원하는 것을 말로 설명하기 어려울 때</td>
+</tr>
+<tr>
+<td>나선형(Spiral)</td>
+<td>계획 → 위험 분석 → 개발 → 고객 평가를 반복. <strong>위험 분석</strong>이 핵심</td>
+<td>크고 위험이 큰 프로젝트</td>
+</tr>
+<tr>
+<td>반복적·점진적</td>
+<td>작은 부분을 여러 번 나눠 완성</td>
+<td>일찍 일부 기능부터 써야 할 때</td>
+</tr>
+</tbody></table>
+<p>나선형 모델의 네 단계는 <strong>계획 수립 → 위험 분석 → 개발과 검증 → 고객 평가</strong> 순서로 외워 두면 좋다. 폭포수는 &quot;선형 순차적 모델&quot;, &quot;고전적 생명주기&quot;라고도 부른다.</p>
+<p><strong>애자일</strong>(Agile)은 &quot;계획을 따르기보다 변화에 대응하기&quot;를 앞세우는 방법들의 묶음이다. 애자일 선언의 네 가치는 <strong>프로세스·도구보다 개인과 상호작용</strong>, <strong>포괄적 문서보다 작동하는 소프트웨어</strong>, <strong>계약 협상보다 고객과의 협력</strong>, <strong>계획 따르기보다 변화에 대응</strong>이다(오른쪽도 가치가 있지만 왼쪽을 더 중시한다는 뜻).</p>
+<ul>
+<li><strong>XP</strong>(eXtreme Programming): 5가지 가치는 의사소통·단순성·용기·존중·피드백. 대표 실천법은 짝 프로그래밍(Pair Programming), 테스트 주도 개발(TDD), 지속적 통합(CI), 리팩토링, 작은 릴리스, 공동 코드 소유</li>
+<li><strong>스크럼</strong>(Scrum): 제품 책임자(PO)가 <strong>제품 백로그</strong>의 우선순위를 정하고, 스크럼 마스터(SM)는 팀이 잘 일하도록 장애물을 없애는 조력자다. 2~4주 <strong>스프린트</strong> 안에서 스프린트 계획 → 일일 스크럼(매일 15분 서서) → 스프린트 리뷰 → 회고를 돈다. 남은 일을 그린 <strong>번다운 차트</strong>로 진행을 본다</li>
+<li>그 밖에 칸반(작업 흐름을 보드로, 진행 중 작업 수 제한), 린(낭비 제거), FDD(기능 단위), 크리스털 등이 있다</li>
+</ul>
+<h2>요구사항 개발 과정</h2>
+<p><strong>요구사항</strong>은 시스템이 해야 할 일과 지켜야 할 조건이다. 크게 둘로 나눈다.</p>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>뜻</th>
+<th>예시</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>기능 요구사항</td>
+<td>시스템이 <strong>무엇을</strong> 하는가</td>
+<td>회원은 비밀번호를 바꿀 수 있다, 메일로 인증 코드를 보낸다</td>
+</tr>
+<tr>
+<td>비기능 요구사항</td>
+<td><strong>어떻게·얼마나 잘</strong> 하는가(품질·제약)</td>
+<td>응답 1초 이내, 동시 접속 1000명, 비밀번호는 암호화 저장</td>
+</tr>
+</tbody></table>
+<p>비기능 요구사항에는 성능·보안·가용성·사용성·호환성·유지보수성 같은 품질 속성과 &quot;자바로 개발한다&quot; 같은 제약이 들어간다.</p>
+<p>요구사항 개발 과정은 <strong>도출 → 분석 → 명세 → 확인(검증)</strong> 순서다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[도출: 인터뷰·설문·브레인스토밍·관찰·프로토타입] --&gt; B[분석: 모순·누락 정리, 범위 확정]
+  B --&gt; C[명세: 문서로 정확히 기술]
+  C --&gt; D[확인: 검토·워크스루·인스펙션]
+</code></pre>
+<ul>
+<li><strong>도출</strong>(Elicitation)에서 쓰는 기법: 인터뷰, 설문, 브레인스토밍, 사용자 관찰, 롤플레잉, 프로토타이핑, 유스케이스</li>
+<li><strong>명세</strong> 방식: 정형 명세(수학 기호 기반, Z·VDM 등 — 모호함이 없지만 어렵다)와 비정형 명세(자연어·그림 — 쉽지만 모호할 수 있다)</li>
+<li><strong>확인</strong>에서 쓰는 검토: 동료 검토(Peer Review), 워크스루(Walk-through — 미리 자료를 나눠 주고 짧게 검토), 인스펙션(Inspection — 작성자 외 전문가가 결함을 찾는 공식 검토)</li>
+</ul>
+<p><strong>구조적 분석 도구</strong>도 자주 나온다. <strong>자료 흐름도</strong>(DFD)는 데이터가 어디서 와서 어떻게 바뀌고 어디로 가는지 그린다. 구성 요소는 <strong>프로세스</strong>(원), <strong>자료 흐름</strong>(화살표), <strong>자료 저장소</strong>(평행선), <strong>단말</strong>(사각형, 외부 개체) 네 가지다. <strong>자료 사전</strong>(DD)은 DFD 에 나온 데이터를 기호로 정의한다.</p>
+<table>
+<thead>
+<tr>
+<th>기호</th>
+<th>뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>=</code></td>
+<td>정의(구성된다)</td>
+<td>주문 = 주문번호 + 상품 + 수량</td>
+</tr>
+<tr>
+<td><code>+</code></td>
+<td>연결(그리고)</td>
+<td></td>
+</tr>
+<tr>
+<td><code>( )</code></td>
+<td>생략 가능</td>
+<td>(메모)</td>
+</tr>
+<tr>
+<td><code>[ ]</code></td>
+<td>선택(여럿 중 하나), 안은 세로선(|)으로 구분</td>
+<td>[카드 | 계좌이체]</td>
+</tr>
+<tr>
+<td><code>{ }</code></td>
+<td>반복</td>
+<td>{상품}</td>
+</tr>
+<tr>
+<td><code>** **</code></td>
+<td>주석</td>
+<td></td>
+</tr>
+</tbody></table>
+<p>이 밖에 소단위 명세서(Mini-Spec — 프로세스 안의 처리 절차), 개체 관계도(ERD), 상태 전이도(STD)가 구조적 분석 도구다.</p>
+<h2>UML 의 구성 요소와 관계</h2>
+<p><strong>UML</strong>(Unified Modeling Language)은 객체지향 설계를 그림으로 나타내는 표준 언어로, OMG 가 관리한다. 구성 요소는 <strong>사물(Things)</strong>, <strong>관계(Relationships)</strong>, <strong>다이어그램(Diagrams)</strong> 세 가지다.</p>
+<p>관계는 여섯 가지를 정확히 구분해야 한다.</p>
+<table>
+<thead>
+<tr>
+<th>관계</th>
+<th>뜻</th>
+<th>표기</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>연관(Association)</td>
+<td>서로 관련이 있음</td>
+<td>실선</td>
+<td>회원 — 주문</td>
+</tr>
+<tr>
+<td>집합(Aggregation)</td>
+<td>전체와 부분, 부분이 <strong>따로 살 수 있음</strong></td>
+<td>빈 마름모 ◇</td>
+<td>팀 ◇— 선수</td>
+</tr>
+<tr>
+<td>포함·합성(Composition)</td>
+<td>전체와 부분, <strong>전체가 사라지면 부분도 사라짐</strong></td>
+<td>채운 마름모 ◆</td>
+<td>주문 ◆— 주문 항목</td>
+</tr>
+<tr>
+<td>일반화(Generalization)</td>
+<td>상속, &quot;~는 ~의 한 종류(is-a)&quot;</td>
+<td>빈 삼각형 화살표, 실선</td>
+<td>관리자 → 회원</td>
+</tr>
+<tr>
+<td>의존(Dependency)</td>
+<td>잠깐 사용(매개변수·지역 변수), 짧은 관계</td>
+<td>점선 화살표</td>
+<td>주문 서비스 ⇢ 메일 발송기</td>
+</tr>
+<tr>
+<td>실체화(Realization)</td>
+<td>인터페이스를 구현</td>
+<td>빈 삼각형 화살표, 점선</td>
+<td>JwtTokenService ⇢ TokenService</td>
+</tr>
+</tbody></table>
+<p>마름모는 <strong>전체 쪽</strong>에 붙는다. 집합과 포함의 차이는 &quot;부분의 생명주기가 전체에 묶이는가&quot;다.</p>
+<p>클래스 다이어그램에서 속성·메서드 앞의 접근 제어 기호는 <code>+</code> public, <code>-</code> private, <code>#</code> protected, <code>~</code> package(default)다. 다중도는 <code>1</code>, <code>0..1</code>, <code>0..*</code>(또는 <code>*</code>), <code>1..*</code> 처럼 적는다.</p>
+<p><strong>스테레오타입</strong>은 <code>&lt;&lt;include&gt;&gt;</code>, <code>&lt;&lt;extend&gt;&gt;</code>, <code>&lt;&lt;interface&gt;&gt;</code> 처럼 길러멧(« ») 안에 써서 요소의 의미를 넓힌다.</p>
+<h2>UML 다이어그램 종류</h2>
+<p>다이어그램은 <strong>구조(정적)</strong> 와 <strong>행위(동적)</strong> 로 나뉜다. 시험에서 가장 많이 묻는 분류다.</p>
+<table>
+<thead>
+<tr>
+<th>구조 다이어그램(정적)</th>
+<th>행위 다이어그램(동적)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>클래스 · 객체 · 컴포넌트 · 배치 · 복합체 구조 · 패키지</td>
+<td>유스케이스 · 시퀀스 · 커뮤니케이션 · 상태 · 활동 · 상호작용 개요 · 타이밍</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>유스케이스 다이어그램</strong>: 사용자(액터) 시선의 기능. 구성은 시스템 범위(사각형), 액터(사람 모양 — 주 액터·부 액터), 유스케이스(타원), 관계. 액터는 사람뿐 아니라 외부 시스템(예: 외부 결제·메일 API)일 수도 있다<ul>
+<li><strong>포함(include)</strong>: 기본 유스케이스를 실행하면 <strong>반드시</strong> 함께 실행됨. 예: &quot;글 쓰기&quot; → &quot;로그인 확인&quot;</li>
+<li><strong>확장(extend)</strong>: <strong>조건이 맞을 때만</strong> 추가로 실행됨. 예: &quot;결제&quot; ← &quot;쿠폰 적용&quot;</li>
+</ul>
+</li>
+<li><strong>시퀀스 다이어그램</strong>: 객체 사이 메시지를 <strong>시간 순서</strong>로. 구성은 액터, 객체, 생명선(Lifeline, 세로 점선), 실행 상자(활성 구간), 메시지, 제어 블록(조건 alt·반복 loop)</li>
+<li><strong>커뮤니케이션 다이어그램</strong>: 시퀀스와 같은 상호작용을 객체 사이 <strong>연결 관계</strong> 위에 번호로</li>
+<li><strong>상태 다이어그램</strong>: 한 객체가 이벤트에 따라 바뀌는 상태(예: 주문 — 접수·결제 완료·배송 중·취소)</li>
+<li><strong>활동 다이어그램</strong>: 처리 흐름을 순서도처럼, 분기·병렬(포크/조인)·스윔레인</li>
+<li><strong>배치 다이어그램</strong>: 노드(서버·컨테이너)에 어떤 컴포넌트가 올라가는지, <strong>컴포넌트 다이어그램</strong>: 구현 모듈 사이의 인터페이스</li>
+</ul>
+<pre><code class="language-mermaid">sequenceDiagram
+  actor U as 사용자
+  participant F as 화면
+  participant A as API 서버
+  participant M as 메일 API
+  U-&gt;&gt;F: 가입 버튼
+  F-&gt;&gt;A: POST /auth/signup
+  A-&gt;&gt;M: 인증 코드 메일 요청
+  A--&gt;&gt;F: 202 접수
+</code></pre>
+<h2>화면(UI) 설계</h2>
+<p><strong>UI</strong>(User Interface)는 사람과 시스템이 만나는 접점이다. 종류는 <strong>CLI</strong>(명령어 입력), <strong>GUI</strong>(그래픽·마우스), <strong>NUI</strong>(말·몸짓 같은 자연스러운 동작 — 터치 제스처, 음성), <strong>OUI</strong>(유기적 UI, 모든 사물이 입출력 장치가 됨) 순으로 발전했다.</p>
+<p>UI 설계 <strong>기본 원칙</strong> 네 가지는 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>원칙</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>직관성</td>
+<td>누구나 쉽게 이해하고 쓸 수 있어야 한다</td>
+</tr>
+<tr>
+<td>유효성</td>
+<td>사용자의 목적을 정확하고 완벽하게 달성해야 한다</td>
+</tr>
+<tr>
+<td>학습성</td>
+<td>누구나 쉽게 배우고 익힐 수 있어야 한다</td>
+</tr>
+<tr>
+<td>유연성</td>
+<td>사용자의 요구를 최대한 수용하고 실수를 최소화해야 한다</td>
+</tr>
+</tbody></table>
+<p>UI 를 만들 때는 아이디어를 손그림으로 그린 <strong>와이어프레임</strong>(화면 배치 뼈대) → 기능·흐름 설명을 붙인 <strong>스토리보드</strong>(디자인·개발자가 함께 보는 최종 산출 문서) → 실제처럼 눌러 볼 수 있는 <strong>프로토타입</strong> 순서로 구체화한다. 품질 기준으로는 사용성, 그리고 UX(User Experience, 사용자가 겪는 경험 전체)를 본다. 화면 표준을 정할 때는 버튼 문구·배치·색을 통일해 사용자가 화면마다 다시 배우지 않게 한다.</p>
+<p><strong>HCI</strong>(Human-Computer Interaction)는 사람과 컴퓨터의 상호작용을 연구하는 분야이고, <strong>감성 공학</strong>은 사람의 느낌을 제품 설계에 반영하는 기술이다.</p>

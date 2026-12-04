@@ -1,0 +1,163 @@
+<h2>문서에 담을 것</h2>
+<p>API 문서는 &#39;약속을 글로 남긴 것&#39; 이다. 문서가 없으면 쓰는 쪽은 응답을 찍어 보고 짐작하고, 우연히 맞던 동작에 기댄 코드가 생긴다(01·08 목차). 좋은 문서에는 다음이 있다.</p>
+<table>
+<thead>
+<tr>
+<th>부분</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>시작 안내</td>
+<td>키 받는 법, 첫 요청 하나를 curl 로 — 5분 안에 성공해 보게</td>
+</tr>
+<tr>
+<td>인증</td>
+<td>토큰·키를 어디에 어떻게 넣는가</td>
+</tr>
+<tr>
+<td>주소마다</td>
+<td>메서드·경로, 받는 값(경로·쿼리·본문), 성공 응답, 가능한 오류</td>
+</tr>
+<tr>
+<td>공통 규칙</td>
+<td>날짜 형식, 쪽 나누기, 오류 모양, 이름 표기(04~06 목차)</td>
+</tr>
+<tr>
+<td>오류 코드 목록</td>
+<td>이유 코드마다 뜻과 쓰는 쪽이 할 일</td>
+</tr>
+<tr>
+<td>한도</td>
+<td>얼마, 무엇으로 세는지, 넘으면 어떤 응답(10 목차)</td>
+</tr>
+<tr>
+<td>변경 기록</td>
+<td>날짜·버전별 무엇이 바뀌었는지, 깨는 변경과 옮기는 법(08 목차)</td>
+</tr>
+</tbody></table>
+<p>이 가운데 &#39;주소마다&#39; 부분은 사람이 손으로 쓰면 코드와 쉽게 어긋난다. 그래서 기계가 읽을 수 있는 형식으로 쓰고, 화면 문서·타입·시험을 거기서 만들어 내는 방법이 널리 쓰인다. 그 형식의 사실상 표준이 <strong>OpenAPI</strong> 다(예전 이름 Swagger).</p>
+<h2>OpenAPI 문서의 모양</h2>
+<p>OpenAPI 문서는 YAML 이나 JSON 한 파일이다. 뼈대는 다음과 같다.</p>
+<pre><code class="language-yaml">openapi: 3.1.0
+info: { title: Example API, version: 1.0.0 }
+servers:
+  - url: https://api.example.com/v1
+paths:
+  /posts/{id}:
+    get:
+      summary: 글 하나 읽기
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        &#39;200&#39;:
+          description: 찾음
+          content:
+            application/json:
+              schema: { $ref: &#39;#/components/schemas/Post&#39; }
+        &#39;404&#39;:
+          description: 없거나 볼 수 없음
+          content:
+            application/json:
+              schema: { $ref: &#39;#/components/schemas/Error&#39; }
+components:
+  schemas:
+    Post:
+      type: object
+      required: [id, title, createdAt]
+      properties:
+        id: { type: integer }
+        title: { type: string, maxLength: 100 }
+        bio: { type: [string, &#39;null&#39;] }          # 값이 null 일 수 있음(3.1 표기)
+        createdAt: { type: string, format: date-time }
+        status: { type: string, enum: [ACTIVE, HIDDEN] }
+    Error:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string }
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+security:
+  - bearer: []
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>부분</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>paths</code></td>
+<td>주소마다, 그 아래 메서드마다</td>
+</tr>
+<tr>
+<td><code>parameters</code></td>
+<td><code>in: path</code>·<code>query</code>·<code>header</code>·<code>cookie</code> 로 자리를 밝힌다</td>
+</tr>
+<tr>
+<td><code>requestBody</code></td>
+<td>본문의 형식과 모양</td>
+</tr>
+<tr>
+<td><code>responses</code></td>
+<td>상태 코드마다 응답 모양 — 오류도 적는다</td>
+</tr>
+<tr>
+<td><code>components.schemas</code></td>
+<td>여러 곳에서 쓰는 모양을 한 번 정의하고 <code>$ref</code> 로 가리킨다</td>
+</tr>
+<tr>
+<td><code>required</code></td>
+<td>반드시 있는 칸. 없으면 &#39;빠질 수 있음&#39;</td>
+</tr>
+<tr>
+<td><code>securitySchemes</code></td>
+<td>인증 방식</td>
+</tr>
+</tbody></table>
+<p><code>required</code> 와 &#39;null 일 수 있음&#39; 은 다르다. <code>required</code> 에 없으면 <strong>칸 자체가 빠질 수 있고</strong>, 타입에 <code>null</code> 이 있으면 <strong>칸은 있되 값이 null 일 수 있다.</strong> 04 목차에서 나눈 &#39;칸 없음&#39; 과 &#39;null&#39; 이 문서에서 이렇게 갈린다.</p>
+<h2>코드 먼저냐, 문서 먼저냐</h2>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>흐름</th>
+<th>좋은 점</th>
+<th>조심할 점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>코드 먼저(code-first)</td>
+<td>컨트롤러·DTO 를 짜면 도구가 문서를 만든다(Spring 은 springdoc 같은 라이브러리)</td>
+<td>문서가 코드와 늘 맞는다</td>
+<td>설명·예시·오류 응답은 어노테이션으로 따로 적어야 하고, 안 적으면 빈약하다</td>
+</tr>
+<tr>
+<td>문서 먼저(design-first)</td>
+<td>OpenAPI 를 먼저 쓰고 검토한 뒤 구현</td>
+<td>쓰는 쪽과 미리 합의, 화면과 백엔드가 동시에 시작</td>
+<td>구현이 문서와 어긋나지 않게 시험이 필요하다</td>
+</tr>
+</tbody></table>
+<p>혼자 만드는 작은 사이트라면 코드 먼저가 현실적이다. 대신 자동 문서에는 <strong>성공 응답만</strong> 나오기 쉬우므로 오류 응답(400·401·404·409)과 예시를 함께 적어 준다. 공개 API 를 새로 내놓을 때는 문서 먼저로 모양을 먼저 검토하는 편이 나중에 깨는 변경을 줄인다.</p>
+<h2>문서에서 만들어 내는 것</h2>
+<p>OpenAPI 를 원본으로 두면 여러 가지를 만들어 낼 수 있다.</p>
+<ul>
+<li><strong>화면 문서</strong>: Swagger UI·Redoc 같은 도구가 읽기 좋은 페이지와 &#39;직접 불러 보기&#39; 를 만든다</li>
+<li><strong>타입</strong>: TypeScript 타입을 만들어 Next.js 코드가 응답 칸을 틀리게 읽으면 빌드에서 걸리게 한다</li>
+<li><strong>클라이언트 코드</strong>: 주소마다 함수를 만들어 준다</li>
+<li><strong>모의 서버</strong>: 백엔드가 아직 없을 때 화면이 예시 응답으로 먼저 개발한다</li>
+<li><strong>검사</strong>: 실제 응답이 문서 모양과 맞는지 시험에서 확인하고, 옛 문서와 새 문서를 비교해 깨는 변경(칸 삭제·필수 추가)을 배포 전에 잡는다</li>
+</ul>
+<pre><code class="language-mermaid">flowchart LR
+  O[&quot;OpenAPI 문서(원본)&quot;] --&gt; U[읽는 문서 화면]
+  O --&gt; T[TypeScript 타입]
+  O --&gt; M[모의 서버]
+  O --&gt; D[&quot;옛 문서와 비교 → 깨는 변경 경고&quot;]
+  C[Spring 코드] -- &quot;코드 먼저면 여기서 만든다&quot; --&gt; O
+</code></pre>
+<h2>문서의 공개 범위와 정확함</h2>
+<p>문서도 공격자가 읽는다. 관리자·내부 전용 주소는 공개 문서에서 빼거나 따로 둔다. Swagger UI 를 운영 서버에 그대로 열어 두면 숨겨 둔 주소 목록까지 드러날 수 있으므로, 공개할 문서만 고른 별도 묶음으로 내거나 운영에서는 끈다.</p>
+<p>마지막으로, 문서의 예시는 <strong>실제로 돌아가야</strong> 한다. 예시 요청을 시험에서 실제로 보내 보고, 예시 응답이 스키마와 맞는지 검사하면 &#39;문서와 다르게 동작한다&#39; 는 신고가 줄어든다. 틀린 문서는 문서가 없는 것보다 해롭다 — 쓰는 쪽은 문서를 믿고 짜기 때문이다.</p>

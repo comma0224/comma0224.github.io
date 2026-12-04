@@ -1,0 +1,113 @@
+<h2>코드 생성이 하는 일</h2>
+<p><strong>코드 생성</strong>(code generation)은 검사가 끝난 프로그램을 대상 언어로 내보내는 단계다. 대상은 여러 가지다.</p>
+<table>
+<thead>
+<tr>
+<th>대상</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>기계어(어셈블리)</td>
+<td>gcc·clang 의 x86-64·ARM 출력, JIT 의 결과</td>
+</tr>
+<tr>
+<td>바이트코드</td>
+<td>javac 의 .class, 앞 목차의 계산기 VM</td>
+</tr>
+<tr>
+<td>다른 고급 언어</td>
+<td>tsc·SWC 가 내보내는 JavaScript, Kotlin/JS</td>
+</tr>
+<tr>
+<td>가상 명령 집합</td>
+<td>WebAssembly(.wasm), LLVM IR</td>
+</tr>
+</tbody></table>
+<p>바이트코드를 내보내는 일은 앞 목차에서 했으므로, 이 목차는 <strong>기계어로 가는 길</strong>과 <strong>JavaScript 로 가는 길</strong>(트랜스파일)을 본다. 기계어 쪽은 CPU 의 명령 집합·레지스터·호출 규약을 알아야 한다. 명령 집합과 어셈블리 기초는 arch 과목 &#39;명령어 집합 구조&#39; 에서 다뤘으므로 여기서는 컴파일러가 그것을 <strong>어떻게 고르고 배치하는가</strong>에 집중한다.</p>
+<h2>중간 표현 — 3주소 코드와 SSA</h2>
+<p>AST 에서 바로 기계어를 내보내지 않고, 대부분 컴파일러는 그 사이에 <strong>중간 표현</strong>(IR)을 둔다. 흔한 모양은 명령 하나가 &quot;결과 = 값 연산 값&quot; 처럼 주소(이름) 셋까지만 쓰는 <strong>3주소 코드</strong>다.</p>
+<pre><code class="language-text">소스:  y = (a + b) * (a - c)
+
+3주소 코드:
+t1 = a + b
+t2 = a - c
+y  = t1 * t2
+</code></pre>
+<p>복잡한 식이 임시 값(<code>t1</code>, <code>t2</code>)으로 풀려 명령 하나가 연산 하나가 된다. 기계어 명령과 모양이 비슷해 다음 단계로 옮기기 쉽고, 스택 코드보다 &quot;어떤 값이 어디서 만들어져 어디서 쓰이는가&quot;가 잘 보여 최적화하기 좋다.</p>
+<p>현대 컴파일러(LLVM, V8 TurboFan, HotSpot C2, Go)는 여기에 규칙을 하나 더한 <strong>SSA</strong>(Static Single Assignment, 정적 단일 대입) 형식을 쓴다. 모든 변수를 <strong>딱 한 번만 대입</strong>하도록 이름을 나눈다.</p>
+<pre><code class="language-text">원래:            SSA:
+x = 1            x1 = 1
+x = x + 2        x2 = x1 + 2
+y = x * 3        y1 = x2 * 3
+</code></pre>
+<p>이름 하나가 값 하나를 뜻하므로 &quot;이 값은 어디서 왔나&quot;를 찾을 필요가 없어 최적화가 단순해진다. 갈래가 합쳐지는 곳에서는 어느 길로 왔느냐에 따라 값을 고르는 φ(파이) 함수를 둔다. <code>if (c) x1 = 1 else x2 = 2</code> 다음에는 <code>x3 = φ(x1, x2)</code> 가 붙는다.</p>
+<h2>기본 블록과 제어 흐름 그래프</h2>
+<p>IR 명령을 <strong>기본 블록</strong>(basic block)으로 묶는다. 기본 블록은 처음에서만 들어오고 끝에서만 나가는, 중간에 점프가 없는 명령 묶음이다. 블록을 노드로, 점프를 화살표로 그린 것이 <strong>제어 흐름 그래프</strong>(CFG, Control Flow Graph)다.</p>
+<pre><code class="language-text">fn abs(n) { if (n &lt; 0) { n = -n; } return n; }
+</code></pre>
+<pre><code class="language-mermaid">flowchart TB
+  B0[&quot;B0: t1 = (n 이 0 보다 작은가)&lt;br/&gt;if t1 goto B1 else B2&quot;] --&gt; B1[&quot;B1: n2 = -n&quot;]
+  B0 --&gt; B2[&quot;B2: n3 = φ(n, n2)&lt;br/&gt;return n3&quot;]
+  B1 --&gt; B2
+</code></pre>
+<p>블록 안에서는 명령이 반드시 처음부터 끝까지 차례로 실행되므로 안심하고 명령을 바꾸거나 합칠 수 있다(지역 최적화). 블록 사이의 흐름을 따지는 최적화(반복문 찾기, 죽은 블록 지우기)는 CFG 위에서 한다. 앞 목차의 바이트코드 점프도 결국 이 그래프를 평평하게 편 것이다.</p>
+<h2>명령 선택과 레지스터 할당</h2>
+<p>IR 을 기계어로 바꾸는 백엔드의 큰 일은 둘이다.</p>
+<p><strong>명령 선택</strong>(instruction selection)은 IR 연산마다 알맞은 기계 명령을 고른다. 같은 일을 하는 명령이 여럿이면 더 짧거나 빠른 것을 고른다. 예를 들어 x86-64 에서 <code>t = a * 8</code> 은 곱셈 대신 왼쪽 시프트(<code>shl</code>)로, <code>t = a + b * 4</code> 는 주소 계산 명령 <code>lea</code> 하나로 할 수 있다.</p>
+<p><strong>레지스터 할당</strong>(register allocation)은 수많은 임시 값(<code>t1</code>, <code>t2</code>…)을 CPU 의 몇 안 되는 레지스터(x86-64 범용 레지스터 16개)에 배정한다. 동시에 살아 있는 값이 레지스터보다 많으면 일부를 메모리(스택)에 내려놓는데, 이를 <strong>스필</strong>(spill)이라 한다. 메모리 접근은 레지스터보다 훨씬 느리므로, 스필을 줄이는 것이 성능에 크다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>생각</th>
+<th>쓰는 곳</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>그래프 색칠</td>
+<td>동시에 살아 있는 값끼리 선으로 잇고, 이웃끼리 다른 색(레지스터)을 칠한다</td>
+<td>AOT 컴파일러, 오래 돌아도 되는 최적화 JIT(HotSpot C2) — 오래 걸려도 좋은 결과</td>
+</tr>
+<tr>
+<td>선형 스캔</td>
+<td>값이 살아 있는 구간을 차례로 훑으며 빈 레지스터를 준다</td>
+<td>대부분의 JIT(HotSpot C1 등) — 빨리 끝나야 함</td>
+</tr>
+</tbody></table>
+<p>어느 값이 언제까지 쓰이는지 계산하는 것을 <strong>활성 분석</strong>(liveness analysis)이라 하며, 두 방법 모두 그 결과를 쓴다. JIT 는 컴파일 시간도 실행 시간에 포함되므로 조금 덜 좋은 배정이라도 빨리 끝나는 방법을 고른다.</p>
+<p>함수를 부를 때 인자를 어느 레지스터에 두고, 결과를 어디로 돌려주고, 어느 레지스터를 누가 보존할지는 <strong>호출 규약</strong>(calling convention)이 정한다. 컴파일러는 이 약속을 지켜야 다른 컴파일러가 만든 라이브러리와 함수를 주고받을 수 있다.</p>
+<h2>JavaScript 로 내보내기 — 트랜스파일</h2>
+<p>TypeScript·JSX 를 다루는 웹 개발자에게 가장 가까운 코드 생성은 <strong>JavaScript 내보내기</strong>다. tsc·SWC·esbuild·Babel 의 출력 단계는 AST 를 받아 JS 글자로 다시 쓴다. 여기에는 세 가지 일이 섞여 있다.</p>
+<table>
+<thead>
+<tr>
+<th>일</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>지우기</td>
+<td>타입 주석·<code>interface</code>·<code>type</code> 을 없앰</td>
+</tr>
+<tr>
+<td>바꾸기</td>
+<td>JSX <code>&lt;b&gt;hi&lt;/b&gt;</code> → <code>jsx(&quot;b&quot;, { children: &quot;hi&quot; })</code></td>
+</tr>
+<tr>
+<td>내리기(downlevel)</td>
+<td>대상 버전(<code>target</code>)에 없는 문법을 옛 문법으로</td>
+</tr>
+</tbody></table>
+<p><strong>내리기</strong>의 예를 보자. 대상이 옛 버전(ES5)이면 화살표 함수는 일반 함수와 <code>this</code> 를 담은 변수로, 클래스는 생성자 함수와 프로토타입으로, <code>async</code>/<code>await</code> 는 <strong>상태 기계</strong>로 바뀐다.</p>
+<pre><code class="language-ts">async function load() {
+  const r = await fetch(&#39;/a&#39;);
+  return r.json();
+}
+</code></pre>
+<p><code>await</code> 지점마다 함수를 잘라 &quot;지금 몇 번째 단계인가&quot;를 상태 번호로 기억하고, 프라미스가 끝나면 다음 단계부터 다시 들어오는 함수로 바뀐다. 생성기(<code>function*</code>)도 같은 방식이다. 그래서 대상 버전을 낮출수록 출력 JS 가 길고 느려진다. 요즘 브라우저는 대부분 최신 문법을 지원하므로, Next.js 같은 도구는 지원 브라우저 목록(browserslist)에 맞춰 꼭 필요한 것만 내린다.</p>
+<p>새 <strong>함수</strong>(예: <code>Array.prototype.at</code>)는 문법이 아니라서 내리기로 해결되지 않는다. 그것은 실행 중에 없는 함수를 채워 넣는 <strong>폴리필</strong>(polyfill)의 일이다.</p>
+<p>코드 생성은 출력과 함께 <strong>소스맵</strong>을 만든다. 내보낸 JS 의 각 위치가 원본 TS 의 몇 줄 몇 칸인지 적은 표로, AST 노드의 위치 정보에서 나온다.</p>
+<h2>대상이 여럿일 때 — LLVM 과 WebAssembly</h2>
+<p>기계마다 백엔드를 직접 만드는 대신 <strong>LLVM IR</strong> 을 내보내면 LLVM 이 최적화와 여러 CPU 용 코드 생성을 맡는다. Rust·Swift·Clang·Zig 가 이 길을 쓴다. 새 언어를 만드는 사람은 프런트엔드만 만들면 x86·ARM·RISC-V 를 함께 얻는다.</p>
+<p><strong>WebAssembly</strong> 는 브라우저와 서버에서 도는 이식 가능한 명령 집합이다. C·C++·Rust 컴파일러가 <code>.wasm</code> 을 내보내면, 브라우저 엔진이 받아서 검증하고 다시 그 기기의 기계어로 컴파일한다. 즉 Wasm 은 &#39;바이트코드처럼 배포하고 기계어처럼 빠르게&#39; 돌리려는 중간 대상이다. 이미지 처리·음성 처리처럼 계산이 무거운 부분을 JS 대신 Wasm 으로 내보내는 일이 많다.</p>

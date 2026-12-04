@@ -1,0 +1,85 @@
+<h2>왜 마이그레이션 도구인가</h2>
+<p>DB 스키마(표·칸·색인)는 코드와 함께 바뀐다. 손으로 <code>ALTER TABLE</code> 을 치면 개발 DB·운영 DB·다른 사람 PC 의 DB 가 서로 달라지고, 무엇이 언제 바뀌었는지 남지 않는다. <strong>Flyway</strong> 는 스키마 변경을 번호 붙은 SQL 파일로 저장소에 두고, 앱이 시작할 때 아직 적용되지 않은 파일만 차례로 실행한다. 스키마도 코드처럼 git 기록·리뷰·되풀이가 가능해진다.</p>
+<pre><code class="language-text">src/main/resources/db/migration/
+  V1__init.sql
+  V2__add_post_views.sql
+  V3__create_notifications.sql
+</code></pre>
+<p>이름 규칙은 <code>V{버전}__{설명}.sql</code> 이다. <strong>밑줄이 두 개</strong>이고, 버전은 숫자로 비교한다(<code>V10</code> 은 <code>V9</code> 다음, <code>V1.1</code> 처럼 점도 된다). 밑줄을 하나만 쓰거나 확장자를 틀리면 Flyway 가 그 파일을 마이그레이션으로 보지 않아 조용히 건너뛴다.</p>
+<p>Spring Boot 는 Flyway 가 클래스패스에 있으면 시작할 때 자동으로 실행하고, 그 뒤에 JPA 의 <code>ddl-auto=validate</code> 검사가 돈다. 글 쓴 때(2026) 기준 MariaDB·MySQL 은 <code>flyway-mysql</code> 모듈을 따로 넣어야 하고, Spring Boot 4.x 에서는 <code>spring-boot-starter-flyway</code> 스타터로 자동 설정을 켠다.</p>
+<h2>적용 기록과 체크섬</h2>
+<p>Flyway 는 DB 안에 <code>flyway_schema_history</code> 표를 만들어 적용한 파일마다 버전·설명·<strong>체크섬</strong>(파일 내용의 지문)·성공 여부를 적는다.</p>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>시작할 때 Flyway 의 판단</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>새 파일 <code>V4__…</code> 가 있음</td>
+<td>차례로 실행하고 기록</td>
+</tr>
+<tr>
+<td>적용된 <code>V2</code> 파일 내용을 고침</td>
+<td>체크섬이 달라 <strong>검증 실패 → 앱 시작 실패</strong></td>
+</tr>
+<tr>
+<td>적용된 <code>V2</code> 파일을 지움</td>
+<td>기록에 있는데 파일이 없음 → 검증 실패(설정에 따라)</td>
+</tr>
+<tr>
+<td><code>V3</code> 가 적용된 뒤 <code>V2_5</code> 를 새로 추가</td>
+<td>기본(outOfOrder=false)이면 순서 어긋남으로 실패·무시</td>
+</tr>
+</tbody></table>
+<p>그래서 철칙은 <strong>한 번 적용된(특히 운영에 나간) 마이그레이션 파일은 고치지 않는다</strong>이다. 실수를 고치려면 새 파일 <code>V5__fix_…</code> 를 더한다. <code>flyway repair</code> 는 기록의 체크섬을 지금 파일 기준으로 다시 쓰고 실패 기록을 지우는 명령인데, 이미 다른 내용이 실행된 DB 와 파일이 어긋난 채로 덮어 버리므로 원인을 알 때만 쓴다.</p>
+<p>여러 사람(또는 여러 작업)이 동시에 마이그레이션을 만들면 <strong>같은 번호</strong>가 생기기 쉽다. 두 갈래에서 각자 <code>V7__</code> 을 만들고 합치면 Flyway 는 같은 버전 둘을 보고 실패한다. 새 파일을 만들기 직전에 폴더의 최신 번호와 운영 DB 의 <code>flyway_schema_history</code> 를 확인하는 습관이 사고를 막는다.</p>
+<h2>MariaDB 의 DDL 은 되돌려지지 않는다</h2>
+<p>PostgreSQL 은 DDL 도 트랜잭션 안에서 롤백되지만, <strong>MariaDB·MySQL 의 DDL(<code>CREATE</code>·<code>ALTER</code>·<code>DROP</code>)은 실행하자마자 암묵적으로 커밋</strong>된다. 한 파일에 문장이 세 개 있는데 두 번째에서 실패하면 첫 번째는 이미 적용된 채로 남고, Flyway 기록엔 실패로 적힌다.</p>
+<pre><code class="language-sql">-- V6__ledger_items.sql
+ALTER TABLE ledger ADD COLUMN items JSON NULL;          -- 성공, 이미 커밋됨
+CREATE INDEX idx_ledger_member_date ON ledger(member_id, entry_date);
+ALTER TABLE ledgr ADD COLUMN memo VARCHAR(100);         -- 표 이름 오타로 여기서 실패
+</code></pre>
+<p>이때 할 일은 (1) DB 가 어디까지 바뀌었는지 직접 확인하고 (2) 남은 부분을 손으로 맞추거나 되돌린 뒤 (3) 실패 기록을 정리(repair)하고 (4) 파일을 고쳐 다시 실행하는 것이다. 이 수고를 줄이려면 <strong>한 파일에 DDL 은 적게</strong>, 가능하면 <code>IF NOT EXISTS</code>(MariaDB 지원) 처럼 다시 실행해도 안전하게 쓴다. 운영에 내기 전에 <strong>운영과 같은 MariaDB 버전</strong>으로 마이그레이션을 한 번 돌려 본다 — H2 같은 다른 DB 에서 통과했다고 MariaDB 에서 통과하는 것은 아니다.</p>
+<h2>큰 표 바꾸기와 무중단 순서</h2>
+<p>행이 많은 표에 <code>ALTER TABLE</code> 을 하면 표를 다시 쓰는 동안 쓰기가 막히거나 오래 걸릴 수 있다. MariaDB 는 많은 변경을 온라인으로(<code>ALGORITHM=INPLACE</code>·<code>INSTANT</code>, <code>LOCK=NONE</code>) 처리할 수 있으니, 큰 표면 그 옵션을 붙여 <strong>안 되면 바로 실패</strong>하게 해 몰래 표 전체 잠금으로 넘어가는 것을 막는다.</p>
+<p>배포 중에는 <strong>옛 코드와 새 스키마가 잠깐 함께</strong> 돈다(새 앱이 뜨며 마이그레이션 → 옛 앱이 아직 요청 처리). 칸 이름을 바꾸거나 NOT NULL 을 더하는 변경을 한 번에 하면 옛 코드가 깨진다. 그래서 <strong>늘리기 → 옮기기 → 줄이기</strong>(expand-contract) 순서로 나눈다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[&quot;1. 새 칸 추가&lt;br/&gt;(NULL 허용)&quot;] --&gt; B[&quot;2. 코드: 두 칸에 쓰기&lt;br/&gt;옛 데이터 채우기&quot;] --&gt; C[&quot;3. 코드: 새 칸만 읽기&quot;] --&gt; D[&quot;4. 옛 칸 삭제&lt;br/&gt;NOT NULL 걸기&quot;]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>하고 싶은 일</th>
+<th>한 번에 하면</th>
+<th>나눠 하기</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>칸 이름 바꾸기</td>
+<td>옛 코드가 옛 이름을 못 찾음</td>
+<td>새 칸 추가 → 복사 → 코드 전환 → 옛 칸 삭제</td>
+</tr>
+<tr>
+<td>NOT NULL 칸 추가</td>
+<td>옛 코드의 INSERT 가 실패</td>
+<td>NULL 허용·기본값으로 추가 → 채우기 → NOT NULL</td>
+</tr>
+<tr>
+<td>칸 삭제</td>
+<td>옛 코드가 그 칸을 읽다 실패</td>
+<td>코드에서 먼저 안 쓰게 배포 → 다음 마이그레이션에서 삭제</td>
+</tr>
+</tbody></table>
+<p>데이터를 고치는 마이그레이션(<code>UPDATE</code> 수백만 줄)은 한 문장으로 하면 오래 잠그고 되돌림 기록이 커진다. 범위를 나눠 여러 번 하거나, 앱의 예약 작업으로 조금씩 옮긴다.</p>
+<h2>운영에서 지킬 것</h2>
+<ul>
+<li><strong><code>flyway clean</code> 은 스키마의 모든 것을 지운다.</strong> 글 쓴 때 기준 최근 Flyway 는 기본으로 막아 두었다(<code>cleanDisabled=true</code>). 운영에서 절대 풀지 않는다</li>
+<li>이미 데이터가 있는 DB 에 Flyway 를 처음 붙일 때는 <strong>baseline</strong>(지금 상태를 버전 1 로 기록)을 쓰고 그 다음 번호부터 쌓는다</li>
+<li>Flyway 무료판에는 되돌리기(undo) 마이그레이션이 없다. 되돌리기도 <strong>앞으로 가는 새 파일</strong>로 쓴다. 그래서 마이그레이션 전 DB 덤프 백업이 실제 되돌리기 수단이다</li>
+<li>파일이 수십 개 쌓였다고 합치는(squash) 것은 모든 환경의 DB 를 새로 만들 수 있을 때만 가능하다. 운영 DB 가 이미 옛 번호로 기록돼 있으면 합친 파일과 기록이 맞지 않는다</li>
+<li>앱 인스턴스 여럿이 동시에 뜨면 Flyway 는 DB 잠금으로 한쪽만 마이그레이션하게 한다. 그래도 큰 변경은 배포와 따로 한 번만 돌리는 편이 예측하기 쉽다</li>
+<li>스키마는 Flyway 로<strong>만</strong> 바꾼다. 급하다고 운영 DB 에 손으로 칸을 더하면 다음 마이그레이션이 &quot;이미 있다&quot; 로 실패하거나, 새 환경을 만들 때 그 칸이 빠진다</li>
+</ul>

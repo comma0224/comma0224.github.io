@@ -1,0 +1,138 @@
+<h2>InnoDB 의 기본 동작: 읽기는 잠그지 않는다</h2>
+<p>트랜잭션의 성질(ACID)과 격리 수준의 원리는 db 09·10 목차에서 다뤘다. 여기서는 InnoDB 가 실제로 어떻게 동작해서 <strong>어떤 코드가 문제를 일으키는지</strong>를 본다.</p>
+<p>InnoDB 의 기본 격리 수준은 <strong>REPEATABLE READ</strong> 다(글 쓴 때(2026) 기준 MariaDB·MySQL 모두. <code>SELECT @@transaction_isolation;</code> — MariaDB 옛 버전은 <code>@@tx_isolation</code> — 으로 확인한다). 그리고 보통 SELECT 는 <strong>MVCC</strong> 로 처리된다. 바꾸는 중인 행이 있어도 잠금을 기다리지 않고, 되돌리기 기록(undo)에서 내 트랜잭션이 볼 수 있는 옛 버전을 읽는다. 그래서 읽기와 쓰기가 서로 막지 않는다.</p>
+<table>
+<thead>
+<tr>
+<th>문장</th>
+<th>잠금</th>
+<th>보는 데이터</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>SELECT …</code></td>
+<td>없음 (일관된 읽기)</td>
+<td>트랜잭션 스냅숏</td>
+</tr>
+<tr>
+<td><code>SELECT … LOCK IN SHARE MODE</code> (MySQL 8.0 은 <code>FOR SHARE</code>)</td>
+<td>공유 잠금</td>
+<td>최신 커밋 값</td>
+</tr>
+<tr>
+<td><code>SELECT … FOR UPDATE</code></td>
+<td>배타 잠금</td>
+<td>최신 커밋 값</td>
+</tr>
+<tr>
+<td><code>UPDATE</code>·<code>DELETE</code></td>
+<td>배타 잠금</td>
+<td>최신 커밋 값</td>
+</tr>
+<tr>
+<td><code>INSERT</code></td>
+<td>새 행 배타 잠금</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<p>REPEATABLE READ 에서 스냅숏은 트랜잭션의 <strong>첫 일관된 읽기</strong> 때 정해진다. 같은 트랜잭션 안에서 SELECT 를 다시 해도 그 사이 다른 트랜잭션이 커밋한 값은 보이지 않는다. 반면 UPDATE·FOR UPDATE 는 최신 값을 읽으므로, 한 트랜잭션 안에서 SELECT 로 본 값과 UPDATE 가 바꾼 대상이 다를 수 있다. 이 차이 때문에 &quot;읽고, 계산하고, 쓰기&quot; 코드가 틀어진다.</p>
+<h2>잃어버린 갱신과 고치는 세 가지</h2>
+<p>포인트 차감을 이렇게 짜면 문제가 생긴다.</p>
+<pre><code class="language-sql">-- 요청 A, B 가 동시에
+SELECT point FROM members WHERE id = 7;    -- 둘 다 1000 을 읽음
+-- 앱: 1000 - 300 = 700, 1000 - 500 = 500
+UPDATE members SET point = 700 WHERE id = 7;   -- A
+UPDATE members SET point = 500 WHERE id = 7;   -- B — A 의 차감이 사라짐
+</code></pre>
+<p>두 차감 중 하나가 사라진다(잃어버린 갱신). 해결 방법은 세 가지다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>모양</th>
+<th>알맞은 때</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>원자적 UPDATE</td>
+<td><code>UPDATE members SET point = point - 300 WHERE id = 7 AND point &gt;= 300</code></td>
+<td>계산이 단순할 때 — 가장 먼저 고려</td>
+</tr>
+<tr>
+<td>비관적 잠금</td>
+<td><code>SELECT … FOR UPDATE</code> 로 행을 잡고 계산 후 UPDATE</td>
+<td>읽은 값으로 복잡한 판단을 할 때</td>
+</tr>
+<tr>
+<td>낙관적 잠금</td>
+<td><code>UPDATE … SET …, version = version + 1 WHERE id = ? AND version = ?</code> 후 바뀐 행 수 확인</td>
+<td>충돌이 드물고 사용자가 오래 편집할 때</td>
+</tr>
+</tbody></table>
+<p>원자적 UPDATE 는 읽기와 쓰기가 한 문장이라 끼어들 틈이 없다. 조건(<code>point &gt;= 300</code>)까지 넣으면 잔액 확인도 같은 순간에 된다. 바뀐 행 수가 0 이면 잔액 부족으로 처리한다. 낙관적 잠금은 메모장 저장처럼 &quot;남이 먼저 고쳤으면 알려 주기&quot; 에 맞다 — 바뀐 행 수가 0 이면 충돌(409)을 돌려준다.</p>
+<h2>잠금은 인덱스 위에 걸린다</h2>
+<p>InnoDB 는 행 자체가 아니라 <strong>인덱스 레코드</strong>를 잠근다. 그래서 UPDATE·DELETE·FOR UPDATE 의 WHERE 칸에 인덱스가 없으면, 조건을 확인하려고 훑은 <strong>모든 행</strong>이 잠긴다.</p>
+<pre><code class="language-sql">-- coupon_code 에 인덱스가 없으면 표 전체를 훑으며 행마다 잠금
+UPDATE coupons SET used = 1 WHERE coupon_code = &#39;ABC123&#39;;
+</code></pre>
+<p>이 문장이 끝날 때까지 다른 요청은 상관없는 쿠폰도 못 바꾼다. <strong>잠그는 문장의 WHERE 칸에는 인덱스</strong>가 있어야 한다.</p>
+<p>REPEATABLE READ 에서는 범위 조건으로 잠글 때 행뿐 아니라 <strong>행 사이 빈틈(gap)</strong> 도 잠근다. 이것을 갭 잠금, 행 + 앞 빈틈을 넥스트 키 잠금이라 한다. 빈틈을 잠가야 범위 안에 새 행이 끼어드는 것(팬텀)을 막을 수 있기 때문이다. 대신 그 범위에 <strong>INSERT 가 막히고</strong>, 서로 다른 빈틈을 잡은 트랜잭션끼리 데드락이 잘 생긴다. READ COMMITTED 로 내리면 갭 잠금이 대부분 사라져 잠금 범위가 줄지만, 같은 트랜잭션 안에서 다시 읽은 값이 바뀔 수 있다. 어느 쪽이 맞는지는 업무 규칙으로 정한다.</p>
+<h2>데드락</h2>
+<p>데드락은 두 트랜잭션이 서로 상대가 잡은 잠금을 기다리는 상태다.</p>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant A as 트랜잭션 A
+  participant B as 트랜잭션 B
+  A-&gt;&gt;A: 회원 1 행 잠금
+  B-&gt;&gt;B: 회원 2 행 잠금
+  A--&gt;&gt;B: 회원 2 행을 기다림
+  B--&gt;&gt;A: 회원 1 행을 기다림
+  Note over A,B: InnoDB 가 알아채고 한쪽을 되돌림 (오류 1213)
+</code></pre>
+<p>InnoDB 는 데드락을 바로 알아채고 <strong>한쪽 트랜잭션을 되돌린다</strong>(오류 1213, <code>Deadlock found when trying to get lock</code>). 되돌려진 쪽은 처음부터 다시 하면 대개 성공한다. 그래서 데드락은 &quot;없애야 할 버그&quot; 이기 전에 <strong>앱이 다시 시도해야 하는 정상 상황</strong>이다. 다만 자주 나면 원인을 줄인다.</p>
+<ul>
+<li><strong>같은 순서로 잠근다</strong>: 송금이라면 늘 작은 회원 id 부터 잠근다.</li>
+<li><strong>트랜잭션을 짧게</strong>: 잠금을 쥐고 있는 시간이 짧을수록 겹칠 일이 줄어든다.</li>
+<li><strong>WHERE 칸 인덱스</strong>: 훑으며 잠그는 범위를 줄인다.</li>
+<li><strong>갭 잠금을 줄인다</strong>: 범위로 잠그는 문장을 줄이거나 격리 수준을 검토한다.</li>
+</ul>
+<p>마지막 데드락의 내용은 <code>SHOW ENGINE INNODB STATUS</code> 의 <code>LATEST DETECTED DEADLOCK</code> 부분에 두 트랜잭션의 문장과 잠금이 남는다. 데드락이 아니라 그냥 오래 기다리는 경우는 <code>innodb_lock_wait_timeout</code>(기본값은 버전 문서 확인) 뒤에 오류 1205 로 끝난다.</p>
+<h2>트랜잭션을 짧게</h2>
+<p>긴 트랜잭션은 잠금을 오래 쥐고, 되돌리기 기록을 지우지 못하게 해 DB 전체를 무겁게 한다. 앱 코드에서 흔한 실수는 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>실수</th>
+<th>결과</th>
+<th>고침</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>트랜잭션 안에서 외부 API(결제·메일) 호출</td>
+<td>응답 기다리는 동안 잠금 유지</td>
+<td>바깥에서 부르고 DB 작업만 묶는다</td>
+</tr>
+<tr>
+<td>대량 UPDATE 를 한 트랜잭션으로</td>
+<td>수백만 행 잠금·되돌리기 기록 폭증</td>
+<td>나눠서 커밋(11 목차)</td>
+</tr>
+<tr>
+<td>사용자 입력을 기다리는 동안 트랜잭션 열어 둠</td>
+<td>사람 속도로 잠금</td>
+<td>낙관적 잠금</td>
+</tr>
+<tr>
+<td>커밋을 잊은 연결(autocommit=0)</td>
+<td>끝나지 않는 트랜잭션</td>
+<td>풀·프레임워크가 끝내게</td>
+</tr>
+</tbody></table>
+<p>Spring 의 <code>@Transactional</code> 메서드 안에서 다른 서버를 부르면, 그 응답이 10초 걸릴 때 그 행 잠금도 10초 유지된다. 오래 열린 트랜잭션은 <code>information_schema.INNODB_TRX</code> 에서 시작 시각(<code>trx_started</code>)으로 찾는다.</p>
+<h2>작업 큐와 중복 막기</h2>
+<p>여러 일꾼이 &quot;아직 처리 안 된 작업&quot; 을 하나씩 가져가는 큐를 DB 표로 만들 때, 그냥 <code>FOR UPDATE</code> 로 고르면 모든 일꾼이 같은 첫 행을 기다리며 줄을 선다. <code>SKIP LOCKED</code> 를 붙이면 이미 잠긴 행은 건너뛰고 다음 행을 잡는다(MariaDB 10.6·MySQL 8.0 부터).</p>
+<pre><code class="language-sql">START TRANSACTION;
+SELECT id FROM jobs WHERE status = &#39;QUEUED&#39; ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;
+UPDATE jobs SET status = &#39;RUNNING&#39; WHERE id = ?;
+COMMIT;
+</code></pre>
+<p>&quot;없으면 넣기&quot; 는 확인 후 INSERT 로 짜면 동시에 두 요청이 모두 &#39;없음&#39; 을 보고 둘 다 넣는다. UNIQUE 를 두고 <code>INSERT IGNORE</code>(겹치면 무시)나 <code>INSERT … ON DUPLICATE KEY UPDATE</code>(겹치면 갱신)로 한 문장에 맡기거나, 그냥 INSERT 한 뒤 중복 키 오류(1062)를 잡아 처리한다. 이 둘은 DB 가 넣는 순간 검사하므로 틈이 없다.</p>

@@ -1,0 +1,216 @@
+<h2>리버스 프록시가 하는 일</h2>
+<p><strong>리버스 프록시</strong>(reverse proxy)는 사용자 요청을 먼저 받아 뒤쪽 서버(백엔드·프론트엔드)에 넘겨 주는 서버다. 사용자는 프록시 하나만 보고, 뒤에 서버가 몇 개 있는지 모른다. 프로토콜 동작(HTTP 헤더·TLS 핸드셰이크)은 네트워크 과목에서 다뤘으므로, 여기서는 nginx 설정 파일을 직접 쓰고 운영하는 관점에서 본다.</p>
+<p>한 대짜리 서비스에서도 프록시를 두는 이유는 여러 가지다.</p>
+<table>
+<thead>
+<tr>
+<th>역할</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>하나의 입구</td>
+<td>443 포트 하나로 받아 주소(<code>/api</code>, <code>/</code>)에 따라 다른 컨테이너로 나눈다</td>
+</tr>
+<tr>
+<td>TLS 종료</td>
+<td>HTTPS 암호화를 프록시에서 풀고, 뒤쪽은 내부 네트워크에서 평문 HTTP 로 받는다</td>
+</tr>
+<tr>
+<td>정적 파일</td>
+<td>그림·JS 파일을 앱을 거치지 않고 직접 빠르게 보낸다</td>
+</tr>
+<tr>
+<td>보호</td>
+<td>요청 크기 제한, 시간 제한, 접속 수·요청 수 제한, 보안 헤더</td>
+</tr>
+<tr>
+<td>압축·캐시</td>
+<td>gzip 압축, 응답 캐시</td>
+</tr>
+<tr>
+<td>무중단 교체</td>
+<td>뒤쪽 서버를 바꿔 끼우는 동안 입구는 그대로(11 목차)</td>
+</tr>
+</tbody></table>
+<h2>nginx 설정의 뼈대</h2>
+<p>nginx 설정은 <strong>블록</strong>이 겹겹이 들어 있는 모양이다. <code>http</code> 안에 <code>server</code>(사이트 하나), 그 안에 <code>location</code>(주소 규칙)이 있다.</p>
+<pre><code class="language-nginx">upstream backend {
+    server backend:8080;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name example.com;
+
+    ssl_certificate     /etc/nginx/certs/fullchain.pem;
+    ssl_certificate_key /etc/nginx/certs/privkey.pem;
+
+    client_max_body_size 10m;
+
+    location /api/ {
+        proxy_pass http://backend/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    location / {
+        proxy_pass http://frontend:3000;
+    }
+}
+
+server {
+    listen 80;
+    server_name example.com;
+    return 301 https://$host$request_uri;
+}
+</code></pre>
+<p><strong>location 고르는 규칙</strong>: 일반 접두사 location 중에서는 <strong>가장 길게 맞는 것</strong>이 이긴다. <code>/api/users</code> 요청은 <code>/</code> 와 <code>/api/</code> 둘 다 맞지만 더 긴 <code>/api/</code> 가 고른다. 다만 정규식 location(<code>~</code>)이 하나라도 맞으면 가장 긴 접두사보다 정규식이 우선하므로(접두사에 <code>^~</code> 를 붙이면 예외) 섞어 쓸 때 주의한다.</p>
+<p><strong>proxy_pass 끝의 슬래시</strong>는 흔한 함정이다.</p>
+<table>
+<thead>
+<tr>
+<th>설정</th>
+<th><code>/api/users</code> 요청이 넘어가는 주소</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>location /api/ { proxy_pass http://backend; }</code></td>
+<td><code>/api/users</code> (주소 그대로)</td>
+</tr>
+<tr>
+<td><code>location /api/ { proxy_pass http://backend/; }</code></td>
+<td><code>/users</code> (location 부분을 떼고)</td>
+</tr>
+</tbody></table>
+<p>백엔드 컨트롤러가 <code>/api</code> 없이 <code>/users</code> 로 되어 있으면 뒤의 방식, <code>/api/users</code> 로 되어 있으면 앞의 방식을 쓴다. 한 글자 차이로 404 가 난다.</p>
+<h2>프록시 뒤에서 잃어버리는 정보</h2>
+<p>프록시를 거치면 백엔드가 보는 접속 주소는 사용자 IP 가 아니라 <strong>프록시의 IP</strong> 다. 또 사용자는 HTTPS 로 왔지만 백엔드는 프록시에게 HTTP 로 받는다. 그래서 프록시가 원래 정보를 헤더에 담아 넘긴다.</p>
+<table>
+<thead>
+<tr>
+<th>헤더</th>
+<th>담는 것</th>
+<th>안 넘기면</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Host</code></td>
+<td>사용자가 친 도메인</td>
+<td>백엔드가 만드는 링크·리다이렉트 주소가 <code>backend:8080</code> 이 됨</td>
+</tr>
+<tr>
+<td><code>X-Forwarded-For</code> / <code>X-Real-IP</code></td>
+<td>사용자 IP</td>
+<td>로그·횟수 제한이 모두 프록시 IP 하나로 잡힘</td>
+</tr>
+<tr>
+<td><code>X-Forwarded-Proto</code></td>
+<td>원래 https 였는지</td>
+<td>리다이렉트가 http 로 가고, Secure 쿠키 판단이 틀림</td>
+</tr>
+</tbody></table>
+<p>백엔드는 이 헤더를 <strong>믿을 수 있는 프록시에서 온 것만</strong> 믿어야 한다. 프록시를 거치지 않고 백엔드에 직접 닿을 수 있으면 누구나 <code>X-Forwarded-For: 1.2.3.4</code> 를 적어 IP 를 속일 수 있다. Spring Boot 는 <code>server.forward-headers-strategy</code> 설정으로 이 헤더를 읽고, 백엔드 포트를 밖에 열지 않는 것이 기본 방어다. CDN 이나 터널 뒤라면 사용자 IP 는 그쪽이 붙인 헤더(예: CDN 전용 헤더)에 있으므로, nginx 의 <code>real_ip</code> 설정으로 믿을 주소 범위를 지정해 진짜 IP 를 꺼낸다.</p>
+<h2>시간 제한·크기 제한·오류 코드</h2>
+<table>
+<thead>
+<tr>
+<th>설정</th>
+<th>기본</th>
+<th>넘으면</th>
+<th>언제 바꾸나</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>client_max_body_size</code></td>
+<td>1m</td>
+<td>413 Payload Too Large</td>
+<td>파일 올리기 경로만 크게</td>
+</tr>
+<tr>
+<td><code>proxy_read_timeout</code></td>
+<td>60s</td>
+<td>504 Gateway Timeout</td>
+<td>오래 걸리는 내보내기·SSE 경로만 길게</td>
+</tr>
+<tr>
+<td><code>proxy_connect_timeout</code></td>
+<td>60s</td>
+<td>502/504</td>
+<td>보통 짧게 두어 빨리 실패</td>
+</tr>
+</tbody></table>
+<p>프록시가 돌려주는 오류 코드로 어디가 문제인지 짐작할 수 있다.</p>
+<table>
+<thead>
+<tr>
+<th>코드</th>
+<th>프록시 입장의 뜻</th>
+<th>먼저 볼 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>502 Bad Gateway</td>
+<td>뒤쪽에 연결했는데 거절되거나 응답이 깨짐</td>
+<td>백엔드 컨테이너가 죽었나, 재시작 중인가, 포트·이름이 맞나</td>
+</tr>
+<tr>
+<td>504 Gateway Timeout</td>
+<td>뒤쪽이 시간 안에 답하지 않음</td>
+<td>느린 쿼리, 외부 API 대기, 스레드 고갈</td>
+</tr>
+<tr>
+<td>413</td>
+<td>요청 본문이 너무 큼</td>
+<td>client_max_body_size</td>
+</tr>
+<tr>
+<td>499</td>
+<td>응답 전에 사용자가 연결을 끊음(nginx 로그 전용)</td>
+<td>응답이 너무 느려 사용자가 떠남</td>
+</tr>
+</tbody></table>
+<p>nginx 는 시작할 때 <code>upstream</code> 의 이름(<code>backend</code>)을 한 번만 IP 로 바꿔 기억한다. 백엔드 컨테이너가 다시 만들어져 IP 가 바뀌면 nginx 는 옛 IP 로 계속 보내 502 가 날 수 있다. nginx 를 reload 하거나, Docker 내부 DNS(<code>resolver 127.0.0.11</code>)와 변수를 쓰는 proxy_pass 로 요청 때마다 이름을 다시 찾게 한다.</p>
+<h2>TLS 인증서 운영</h2>
+<p>HTTPS 에는 <strong>인증서</strong>가 필요하다. 인증서 파일(<code>fullchain.pem</code> — 내 인증서 + 중간 인증서)과 <strong>개인 키</strong>(<code>privkey.pem</code>)를 nginx 에 지정한다. 중간 인증서를 빠뜨리면 데스크톱 브라우저에서는 되는데 일부 휴대폰·프로그램에서 &quot;신뢰할 수 없는 인증서&quot; 오류가 난다.</p>
+<table>
+<thead>
+<tr>
+<th>인증서 출처</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Let&#39;s Encrypt 같은 무료 자동 발급(ACME)</td>
+<td>유효 기간이 90일로 짧아 <strong>자동 갱신</strong>이 필수</td>
+</tr>
+<tr>
+<td>CDN·터널이 발급하는 인증서</td>
+<td>사용자 ↔ CDN 구간은 CDN 이 관리, CDN ↔ 내 서버 구간은 따로 정함(05)</td>
+</tr>
+<tr>
+<td>유료 인증서</td>
+<td>기간이 길지만 갱신을 잊기 쉬움</td>
+</tr>
+</tbody></table>
+<p>인증서 만료는 운영에서 가장 흔하고 부끄러운 장애다. 자동 갱신을 걸어 두고, 갱신 뒤에는 nginx 가 새 파일을 읽도록 reload 까지 해야 한다. 갱신 작업이 조용히 실패하는 경우가 있으므로 <strong>만료 며칠 전 알림</strong>을 따로 둔다.</p>
+<p>개인 키는 비밀이다. 저장소에 넣지 않고, 파일 권한을 좁히고(600), 유출이 의심되면 인증서를 폐기하고 새 키로 다시 발급한다.</p>
+<p>HTTP(80)로 온 요청은 HTTPS 로 301 리다이렉트하고, 확신이 서면 <strong>HSTS</strong>(<code>Strict-Transport-Security</code> 헤더)로 브라우저가 이 도메인은 앞으로 HTTPS 로만 오게 한다. HSTS 는 한 번 보내면 브라우저가 기간 동안 기억하므로, 처음에는 짧은 기간으로 시작한다.</p>
+<h2>설정을 바꾸는 안전한 순서</h2>
+<p>nginx 는 모든 요청이 지나는 입구라서 설정 오타 하나가 사이트 전체 장애가 된다.</p>
+<pre><code class="language-bash">docker compose exec nginx nginx -t
+docker compose exec nginx nginx -s reload
+</code></pre>
+<p><code>nginx -t</code> 는 설정 문법과 파일 경로(인증서 등)를 검사만 한다. 통과하면 <code>nginx -s reload</code> 로 다시 읽게 한다. reload 는 새 설정으로 새 작업 프로세스를 띄우고, 옛 프로세스는 처리 중인 요청을 마친 뒤 끝나므로 <strong>연결이 끊기지 않는다.</strong> 설정이 틀렸으면 reload 는 실패하고 옛 설정으로 계속 돈다. 반면 restart 는 프로세스를 내렸다 올리므로 그 사이 요청이 실패하고, 설정이 틀렸다면 아예 뜨지 않는다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[설정 파일 수정] --&gt; B{nginx -t}
+  B -- 실패 --&gt; A
+  B -- 통과 --&gt; C[nginx -s reload]
+  C --&gt; D[curl 로 주요 주소 확인]
+  D --&gt; E[오류 로그 확인]
+</code></pre>
+<p>설정 파일은 저장소에 두고 바인드 마운트(읽기 전용)로 붙인다. 서버에서 직접 고치지 말고 저장소에서 고쳐 반영해야 기록이 남는다.</p>

@@ -1,0 +1,313 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 Q-Net 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>데이터베이스와 스키마 3단계</h2>
+<p><strong>데이터베이스</strong>는 여러 사용자가 함께 쓰려고 통합해 저장한 운영 데이터의 모임이다. 정의에 들어가는 네 낱말 — <strong>통합된</strong>(중복 최소화), <strong>저장된</strong>(저장 매체에), <strong>운영</strong>(조직의 업무에 필요한), <strong>공용</strong>(여럿이 함께) 데이터 — 을 기억해 둔다. 원리는 db 과목에서 자세히 다뤘다.</p>
+<p><strong>DBMS</strong> 의 필수 기능은 세 가지다.</p>
+<table>
+<thead>
+<tr>
+<th>기능</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>정의(Definition)</td>
+<td>데이터 구조·형식·제약을 정함</td>
+</tr>
+<tr>
+<td>조작(Manipulation)</td>
+<td>검색·삽입·수정·삭제</td>
+</tr>
+<tr>
+<td>제어(Control)</td>
+<td>무결성·보안·권한·동시성(병행) 제어</td>
+</tr>
+</tbody></table>
+<p><strong>스키마</strong>는 데이터베이스의 구조와 제약을 기술한 것으로, 관점에 따라 3단계로 나눈다.</p>
+<table>
+<thead>
+<tr>
+<th>스키마</th>
+<th>관점</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>외부 스키마</td>
+<td>사용자·응용 프로그램</td>
+<td>각자가 보는 부분(서브 스키마, 뷰). 여러 개</td>
+</tr>
+<tr>
+<td>개념 스키마</td>
+<td>조직 전체</td>
+<td>모든 데이터와 관계·제약·권한을 통합한 논리 구조. 하나</td>
+</tr>
+<tr>
+<td>내부 스키마</td>
+<td>저장 장치</td>
+<td>레코드 형식·인덱스·물리적 저장 방식</td>
+</tr>
+</tbody></table>
+<p>3단계로 나누는 목적은 <strong>데이터 독립성</strong>이다. 개념 스키마가 바뀌어도 외부 스키마(응용 프로그램)는 그대로인 것이 <strong>논리적 독립성</strong>, 내부 스키마(저장 방식)가 바뀌어도 개념 스키마가 그대로인 것이 <strong>물리적 독립성</strong>이다. 스키마 정보를 담은 시스템용 데이터베이스는 <strong>데이터 사전</strong>(시스템 카탈로그)이라 하며, 사용자는 검색만 할 수 있고 DBMS 가 스스로 갱신한다.</p>
+<p>데이터 언어는 <strong>DDL</strong>(정의 — CREATE·ALTER·DROP), <strong>DML</strong>(조작 — SELECT·INSERT·UPDATE·DELETE), <strong>DCL</strong>(제어 — GRANT·REVOKE·COMMIT·ROLLBACK)로 나눈다. SQL 문법은 06 목차에서 본다.</p>
+<h2>데이터베이스 설계 단계와 E-R 모델</h2>
+<p>설계 순서는 <strong>요구 조건 분석 → 개념적 설계 → 논리적 설계 → 물리적 설계 → 구현</strong> 이다.</p>
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>하는 일</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>개념적 설계</td>
+<td>DBMS 와 무관하게 현실 세계를 추상화</td>
+<td>E-R 다이어그램, 트랜잭션 모델링</td>
+</tr>
+<tr>
+<td>논리적 설계</td>
+<td>특정 데이터 모델(관계형 등)에 맞게 변환, 정규화</td>
+<td>테이블·속성·키(논리 스키마)</td>
+</tr>
+<tr>
+<td>물리적 설계</td>
+<td>특정 DBMS 의 저장 구조·접근 경로 결정</td>
+<td>인덱스, 레코드 형식, 파티션, 저장 공간</td>
+</tr>
+</tbody></table>
+<p><strong>E-R 모델</strong>(개체-관계 모델, 피터 첸 제안)의 기호는 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>기호</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>사각형</td>
+<td>개체(Entity)</td>
+</tr>
+<tr>
+<td>마름모</td>
+<td>관계(Relationship)</td>
+</tr>
+<tr>
+<td>타원</td>
+<td>속성(Attribute)</td>
+</tr>
+<tr>
+<td>밑줄 친 타원</td>
+<td>기본키 속성</td>
+</tr>
+<tr>
+<td>이중 타원</td>
+<td>다중값 속성</td>
+</tr>
+<tr>
+<td>이중 사각형</td>
+<td>약한 개체</td>
+</tr>
+<tr>
+<td>선</td>
+<td>개체와 속성·관계를 연결</td>
+</tr>
+</tbody></table>
+<p>관계의 대응 수(카디널리티 비율)는 1:1, 1:N, N:M 이다. 회원 한 명이 여러 글을 쓰면 회원과 글은 1:N 이다.</p>
+<h2>관계 데이터 모델의 용어와 키</h2>
+<p>관계형 데이터베이스에서 테이블을 <strong>릴레이션</strong>이라 한다.</p>
+<table>
+<thead>
+<tr>
+<th>용어</th>
+<th>뜻</th>
+<th>테이블로 보면</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>튜플(Tuple)</td>
+<td>릴레이션의 한 행</td>
+<td>행(레코드)</td>
+</tr>
+<tr>
+<td>속성(Attribute)</td>
+<td>릴레이션의 한 열</td>
+<td>열(필드)</td>
+</tr>
+<tr>
+<td>도메인(Domain)</td>
+<td>한 속성이 가질 수 있는 원자값의 집합</td>
+<td>열의 허용 값 범위</td>
+</tr>
+<tr>
+<td>차수(Degree)</td>
+<td><strong>속성의 수</strong></td>
+<td>열 개수</td>
+</tr>
+<tr>
+<td>카디널리티(Cardinality)</td>
+<td><strong>튜플의 수</strong></td>
+<td>행 개수</td>
+</tr>
+</tbody></table>
+<p>릴레이션의 특징: 튜플은 모두 다르다(중복 없음), 튜플 사이에 순서가 없다, 속성 사이에도 순서가 없다, 속성값은 <strong>원자값</strong>(더 쪼갤 수 없는 값)이다.</p>
+<p><strong>키</strong>는 튜플을 구별하는 속성(들)이다.</p>
+<table>
+<thead>
+<tr>
+<th>키</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>슈퍼키</td>
+<td>튜플을 유일하게 구별하는 속성 집합(<strong>유일성</strong>만 만족)</td>
+</tr>
+<tr>
+<td>후보키</td>
+<td>유일성과 <strong>최소성</strong>을 모두 만족하는 키</td>
+</tr>
+<tr>
+<td>기본키</td>
+<td>후보키 중 고른 대표 키. NULL 불가, 중복 불가</td>
+</tr>
+<tr>
+<td>대체키</td>
+<td>기본키로 고르고 남은 후보키</td>
+</tr>
+<tr>
+<td>외래키</td>
+<td>다른 릴레이션의 기본키를 참조하는 속성</td>
+</tr>
+</tbody></table>
+<p>예를 들어 회원 릴레이션(회원번호, 이메일, 닉네임, 가입일)에서 회원번호·이메일·닉네임이 각각 유일하다면 셋 다 후보키이고, 회원번호를 기본키로 고르면 이메일·닉네임은 대체키다. {회원번호, 가입일} 은 유일하지만 가입일이 없어도 구별되므로 최소성이 없어 슈퍼키일 뿐 후보키가 아니다.</p>
+<p><strong>무결성 제약 조건</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>무결성</th>
+<th>규칙</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>개체 무결성</td>
+<td>기본키는 NULL 이거나 중복될 수 없다</td>
+</tr>
+<tr>
+<td>참조 무결성</td>
+<td>외래키 값은 참조하는 릴레이션의 기본키 값이거나 NULL 이어야 한다</td>
+</tr>
+<tr>
+<td>도메인 무결성</td>
+<td>속성값은 정의된 도메인의 값이어야 한다</td>
+</tr>
+</tbody></table>
+<h2>관계 대수와 관계 해석</h2>
+<p><strong>관계 대수</strong>는 원하는 결과를 얻기 위한 <strong>절차</strong>를 연산자로 나타내는 절차적 언어다. <strong>관계 해석</strong>은 원하는 결과가 <strong>무엇인지</strong>만 정의하는 비절차적 언어(술어 해석 기반, 튜플 관계 해석·도메인 관계 해석)이며, 둘은 표현 능력이 같다.</p>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>연산</th>
+<th>기호</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>순수 관계</td>
+<td>Select</td>
+<td>σ</td>
+<td>조건에 맞는 <strong>행</strong>을 고름(수평 연산)</td>
+</tr>
+<tr>
+<td></td>
+<td>Project</td>
+<td>π</td>
+<td>원하는 <strong>열</strong>을 고름(수직 연산), 중복 제거</td>
+</tr>
+<tr>
+<td></td>
+<td>Join</td>
+<td>⋈</td>
+<td>공통 속성으로 두 릴레이션을 합침</td>
+</tr>
+<tr>
+<td></td>
+<td>Division</td>
+<td>÷</td>
+<td>나누는 릴레이션의 모든 값과 관련된 튜플만</td>
+</tr>
+<tr>
+<td>일반 집합</td>
+<td>합집합 · 교집합 · 차집합</td>
+<td>∪ ∩ −</td>
+<td>합병 가능해야(속성 수·도메인 같아야)</td>
+</tr>
+<tr>
+<td></td>
+<td>교차곱</td>
+<td>×</td>
+<td>모든 조합. 차수는 더하고 카디널리티는 곱함</td>
+</tr>
+</tbody></table>
+<p>교차곱은 차수 3·카디널리티 4 인 릴레이션과 차수 2·카디널리티 5 인 릴레이션을 곱하면 차수 5, 카디널리티 20 이 된다. <code>σ 등급=&#39;VIP&#39;(회원)</code> 은 등급이 VIP 인 행만, <code>π 이메일(회원)</code> 은 이메일 열만 남긴다.</p>
+<h2>이상 현상과 정규화</h2>
+<p>중복이 많은 테이블에서는 <strong>이상</strong>(Anomaly)이 생긴다.</p>
+<table>
+<thead>
+<tr>
+<th>이상</th>
+<th>예(수강 테이블: 학번, 이름, 과목, 담당 교수)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>삽입 이상</td>
+<td>수강 과목이 없는 새 학생을 넣을 수 없음(원하지 않는 값까지 넣어야 함)</td>
+</tr>
+<tr>
+<td>삭제 이상</td>
+<td>마지막 수강 기록을 지우면 교수 정보까지 사라짐(연쇄 삭제)</td>
+</tr>
+<tr>
+<td>갱신 이상</td>
+<td>교수 이름이 여러 행에 있어 일부만 바뀌면 불일치</td>
+</tr>
+</tbody></table>
+<p><strong>함수 종속</strong> X → Y 는 &quot;X 값이 정해지면 Y 값이 하나로 정해진다&quot;는 뜻이다(X 결정자, Y 종속자). <strong>정규화</strong>는 함수 종속을 이용해 테이블을 나눠 이상을 없애는 과정이다.</p>
+<table>
+<thead>
+<tr>
+<th>정규형</th>
+<th>조건</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1NF</td>
+<td>모든 속성값이 <strong>원자값</strong></td>
+</tr>
+<tr>
+<td>2NF</td>
+<td>1NF + <strong>부분 함수 종속 제거</strong>(기본키 일부에만 종속된 속성 없음) — 완전 함수 종속</td>
+</tr>
+<tr>
+<td>3NF</td>
+<td>2NF + <strong>이행 함수 종속 제거</strong>(A→B, B→C 이면서 A→C 인 것 없음)</td>
+</tr>
+<tr>
+<td>BCNF</td>
+<td>3NF + <strong>모든 결정자가 후보키</strong></td>
+</tr>
+<tr>
+<td>4NF</td>
+<td>BCNF + <strong>다치 종속 제거</strong></td>
+</tr>
+<tr>
+<td>5NF</td>
+<td>4NF + <strong>조인 종속</strong>이 후보키를 통해서만 성립</td>
+</tr>
+</tbody></table>
+<p>외우는 법: &quot;<strong>도부이결다조</strong>&quot; — 도메인 원자값, 부분 종속 제거, 이행 종속 제거, 결정자 후보키, 다치 종속 제거, 조인 종속 이용.</p>
+<p>예를 들어 (학번, 과목코드) 가 기본키인 테이블에 학생 이름이 있으면, 이름은 학번만으로 정해지므로 부분 종속이다 → 2NF 위반. 학번 → 학과, 학과 → 학과장 이 있으면 학과장은 학번에 이행 종속이다 → 3NF 위반.</p>
+<p>정규화는 이상을 없애는 대신 조인이 늘어 조회가 느려질 수 있다. 그래서 성능을 위해 일부러 중복을 허용하는 <strong>반정규화</strong>(역정규화)를 한다 — 테이블 합치기·나누기(수평·수직 분할), 중복 칼럼 추가, 파생 칼럼(합계 등) 추가, 이력 테이블 추가 등. 반정규화는 데이터 무결성을 해칠 수 있으므로 꼭 필요한 곳만 한다.</p>
+<p>물리적 설계에서는 <strong>인덱스</strong>(검색 속도를 높이는 키-위치 구조, 주로 B-트리 계열. 갱신이 잦은 칼럼에는 부담), <strong>뷰</strong>(가상 테이블), <strong>파티션</strong>(큰 테이블을 범위·목록·해시 기준으로 나눔), <strong>클러스터</strong>(같이 조회되는 데이터를 물리적으로 가까이 저장)를 정한다.</p>

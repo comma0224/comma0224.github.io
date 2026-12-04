@@ -1,0 +1,186 @@
+<h2>정규식은 무엇을 하는가</h2>
+<p>정규식(regular expression, 줄여서 regex)은 <strong>글자 패턴을 적는 작은 언어</strong>다. &quot;숫자가 하나 이상 이어진 것&quot;, &quot;줄 처음에 오는 ERROR&quot; 처럼 말로 하면 긴 조건을 몇 글자로 적는다. 웹 서비스를 만들면 정규식을 쓰는 자리가 꽤 많다.</p>
+<table>
+<thead>
+<tr>
+<th>하는 일</th>
+<th>예</th>
+<th>쓰는 함수(JavaScript · Python)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>맞는지 보기(검증)</td>
+<td>아이디가 영문·숫자 4…16자인가</td>
+<td><code>re.test(s)</code> · <code>re.fullmatch(p, s)</code></td>
+</tr>
+<tr>
+<td>찾기</td>
+<td>글에서 주소(URL)를 모두 뽑기</td>
+<td><code>s.match(/…/g)</code> · <code>re.findall(p, s)</code></td>
+</tr>
+<tr>
+<td>바꾸기</td>
+<td>전화번호 가운데 자리를 <code>****</code> 로</td>
+<td><code>s.replace(/…/g, …)</code> · <code>re.sub(p, r, s)</code></td>
+</tr>
+<tr>
+<td>나누기</td>
+<td>쉼표나 공백으로 자르기</td>
+<td><code>s.split(/…/)</code> · <code>re.split(p, s)</code></td>
+</tr>
+</tbody></table>
+<p>리눅스의 <code>grep</code>·<code>sed</code>·<code>awk</code> 도 정규식을 쓴다(linux 05 목차에서 기본 사용법을 다뤘다). 이론 쪽에서 정규식이 유한 오토마타와 같은 힘을 가진다는 이야기는 compiler 02 목차에 있다. 이 과목은 그 사이, <strong>실제로 정규식을 써서 일을 끝내는 법</strong>을 다룬다.</p>
+<h2>보통 글자와 메타 문자</h2>
+<p>정규식의 대부분 글자는 자기 자신과 맞는다. <code>cat</code> 은 글 속 <code>cat</code> 세 글자와 맞는다. 몇몇 글자만 특별한 뜻을 가지는데, 이를 <strong>메타 문자</strong>라 한다.</p>
+<table>
+<thead>
+<tr>
+<th>메타 문자</th>
+<th>뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>.</code></td>
+<td>줄바꿈을 뺀 아무 글자 하나</td>
+<td><code>a.c</code> → abc, a-c</td>
+</tr>
+<tr>
+<td><code>^</code> <code>$</code></td>
+<td>처음 · 끝 (앵커 — 글자를 먹지 않는 자리)</td>
+<td><code>^ERROR</code></td>
+</tr>
+<tr>
+<td><code>*</code> <code>+</code> <code>?</code></td>
+<td>앞 것이 0번 이상 · 1번 이상 · 0 또는 1번</td>
+<td><code>colou?r</code> → color, colour</td>
+</tr>
+<tr>
+<td><code>{m,n}</code></td>
+<td>앞 것이 m…n 번</td>
+<td><code>\d{3,4}</code></td>
+</tr>
+<tr>
+<td><code>[ ]</code></td>
+<td>글자 집합 중 하나</td>
+<td><code>gr[ae]y</code> → gray, grey</td>
+</tr>
+<tr>
+<td><code>( )</code></td>
+<td>묶기(그룹)</td>
+<td><code>(ab)+</code></td>
+</tr>
+<tr>
+<td><code>|</code></td>
+<td>또는(대안)</td>
+<td><code>cat|dog</code></td>
+</tr>
+<tr>
+<td><code>\</code></td>
+<td>다음 글자의 특별한 뜻을 없애거나 더함</td>
+<td><code>\.</code> · <code>\d</code></td>
+</tr>
+</tbody></table>
+<p>메타 문자 자체를 찾으려면 앞에 <code>\</code> 를 붙인다. 점 하나를 찾으려면 <code>\.</code>, 더하기는 <code>\+</code>, 달러는 <code>\$</code> 다. 흔한 실수는 <code>1+1</code> 을 그대로 찾는 것이다. 이 정규식은 &quot;1 이 한 번 이상, 그다음 1&quot; 이라서 글자 <code>1+1</code> 과는 맞지 않는다.</p>
+<pre><code class="language-js">&#39;a.b.c&#39;.replace(/./g, &#39;-&#39;)    // &#39;-----&#39;  점이 아무 글자라 다섯 글자 모두 바뀜
+&#39;a.b.c&#39;.replace(/\./g, &#39;-&#39;)   // &#39;a-b-c&#39;  점만 바뀜
+&#39;1+1=2&#39;.match(/1+1/)          // null
+&#39;1+1=2&#39;.match(/1\+1/)[0]      // &#39;1+1&#39;
+</code></pre>
+<p>JavaScript 의 <code>replace(&#39;.&#39;, &#39;-&#39;)</code> 처럼 <strong>문자열을 넘기면 정규식이 아니라 글자 그대로</strong> 찾고, 첫 하나만 바꾼다. 정규식이 필요 없으면 이쪽이 더 안전하다.</p>
+<h2>어디서 맞는가 — 왼쪽부터, 처음 맞는 곳</h2>
+<p>정규식 엔진은 글의 <strong>왼쪽부터 한 자리씩</strong> 맞춰 보고, 처음 맞는 자리에서 멈춘다. 그 자리에서는 정규식을 왼쪽부터 시도하며, 대안 <code>|</code> 은 <strong>왼쪽 대안을 먼저</strong> 해 본다(JavaScript·Python·Java·PCRE 같은 백트래킹 엔진 기준).</p>
+<pre><code class="language-python">import re
+re.findall(r&#39;a|ab&#39;, &#39;aab&#39;)   # [&#39;a&#39;, &#39;a&#39;]   왼쪽 대안 a 가 먼저 맞아 ab 는 기회가 없다
+re.findall(r&#39;ab|a&#39;, &#39;aab&#39;)   # [&#39;a&#39;, &#39;ab&#39;]
+</code></pre>
+<pre><code class="language-mermaid">flowchart LR
+  A[글 처음 자리] --&gt; B{이 자리에서 정규식이 맞나}
+  B -- 맞음 --&gt; C[이 자리의 결과로 끝]
+  B -- 안 맞음 --&gt; D[한 글자 오른쪽으로]
+  D --&gt; B
+</code></pre>
+<p>그래서 <code>cat|category</code> 로 <code>category</code> 를 찾으면 <code>cat</code> 만 잡힌다. 긴 쪽을 원하면 긴 대안을 앞에 두거나 <code>cat(egory)?</code> 로 쓴다. 참고로 grep 같은 POSIX 도구는 같은 시작점에서 <strong>가장 긴 것</strong>을 고른다(05 목차).</p>
+<h2>부분 일치와 전체 일치</h2>
+<p>&quot;맞는다&quot; 에는 두 가지가 있다. 글 <strong>어딘가에</strong> 맞는 부분이 있는가(부분 일치)와, 글 <strong>전체가</strong> 패턴과 맞는가(전체 일치)다. 검증에 부분 일치를 쓰면 <code>abc123def</code> 도 &quot;숫자가 있다&quot; 로 통과한다.</p>
+<table>
+<thead>
+<tr>
+<th>언어</th>
+<th>부분 일치</th>
+<th>처음부터</th>
+<th>전체 일치</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>JavaScript</td>
+<td><code>/\d+/.test(s)</code></td>
+<td>—</td>
+<td><code>/^\d+$/.test(s)</code></td>
+</tr>
+<tr>
+<td>Python</td>
+<td><code>re.search(p, s)</code></td>
+<td><code>re.match(p, s)</code></td>
+<td><code>re.fullmatch(p, s)</code></td>
+</tr>
+<tr>
+<td>Java</td>
+<td><code>m.find()</code></td>
+<td><code>m.lookingAt()</code></td>
+<td><code>s.matches(p)</code> · <code>m.matches()</code></td>
+</tr>
+<tr>
+<td>grep</td>
+<td>기본</td>
+<td>—</td>
+<td><code>grep -x</code></td>
+</tr>
+</tbody></table>
+<p>Python 의 <code>re.match</code> 는 이름과 달리 <strong>글 처음에서만</strong> 맞춰 볼 뿐 끝까지 맞는지는 보지 않는다. <code>re.match(r&#39;\d+&#39;, &#39;123a&#39;)</code> 는 <code>123</code> 과 맞는다. 검증에는 <code>fullmatch</code> 나 <code>^…$</code> 를 쓴다. 다만 Python·Java·PCRE 의 <code>$</code> 는 끝의 줄바꿈 하나 앞에서도 맞는다는 함정이 있다(02 목차에서 <code>\z</code> 와 함께 본다).</p>
+<h2>플래그</h2>
+<p>정규식 뒤나 함수 인자로 동작을 바꾸는 플래그를 준다.</p>
+<table>
+<thead>
+<tr>
+<th>뜻</th>
+<th>JavaScript</th>
+<th>Python</th>
+<th>효과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>대소문자 무시</td>
+<td><code>i</code></td>
+<td><code>re.I</code></td>
+<td><code>/hello/i</code> 가 HELLO 와도 맞음</td>
+</tr>
+<tr>
+<td>모두 찾기</td>
+<td><code>g</code></td>
+<td>(함수가 정함 — <code>findall</code>·<code>sub</code>)</td>
+<td>첫 하나가 아니라 전부</td>
+</tr>
+<tr>
+<td>여러 줄</td>
+<td><code>m</code></td>
+<td><code>re.M</code></td>
+<td><code>^</code>·<code>$</code> 가 줄마다 처음·끝</td>
+</tr>
+<tr>
+<td>점이 줄바꿈도</td>
+<td><code>s</code></td>
+<td><code>re.S</code></td>
+<td><code>.</code> 이 <code>\n</code> 과도 맞음</td>
+</tr>
+</tbody></table>
+<p>JavaScript 에서 <code>g</code> 를 빼면 <code>replace</code> 는 첫 하나만 바꾸고 <code>match</code> 는 첫 결과와 그룹을 돌려준다. <code>g</code> 를 붙인 정규식 객체는 <code>lastIndex</code> 를 기억하므로 같은 객체로 <code>test</code> 를 되풀이하면 결과가 번갈아 바뀌는 일이 있다(03 목차).</p>
+<h2>정규식을 쓰지 않는 편이 나을 때</h2>
+<p>정규식은 강력하지만 읽기 어렵고, 잘못 쓰면 느리다. 다음 경우에는 다른 도구가 낫다.</p>
+<ul>
+<li>글자 그대로 포함되는지만 볼 때 — <code>s.includes(&#39;ERROR&#39;)</code>, <code>&#39;ERROR&#39; in s</code></li>
+<li>HTML·JSON·CSV 같은 <strong>구조가 있는 형식</strong> — 파서(DOMParser, <code>JSON.parse</code>, csv 모듈)를 쓴다. 따옴표 속 쉼표, 중첩된 태그를 정규식으로 다 다루기 어렵다</li>
+<li>이메일 주소를 &quot;완벽하게&quot; 검증 — 규격이 매우 복잡하다. 간단한 모양만 보고(<code>@</code> 가 하나, 앞뒤가 비지 않음) 실제 확인은 메일을 보내서 한다</li>
+<li>날짜가 실제로 있는 날인지(2월 30일) — 정규식으로 모양을 본 뒤 날짜 함수로 확인한다</li>
+</ul>
+<p>정규식은 <strong>짧고, 시험해 보고, 주석을 다는</strong> 것이 좋다. 쓴 정규식은 맞아야 할 예와 맞으면 안 되는 예를 몇 개씩 넣어 <code>node -e</code>·<code>python3 -c</code> 로 바로 돌려 본다.</p>

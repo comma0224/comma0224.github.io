@@ -1,0 +1,204 @@
+<h2>에러 메시지는 세 조각으로 읽는다</h2>
+<p>개발자가 가장 자주 읽는 영어는 문서보다 <strong>에러 메시지</strong>다. 길고 빨갛게 보여도 대부분 세 조각으로 나뉜다. ① 에러의 <strong>종류</strong>(TypeError·FileNotFoundError·NullPointerException 처럼 이름이 붙은 것), ② 무엇이 잘못됐는지 적은 <strong>메시지</strong> 한 줄, ③ 어디서 났는지 보여 주는 <strong>위치</strong>(파일·줄 번호·호출 순서 = stack trace)다. 영어 실력보다 이 세 조각을 먼저 갈라 보는 눈이 중요하다.</p>
+<pre><code class="language-text">Traceback (most recent call last):
+  File &quot;app/main.py&quot;, line 12, in &lt;module&gt;
+    config = load_config(&quot;settings.yaml&quot;)
+  File &quot;app/config.py&quot;, line 5, in load_config
+    with open(path) as f:
+FileNotFoundError: [Errno 2] No such file or directory: &#39;settings.yaml&#39;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>조각</th>
+<th>위 예에서</th>
+<th>읽는 법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>종류</td>
+<td>FileNotFoundError</td>
+<td>이름만 봐도 &#39;파일을 못 찾음&#39; 이다. 낱말 단위로 끊어 읽는다(File / Not / Found)</td>
+</tr>
+<tr>
+<td>메시지</td>
+<td>No such file or directory: &#39;settings.yaml&#39;</td>
+<td>콜론 뒤가 <strong>문제의 대상</strong>이다. 따옴표 안 값을 그대로 확인한다</td>
+</tr>
+<tr>
+<td>위치</td>
+<td>app/config.py, line 5, in load_config</td>
+<td>내가 쓴 파일 중 가장 깊은 줄이 보통 고칠 곳이다</td>
+</tr>
+</tbody></table>
+<p>에러 이름은 대개 <strong>명사 + Error/Exception</strong> 꼴이다. ValueError(값이 틀림), KeyError(없는 키), IndexError(범위 밖 번호), TimeoutError(시간 초과)처럼 앞 낱말이 원인의 범주를 말해 준다. 이름에 붙은 Not·Invalid·Unexpected·Missing 같은 낱말이 무엇이 어긋났는지 알려 준다.</p>
+<h2>메시지에 자주 나오는 틀</h2>
+<p>에러 메시지는 짧은 공식 문장이라 같은 틀이 되풀이된다. 틀 하나를 알면 처음 보는 도구의 에러도 읽힌다.</p>
+<table>
+<thead>
+<tr>
+<th>틀</th>
+<th>뜻</th>
+<th>먼저 확인할 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Cannot / Could not + 동사</td>
+<td>…할 수 없다 / …하지 못했다</td>
+<td>동사 뒤 대상(파일·모듈·호스트)</td>
+</tr>
+<tr>
+<td>Failed to + 동사</td>
+<td>…하는 데 실패했다</td>
+<td>뒤에 붙은 Caused by·reason</td>
+</tr>
+<tr>
+<td>Unable to + 동사</td>
+<td>…할 수 없다(조금 더 공손한 표현)</td>
+<td>권한·경로·네트워크</td>
+</tr>
+<tr>
+<td>X is not defined</td>
+<td>X 가 선언되지 않았다</td>
+<td>철자·import·변수 범위</td>
+</tr>
+<tr>
+<td>X is not a function</td>
+<td>X 를 함수처럼 불렀지만 함수가 아니다</td>
+<td>X 의 실제 값(undefined 인지)</td>
+</tr>
+<tr>
+<td>Expected X but got Y / but found Y</td>
+<td>X 가 와야 하는데 Y 가 왔다</td>
+<td>Y 가 들어온 자리</td>
+</tr>
+<tr>
+<td>Unexpected token X</td>
+<td>문법상 여기에 X 가 올 수 없다</td>
+<td>X 바로 <strong>앞</strong> 줄(괄호·쉼표 빠짐)</td>
+</tr>
+<tr>
+<td>X already in use / already exists</td>
+<td>X 가 이미 쓰이고 있다 / 이미 있다</td>
+<td>같은 포트·이름을 쓰는 다른 것</td>
+</tr>
+<tr>
+<td>Missing required X</td>
+<td>꼭 필요한 X 가 빠졌다</td>
+<td>설정 값·인자·헤더</td>
+</tr>
+<tr>
+<td>X exceeded / exceeds the limit</td>
+<td>X 가 한도를 넘었다</td>
+<td>크기·횟수·메모리 한도</td>
+</tr>
+<tr>
+<td>Connection refused / timed out</td>
+<td>연결을 거절당했다 / 시간 안에 답이 없다</td>
+<td>refused 는 서버가 꺼짐, timed out 은 막힘·느림</td>
+</tr>
+<tr>
+<td>Permission denied</td>
+<td>권한이 없다</td>
+<td>파일 권한·실행 사용자</td>
+</tr>
+</tbody></table>
+<p>Expected 는 &#39;기대된&#39; 이 아니라 <strong>&#39;(규칙상) 와야 하는&#39;</strong> 이라는 뜻이다. Got·found·received 는 &#39;실제로 들어온 것&#39; 이다. 그래서 &#39;Expected string, got number&#39; 는 &#39;문자열이어야 하는데 숫자가 왔다&#39; 로 읽는다. Could not 은 &#39;시도했지만 실패했다&#39; 는 과거의 결과, Cannot 은 &#39;지금 상태로는 불가능하다&#39; 는 판단에 가깝다. 실제로는 둘 다 &#39;못 한다&#39; 로 읽어도 큰 차이는 없다.</p>
+<h2>스택 트레이스와 로그 읽는 순서</h2>
+<p>스택 트레이스(stack trace)는 함수가 불린 순서를 늘어놓은 것이다. 언어마다 방향이 다르다. 파이썬은 첫 줄에 &#39;most recent call last&#39; 라고 적고 <strong>가장 최근 호출이 맨 아래</strong>에 온다. 자바·자바스크립트는 에러 줄이 맨 위에 오고, 아래로 갈수록 바깥 호출이다. 자바는 &#39;Caused by:&#39; 로 원래 원인을 덧붙이는데, <strong>마지막 Caused by</strong> 가 대개 진짜 원인이다.</p>
+<pre><code class="language-text">Exception in thread &quot;main&quot; java.lang.IllegalStateException: Failed to start server
+    at com.shop.App.start(App.java:41)
+    at com.shop.App.main(App.java:12)
+Caused by: java.net.BindException: Address already in use
+    at java.base/sun.nio.ch.Net.bind0(Native Method)
+    ... 4 more
+</code></pre>
+<p>위 예에서 &#39;Failed to start server&#39; 는 결과이고, 원인은 아래의 &#39;Address already in use&#39; — 이미 다른 프로그램이 같은 포트를 쓰고 있다. &#39;at&#39; 줄 중 라이브러리 파일(java.base·node_modules·site-packages)은 건너뛰고 <strong>내 프로젝트 이름이 보이는 줄</strong>을 찾는다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[에러 종류와 메시지 한 줄] --&gt; B[Caused by·마지막 원인]
+  B --&gt; C[내 코드가 나온 첫 줄]
+  C --&gt; D[메시지의 대상 값 확인]
+  D --&gt; E[그래도 모르면 종류 + 핵심 문구로 검색]
+</code></pre>
+<p>로그는 줄마다 <strong>수준(level)</strong> 이 붙는다. ERROR(실패 — 무언가 안 됐다), WARN(경고 — 지금은 되지만 문제가 될 수 있다), INFO(보통의 진행 기록), DEBUG(개발 중 자세한 기록) 순서로 심각하다. 장애를 찾을 때는 ERROR 와 그 바로 앞의 WARN 을 먼저 본다. &#39;deprecated&#39; 경고는 지금 당장은 동작하지만 <strong>다음 버전에서 사라질 예정</strong>이라는 알림이다.</p>
+<pre><code class="language-text">2026-10-22 09:14:03 INFO  Starting worker pool (size=4)
+2026-10-22 09:14:05 WARN  Retrying request to payment-api (attempt 2 of 3)
+2026-10-22 09:14:09 ERROR Request to payment-api timed out after 5000 ms
+</code></pre>
+<h2>에러 메시지를 직접 쓸 때</h2>
+<p>라이브러리나 서비스를 만들면 남이 읽을 에러 메시지를 직접 쓴다. 좋은 메시지는 <strong>무엇이 · 왜 · 어떻게 고치나</strong> 를 한 줄에 담는다. 받는 사람은 급한 상태이므로 짧고 구체적으로, 비난하는 말 없이 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>나쁜 예</th>
+<th>좋은 예</th>
+<th>나아진 점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>&#39;Error occurred!!&#39;</td>
+<td>&#39;Failed to read config file: settings.yaml not found&#39;</td>
+<td>무엇이 실패했고 대상이 무엇인지 보인다</td>
+</tr>
+<tr>
+<td>&#39;Invalid input.&#39;</td>
+<td>&#39;Invalid email address: missing &quot;@&quot; in &quot;kim.example.com&quot;&#39;</td>
+<td>받은 값과 틀린 까닭을 보여 준다</td>
+</tr>
+<tr>
+<td>&#39;You entered a wrong port, check it.&#39;</td>
+<td>&#39;Port must be between 1 and 65535 (got 70000)&#39;</td>
+<td>탓하지 않고 규칙과 실제 값을 알려 준다</td>
+</tr>
+<tr>
+<td>&#39;Timeout&#39;</td>
+<td>&#39;Request to /orders timed out after 30 s. Try again or increase TIMEOUT_MS&#39;</td>
+<td>다음에 할 일까지 알려 준다</td>
+</tr>
+</tbody></table>
+<p>메시지는 보통 문장 첫 글자를 대문자로 쓰거나 모두 소문자로 쓰되 프로젝트 안에서 한 가지로 맞춘다. 느낌표·&#39;Oops&#39; 같은 감탄은 쓰지 않는다. 사용자에게 보이는 메시지와 개발자 로그는 구분한다 — 사용자 화면에는 스택 트레이스·내부 경로를 보여 주지 않는다.</p>
+<h2>자주 하는 실수</h2>
+<table>
+<thead>
+<tr>
+<th>잘못 읽기·쓰기</th>
+<th>바른 이해</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>&#39;fatal&#39; 을 &#39;치명적이라 복구 불가&#39; 로만 읽음</td>
+<td>그 프로그램이 <strong>멈췄다</strong> 는 뜻</td>
+<td>fatal error 는 실행이 중단됐다는 표시다. 원인은 오타처럼 단순할 수 있다</td>
+</tr>
+<tr>
+<td>&#39;Expected&#39; 를 &#39;예상했던 대로&#39; 로 해석</td>
+<td>&#39;와야 하는 것&#39;</td>
+<td>Expected X but got Y 는 어긋남을 말한다</td>
+</tr>
+<tr>
+<td>&#39;undefined is not a function&#39; 을 &#39;함수가 정의되지 않음&#39; 으로 읽음</td>
+<td>&#39;부른 대상의 값이 undefined 였다&#39;</td>
+<td>함수 이름 철자·객체 속성 이름을 확인한다</td>
+</tr>
+<tr>
+<td>맨 위 &#39;Failed to …&#39; 만 보고 검색</td>
+<td>마지막 &#39;Caused by&#39; 를 찾는다</td>
+<td>위쪽 줄은 결과, 아래가 원인이다</td>
+</tr>
+<tr>
+<td>메시지에 &#39;Please check your mistake.&#39;</td>
+<td>무엇을 확인할지 구체적으로</td>
+<td>&#39;your mistake&#39; 는 상대를 탓하는 말로 들린다</td>
+</tr>
+<tr>
+<td>&#39;Error is occurred.&#39;</td>
+<td>&#39;An error occurred.&#39;</td>
+<td>occur 는 자동사라 수동태로 쓰지 않는다</td>
+</tr>
+<tr>
+<td>경고(WARN)를 무시해도 되는 것으로 여김</td>
+<td>다음 업그레이드 전에 고칠 일</td>
+<td>deprecated 경고는 나중의 에러다</td>
+</tr>
+</tbody></table>

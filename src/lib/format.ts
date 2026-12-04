@@ -27,6 +27,19 @@ export function num(n: number): string {
   return NUM.format(n);
 }
 
+const DEC = new Map<string, Intl.NumberFormat>();
+/** 소수가 있는 수 — 쉼표 + 소수 max 자리까지(min 자리는 채움). 부동소수 오차(0.1+0.2)는 12자리에서 정리 */
+export function dec(n: number, max = 6, min = 0): string {
+  const key = `${min}:${max}`;
+  let f = DEC.get(key);
+  if (!f) DEC.set(key, (f = new Intl.NumberFormat("ko-KR", { minimumFractionDigits: min, maximumFractionDigits: max })));
+  return f.format(Number(n.toPrecision(12)));
+}
+
+const SIG = new Intl.NumberFormat("ko-KR", { maximumSignificantDigits: 3 });
+/** 유효 숫자 3자리 — 확률처럼 아주 작은 값도(0.000413) 지수 표기 없이 */
+export const sig3 = (n: number) => SIG.format(n);
+
 /** 재생·걸린 시간 — 3:05 · 1:02:03(초) */
 export function clock(sec: number): string {
   const s = Math.max(0, Math.floor(sec));

@@ -1,0 +1,185 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 Q-Net 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>실기 시험은 어떻게 다른가</h2>
+<p>필기는 보기 네 개 중 하나를 고르지만, 실기는 <strong>답을 직접 쓰는 필답형</strong>이다. 같은 개념이라도 &quot;이 설명에 해당하는 용어를 쓰시오&quot;, &quot;괄호에 들어갈 단계를 순서대로 쓰시오&quot;, &quot;다음 코드의 출력 결과를 쓰시오&quot; 처럼 묻는다. 그래서 실기 공부는 세 가지에 집중한다.</p>
+<ol>
+<li><strong>용어를 정확한 철자로 쓰기</strong> — 한글 이름과 영문 약어를 함께 외운다(예: 형상 관리 = SCM, 결합도 = Coupling).</li>
+<li><strong>순서·분류를 빈칸 없이 쓰기</strong> — 요구 공학 단계, 테스트 레벨, 디자인 패턴 분류처럼 목록 전체를 쓴다.</li>
+<li><strong>결과를 계산해 쓰기</strong> — SQL 실행 결과, 코드 출력, 커버리지 개수.</li>
+</ol>
+<p>이 과목의 문제 화면은 자동 채점이라, 용어 쓰기와 결과 쓰기는 <strong>단답</strong>으로, 서술형은 요지를 고르는 <strong>객관식</strong>으로 바꿔 연습한다. 필기 과목(eipw)에서 본 용어는 짧게 다시 정리하고, 실기에서 답으로 쓰게 되는 꼴에 맞춘다.</p>
+<h2>개발 생명주기와 애자일</h2>
+<p>소프트웨어 개발 생명주기(SDLC)는 요구 분석 → 설계 → 구현 → 테스트 → 유지보수의 흐름이다. 이 흐름을 어떤 모양으로 돌리느냐에 따라 모형이 갈린다.</p>
+<table>
+<thead>
+<tr>
+<th>모형</th>
+<th>핵심</th>
+<th>답으로 쓸 키워드</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>폭포수</td>
+<td>한 단계가 끝나야 다음 단계, 되돌아가기 어려움</td>
+<td>선형 순차, 산출물 명확</td>
+</tr>
+<tr>
+<td>프로토타입</td>
+<td>견본을 먼저 만들어 사용자 확인</td>
+<td>요구 사항 확인, 시제품</td>
+</tr>
+<tr>
+<td>나선형</td>
+<td>계획 → 위험 분석 → 개발 → 평가 반복</td>
+<td>위험 분석, 보헴</td>
+</tr>
+<tr>
+<td>반복적·점진적</td>
+<td>일부를 먼저 만들고 차례로 늘림</td>
+<td>증분</td>
+</tr>
+</tbody></table>
+<p><strong>애자일</strong>은 변화에 빠르게 대응하는 가벼운 방법론의 총칭이다. 실기에서 자주 묻는 것은 <strong>XP(eXtreme Programming)</strong> 와 <strong>스크럼</strong>이다.</p>
+<ul>
+<li>XP 5가지 가치: 의사소통·단순성·피드백·용기·존중. 실천법: 짝 프로그래밍, 테스트 주도 개발(TDD), 지속적 통합(CI), 리팩토링, 작은 릴리스, 공동 코드 소유.</li>
+<li>스크럼: 제품 책임자(PO)가 <strong>제품 백로그</strong>의 우선순위를 정하고, 팀은 2~4주 <strong>스프린트</strong> 동안 일한다. 매일 15분 <strong>데일리 스크럼</strong>, 끝나면 <strong>스프린트 리뷰</strong>(결과 시연)와 <strong>회고</strong>. 스크럼 마스터는 팀의 장애물을 치우는 조력자다. 남은 일의 양을 그린 그래프가 <strong>번다운 차트</strong>다.</li>
+</ul>
+<p>예를 들어 개인 사이트에 &quot;메모장 공유 기능&quot;을 넣는다면, 백로그에 이야기를 적고 이번 스프린트에 &#39;공유 링크 만들기&#39;만 골라 끝까지 만든 뒤 시연하는 식이다.</p>
+<h2>요구 공학</h2>
+<p>요구 공학은 사용자가 바라는 것을 찾아 문서로 만들고 관리하는 과정이다. 개발 프로세스는 <strong>도출 → 분석 → 명세 → 확인(검증)</strong> 순서로 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>하는 일</th>
+<th>기법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>도출(Elicitation)</td>
+<td>요구를 모은다</td>
+<td>인터뷰, 설문, 브레인스토밍, 워크숍, 유스케이스, 프로토타이핑</td>
+</tr>
+<tr>
+<td>분석(Analysis)</td>
+<td>모호함·충돌을 걸러 정리</td>
+<td>자료 흐름도(DFD), 자료 사전, 개념 모델링</td>
+</tr>
+<tr>
+<td>명세(Specification)</td>
+<td>문서로 쓴다</td>
+<td>정형 명세(수학 기호, Z), 비정형 명세(자연어)</td>
+</tr>
+<tr>
+<td>확인(Validation)</td>
+<td>맞게 썼는지 본다</td>
+<td>리뷰, 워크스루, 인스펙션, 프로토타입</td>
+</tr>
+</tbody></table>
+<p><strong>기능 요구사항</strong>은 시스템이 &quot;무엇을 하는가&quot;(로그인, 글 작성), <strong>비기능 요구사항</strong>은 &quot;얼마나 잘 하는가&quot;(응답 1초 이내, 가용성 99.9%, 보안)다. 요구사항 명세서의 품질 기준으로는 정확성·완전성·일관성·명확성·검증 가능성·추적 가능성을 든다.</p>
+<p>검토 기법은 셋을 구분해 쓴다. <strong>동료 검토</strong>는 작성자가 설명하고 동료가 결함을 찾는다. <strong>워크스루</strong>는 회의 전에 자료를 미리 나눠 주고 짧게 검토한다. <strong>인스펙션</strong>은 작성자 말고 다른 전문가가 체크리스트로 공식 검사하는, 가장 형식적인 방법이다.</p>
+<h2>UML</h2>
+<p>UML(Unified Modeling Language)은 시스템을 그림으로 표현하는 표준 모델링 언어다. 구성 요소는 <strong>사물(Things)·관계(Relationships)·다이어그램(Diagrams)</strong> 셋이다.</p>
+<p>관계는 실기 단골이다.</p>
+<table>
+<thead>
+<tr>
+<th>관계</th>
+<th>뜻</th>
+<th>표기</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>연관(Association)</td>
+<td>서로 관련됨</td>
+<td>실선</td>
+</tr>
+<tr>
+<td>집합(Aggregation)</td>
+<td>전체–부분, 부분이 따로 존재 가능</td>
+<td>빈 마름모(전체 쪽)</td>
+</tr>
+<tr>
+<td>포함(Composition)</td>
+<td>전체–부분, 전체가 사라지면 부분도 사라짐</td>
+<td>채운 마름모(전체 쪽)</td>
+</tr>
+<tr>
+<td>일반화(Generalization)</td>
+<td>상위–하위(상속)</td>
+<td>빈 삼각형 실선(상위 쪽)</td>
+</tr>
+<tr>
+<td>의존(Dependency)</td>
+<td>잠깐 사용</td>
+<td>점선 화살표</td>
+</tr>
+<tr>
+<td>실체화(Realization)</td>
+<td>인터페이스를 구현</td>
+<td>빈 삼각형 점선</td>
+</tr>
+</tbody></table>
+<p>예: 컴퓨터와 마우스는 마우스를 떼어 다른 컴퓨터에 꽂을 수 있으니 <strong>집합</strong>, 게시글과 그 댓글은 글을 지우면 댓글도 지워지니 <strong>포함</strong>이다.</p>
+<pre><code class="language-mermaid">classDiagram
+  Animal &lt;|-- Dog : 일반화
+  Post *-- Comment : 포함
+  Computer o-- Mouse : 집합
+  Printable &lt;|.. Report : 실체화
+</code></pre>
+<p>다이어그램은 <strong>구조</strong>(정적)와 <strong>행위</strong>(동적)로 나눈다.</p>
+<table>
+<thead>
+<tr>
+<th>구조 다이어그램</th>
+<th>행위 다이어그램</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>클래스, 객체, 컴포넌트, 배치, 복합 구조, 패키지</td>
+<td>유스케이스, 시퀀스, 커뮤니케이션, 상태, 활동, 타이밍</td>
+</tr>
+</tbody></table>
+<p>유스케이스의 <strong>include</strong>(포함)는 기본 기능이 항상 함께 실행하는 기능(주문하기 → 로그인 확인), <strong>extend</strong>(확장)는 조건에 따라 덧붙는 기능(주문하기 → 쿠폰 적용)이다. 시퀀스 다이어그램은 액터·객체·생명선·실행(활성화)·메시지로 시간 순서의 상호작용을 그린다.</p>
+<h2>화면 설계(UI)</h2>
+<p>UI 종류는 <strong>CLI</strong>(명령어), <strong>GUI</strong>(그래픽), <strong>NUI</strong>(말·몸짓 같은 자연스러운 동작), <strong>OUI</strong>(현실 사물 자체가 입력 장치)로 나눈다. UI 설계 원칙은 <strong>직관성</strong>(쉽게 이해), <strong>유효성</strong>(목적 달성), <strong>학습성</strong>(쉽게 배움), <strong>유연성</strong>(실수 허용·다양한 요구 수용) 넷이다.</p>
+<p>설계 산출물은 <strong>와이어프레임</strong>(뼈대 배치) → <strong>스토리보드</strong>(화면 흐름·설명을 담은 설계서) → <strong>프로토타입</strong>(동작하는 견본) 순서로 구체화된다. 사용성 평가에서 사용자가 목표와 시스템 사이에서 느끼는 간격을 <strong>실행의 간격</strong>(원하는 것을 어떻게 하는지 모름)과 <strong>평가의 간격</strong>(결과를 이해하기 어려움)이라 한다.</p>
+<h2>디자인 패턴(GoF)</h2>
+<p>디자인 패턴은 자주 만나는 설계 문제의 검증된 해법이다. GoF(Gang of Four) 23가지를 <strong>생성·구조·행위</strong> 세 가지로 분류하며, 실기에서는 &quot;설명에 맞는 패턴 이름&quot;이나 &quot;분류&quot;를 쓰게 한다.</p>
+<table>
+<thead>
+<tr>
+<th>분류</th>
+<th>패턴</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>생성(객체 만들기)</td>
+<td>추상 팩토리, 빌더, 팩토리 메서드, 프로토타입, 싱글톤</td>
+</tr>
+<tr>
+<td>구조(클래스·객체 조합)</td>
+<td>어댑터, 브리지, 컴포지트, 데코레이터, 퍼사드, 플라이웨이트, 프록시</td>
+</tr>
+<tr>
+<td>행위(책임·소통)</td>
+<td>책임 연쇄, 커맨드, 인터프리터, 반복자, 중재자, 메멘토, 옵저버, 상태, 전략, 템플릿 메서드, 방문자</td>
+</tr>
+</tbody></table>
+<p>자주 묻는 것만 실무 예로 정리한다.</p>
+<ul>
+<li><strong>싱글톤</strong>: 인스턴스를 하나만 만들어 공유한다. Spring 의 빈이 기본적으로 이렇게 관리된다.</li>
+<li><strong>팩토리 메서드</strong>: 객체 생성을 하위 클래스가 결정한다. <strong>추상 팩토리</strong>는 관련된 객체 묶음(버튼+체크박스 세트)을 통째로 만든다.</li>
+<li><strong>빌더</strong>: 복잡한 객체를 단계별로 조립한다(<code>User.builder().name(&quot;a&quot;).build()</code>).</li>
+<li><strong>어댑터</strong>: 맞지 않는 인터페이스를 변환한다. 외부 공개 API 응답을 내 서비스 형식으로 바꾸는 래퍼.</li>
+<li><strong>데코레이터</strong>: 객체에 기능을 동적으로 덧씌운다(Java I/O 의 <code>BufferedReader(new FileReader(..))</code>).</li>
+<li><strong>퍼사드</strong>: 복잡한 하위 시스템 앞에 단순한 창구를 하나 둔다.</li>
+<li><strong>프록시</strong>: 대리 객체가 접근을 제어한다(지연 로딩, 접근 권한, 캐시).</li>
+<li><strong>옵저버</strong>: 한 객체의 상태가 바뀌면 의존 객체들에게 알린다(이벤트 리스너, 구독).</li>
+<li><strong>전략</strong>: 알고리즘을 갈아 끼울 수 있게 캡슐화한다(결제 방식 선택).</li>
+<li><strong>템플릿 메서드</strong>: 상위 클래스가 처리 뼈대를 정하고 세부 단계만 하위가 구현한다.</li>
+<li><strong>책임 연쇄</strong>: 요청을 처리할 수 있는 객체를 사슬로 이어 차례로 넘긴다(서블릿 필터 체인).</li>
+<li><strong>방문자</strong>: 자료 구조는 그대로 두고 그 위에서 수행할 연산을 따로 분리한다.</li>
+<li><strong>메멘토</strong>: 객체 상태를 저장해 두었다가 되돌린다(실행 취소, Ctrl+Z).</li>
+</ul>

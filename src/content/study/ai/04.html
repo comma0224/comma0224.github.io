@@ -1,0 +1,174 @@
+<h2>요청과 응답의 모양</h2>
+<p>LLM API 는 대부분 <strong>HTTP POST 한 번에 답 하나</strong> 를 주고받는 모양이다. 회사마다 주소와 칸 이름은 조금씩 다르지만 뼈대는 비슷하다. 아래는 일반적인 모양을 보여 주는 예시이며, 실제 칸 이름은 쓰는 서비스의 문서를 따른다.</p>
+<pre><code class="language-json">{
+  &quot;model&quot;: &quot;모델-이름&quot;,
+  &quot;max_tokens&quot;: 500,
+  &quot;temperature&quot;: 0.2,
+  &quot;system&quot;: &quot;너는 공지 요약 도우미다. 세 줄로 답한다.&quot;,
+  &quot;messages&quot;: [
+    {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;다음 공지를 요약해 줘: ...&quot;}
+  ]
+}
+</code></pre>
+<p>응답에는 생성된 글 말고도 운영에 꼭 필요한 정보가 함께 온다.</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;msg_123&quot;,
+  &quot;content&quot;: [{&quot;type&quot;: &quot;text&quot;, &quot;text&quot;: &quot;1. 점검은 ...&quot;}],
+  &quot;stop_reason&quot;: &quot;end_turn&quot;,
+  &quot;usage&quot;: {&quot;input_tokens&quot;: 812, &quot;output_tokens&quot;: 95}
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>칸</th>
+<th>뜻</th>
+<th>왜 보나</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>content</td>
+<td>생성된 글(여러 조각일 수 있음)</td>
+<td>답 본문</td>
+</tr>
+<tr>
+<td>stop_reason</td>
+<td>멈춘 이유(정상 끝·길이 한도·멈춤 문자열·도구 호출 등)</td>
+<td>답이 잘렸는지 판단</td>
+</tr>
+<tr>
+<td>usage</td>
+<td>입력·출력 토큰 수</td>
+<td>비용 계산·한도 관리</td>
+</tr>
+</tbody></table>
+<p>모델 이름은 코드에 박지 말고 <strong>설정값(환경 변수 등)</strong> 으로 둔다. 모델은 자주 새로 나오고 옛 모델은 사라지므로, 바꿀 때 코드 수정 없이 설정만 바꾸고 평가로 확인할 수 있어야 한다.</p>
+<h2>코드로 부르기: 파이썬과 TypeScript</h2>
+<p>회사마다 <strong>SDK(공식 라이브러리)</strong> 를 주지만, 결국 HTTP 요청이다. 파이썬에서 직접 부르면 이런 모양이다.</p>
+<pre><code class="language-python">import os
+import requests
+
+API_URL = os.environ[&quot;LLM_API_URL&quot;]
+API_KEY = os.environ[&quot;LLM_API_KEY&quot;]     # 키는 코드에 쓰지 않는다
+MODEL = os.environ.get(&quot;LLM_MODEL&quot;, &quot;기본-모델&quot;)
+
+def ask(question: str) -&gt; str:
+    r = requests.post(
+        API_URL,
+        headers={&quot;Authorization&quot;: f&quot;Bearer {API_KEY}&quot;},
+        json={&quot;model&quot;: MODEL, &quot;max_tokens&quot;: 500,
+              &quot;messages&quot;: [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: question}]},
+        timeout=60,                      # 생성은 오래 걸릴 수 있다
+    )
+    r.raise_for_status()
+    data = r.json()
+    if data[&quot;stop_reason&quot;] == &quot;max_tokens&quot;:
+        raise RuntimeError(&quot;답이 길이 한도에서 잘렸다&quot;)
+    return data[&quot;content&quot;][0][&quot;text&quot;]
+</code></pre>
+<p>Next.js 같은 웹 서비스에서는 <strong>브라우저가 아니라 서버 쪽</strong> 에서 부른다. 브라우저 코드에 키를 넣으면 누구나 개발자 도구로 키를 꺼내 내 돈으로 API 를 쓸 수 있다.</p>
+<pre><code class="language-ts">// app/api/summary/route.ts — 서버에서만 실행된다
+export async function POST(req: Request) {
+  const { text } = await req.json();
+  if (typeof text !== &quot;string&quot; || text.length &gt; 5000) return new Response(&quot;bad&quot;, { status: 400 });
+  const res = await fetch(process.env.LLM_API_URL!, {
+    method: &quot;POST&quot;,
+    headers: { &quot;Content-Type&quot;: &quot;application/json&quot;, Authorization: `Bearer ${process.env.LLM_API_KEY}` },
+    body: JSON.stringify({ model: process.env.LLM_MODEL, max_tokens: 300,
+      messages: [{ role: &quot;user&quot;, content: `다음 글을 세 줄로 요약: ${text}` }] }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) return new Response(&quot;upstream&quot;, { status: 502 });
+  return Response.json(await res.json());
+}
+</code></pre>
+<p>입력 길이를 서버에서 먼저 자르는 것도 중요하다. 누군가 아주 긴 글을 계속 보내면 그만큼 입력 토큰 비용이 내 계정에 쌓인다.</p>
+<h2>대화 이어 가기</h2>
+<p>1장에서 본 것처럼 모델은 상태가 없다. 대화를 이으려면 <strong>내 쪽에서 메시지 목록을 저장하고 매번 함께 보낸다</strong>.</p>
+<pre><code class="language-python">history = []
+
+def chat(user_text: str) -&gt; str:
+    history.append({&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: user_text})
+    answer = call_llm(history)            # 지금까지의 목록 전체를 보낸다
+    history.append({&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: answer})
+    return answer
+</code></pre>
+<p>대화가 길어지면 토큰이 계속 늘어나므로, 오래된 메시지를 버리거나 앞부분을 요약한 메시지 하나로 바꾸는 규칙을 둔다. 여러 사용자가 쓰는 서비스라면 대화 기록은 <strong>사용자별로</strong> DB 에 저장하고, 다른 사람의 기록이 섞이지 않게 조회 조건을 확인한다. 메시지 순서(user 와 assistant 가 번갈아 오는지 등)에 규칙이 있는 API 도 있으니 문서를 확인한다.</p>
+<h2>스트리밍: 만든 만큼 먼저 보내기</h2>
+<p>답 전체를 기다리면 사용자는 몇 초에서 수십 초 동안 빈 화면을 본다. <strong>스트리밍</strong> 을 켜면 서버가 토큰을 만드는 대로 조각을 보내고, 화면은 받은 만큼 바로 그린다. 보통 SSE(Server-Sent Events) 형식으로 <code>data: {...}</code> 줄이 이어서 온다.</p>
+<table>
+<thead>
+<tr>
+<th>지표</th>
+<th>뜻</th>
+<th>스트리밍 효과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>첫 토큰까지 시간</td>
+<td>첫 글자가 보이기까지</td>
+<td>크게 줄어든다</td>
+</tr>
+<tr>
+<td>전체 완료 시간</td>
+<td>답이 다 오기까지</td>
+<td>거의 같다</td>
+</tr>
+</tbody></table>
+<p>스트리밍은 <strong>체감 속도</strong> 를 높일 뿐 전체 시간은 줄이지 않는다. 그리고 다루기가 까다로워진다. 중간에 연결이 끊기면 받은 부분까지만 남으므로 &quot;끊김&quot; 을 표시하거나 다시 요청해야 하고, 토큰 수(usage)는 보통 마지막 조각에 온다. 결과를 JSON 으로 받아 코드가 쓰는 일이라면 스트리밍 없이 한 번에 받는 편이 단순하다. 사람이 읽는 긴 답에만 쓰는 것이 무난하다.</p>
+<h2>LLM API 에서 특히 만나는 실패</h2>
+<p>외부 API 연동의 일반 원칙(키 보관·재시도·지수 백오프)은 웹 과목에서 다뤘다. LLM API 에서 특히 자주 보는 경우만 정리한다.</p>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>신호</th>
+<th>대응</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>요청 한도 초과</td>
+<td>429</td>
+<td>대기 시간 안내(헤더)를 따르고 백오프 후 재시도</td>
+</tr>
+<tr>
+<td>서버 과부하</td>
+<td>5xx·과부하 오류</td>
+<td>잠시 뒤 재시도, 오래가면 다른 모델로 대체</td>
+</tr>
+<tr>
+<td>생성이 오래 걸림</td>
+<td>시간 초과</td>
+<td>일반 API 보다 시간 제한을 넉넉히, 긴 일은 비동기 작업으로</td>
+</tr>
+<tr>
+<td>답이 잘림</td>
+<td>stop_reason 이 길이 한도</td>
+<td>한도를 늘리거나 답을 짧게 하도록 지시</td>
+</tr>
+<tr>
+<td>거절·빈 답</td>
+<td>안전 정책 거절 문구, 빈 content</td>
+<td>사용자에게 알맞은 안내, 무한 재시도 금지</td>
+</tr>
+<tr>
+<td>입력 초과</td>
+<td>400(창 넘음)</td>
+<td>보내기 전에 토큰 수를 추정해 줄이기</td>
+</tr>
+</tbody></table>
+<p>재시도할 때는 <strong>같은 요청을 다시 보내도 문제없는지(멱등성)</strong> 를 생각한다. 답을 받아 DB 에 저장하고 메일을 보내는 흐름이라면, 재시도 때문에 메일이 두 번 가지 않게 요청 번호로 중복을 막는다.</p>
+<h2>서비스에 붙이는 구조</h2>
+<p>작은 개인 사이트에서도 아래 구조를 지키면 사고가 줄어든다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  B[브라우저] --&gt;|로그인 확인·입력 길이 검사| S[내 서버]
+  S --&gt;|키는 서버에만| L[LLM API]
+  S --&gt; D[(사용 기록: 회원·토큰 수·시각)]
+  S --&gt;|회원별 하루 한도 확인| D
+</code></pre>
+<ul>
+<li><strong>키는 서버에만</strong>, 브라우저는 내 서버만 부른다.</li>
+<li><strong>회원별 한도</strong>(하루 몇 번·몇 토큰)를 둬서 한 사람이 비용을 다 쓰지 못하게 한다.</li>
+<li><strong>사용 기록</strong> 에 회원·토큰 수·모델·시각을 남겨 비용을 추적한다. 프롬프트 원문을 로그에 남길 때는 개인정보를 가린다.</li>
+<li>이미지를 함께 보내는 <strong>멀티모달</strong> 입력도 같은 메시지 안에 이미지 조각(base64 또는 주소)을 넣는 방식이 일반적이다. 이미지도 크기에 따라 토큰으로 세어지므로, 보내기 전에 필요한 크기로 줄인다.</li>
+</ul>

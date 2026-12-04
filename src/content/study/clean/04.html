@@ -1,0 +1,119 @@
+<h2>오류 처리도 읽혀야 한다</h2>
+<p>오류 처리는 중요하지만, 오류 처리 코드가 정상 흐름을 덮어 버리면 무엇을 하는 함수인지 알 수 없게 된다. 클린 코드의 오류 처리 목표는 두 가지다. <strong>실패를 숨기지 않는 것</strong>, 그리고 <strong>정상 흐름을 읽기 쉽게 두는 것</strong>. 예외 계층·try-finally 의 세부 규칙은 java 06, Spring 의 전역 예외 처리기와 요청 검증은 spring 04 에서 다루고, 여기서는 &quot;이 코드의 오류 처리가 무엇이 문제이고 어떻게 고치나&quot;에 집중한다.</p>
+<h2>오류 코드 대신 예외, 삼키지 않기</h2>
+<p>함수가 실패를 <code>-1</code>, <code>null</code>, <code>false</code> 같은 특별한 반환값으로 알리면 부르는 쪽이 매번 검사해야 하고, 검사를 잊으면 실패가 조용히 퍼진다. 게다가 <code>-1</code> 이 정상값일 수도 있다(잔액 변화량, 온도). 예외는 검사를 잊어도 위로 올라가 어딘가에서 반드시 드러난다.</p>
+<pre><code class="language-java">// 오류 코드 — 부르는 쪽이 잊으면 -1 원이 저장된다
+long price = parsePrice(text);   // 실패하면 -1
+order.setPrice(price);
+
+// 예외 — 실패가 숨지 않는다
+long price = parsePrice(text);   // 실패하면 InvalidPriceException
+</code></pre>
+<p>가장 나쁜 오류 처리는 <strong>예외를 삼키는 것</strong>이다.</p>
+<table>
+<thead>
+<tr>
+<th>모양</th>
+<th>문제</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>catch (Exception e) {}</code></td>
+<td>실패가 완전히 사라진다. 다음 단계가 이상한 상태로 계속된다</td>
+</tr>
+<tr>
+<td><code>catch (Exception e) { e.printStackTrace(); }</code></td>
+<td>로그 체계 밖으로 나가 운영에서 못 보고, 흐름은 계속된다</td>
+</tr>
+<tr>
+<td><code>catch (Exception e) { log.error(&quot;실패&quot;); }</code></td>
+<td>원인(e)이 빠져 무엇이 왜 실패했는지 모른다</td>
+</tr>
+<tr>
+<td><code>catch (Exception e) { throw new IllegalStateException(&quot;저장 실패&quot;); }</code></td>
+<td>새 예외에 원인을 넣지 않아 <code>getCause()</code> 가 null — 원래 스택이 사라진다</td>
+</tr>
+<tr>
+<td>같은 예외를 계층마다 <code>log.error</code> 후 다시 던짐</td>
+<td>한 번의 실패가 로그 여러 줄로 찍혀 원인 찾기를 방해한다</td>
+</tr>
+</tbody></table>
+<p>감싸서 다시 던질 때는 <strong>원인을 함께 넘긴다</strong>(<code>new IllegalStateException(&quot;저장 실패&quot;, e)</code>). 로그는 처리하는 한 곳(대개 가장 바깥의 전역 처리기)에서만 남긴다. 잡아서 할 수 있는 일이 없으면 잡지 않는 것이 맞다.</p>
+<h2>잡는 범위와 위치</h2>
+<p><code>try</code> 블록은 <strong>실패할 수 있는 줄만</strong> 감싸고, <code>catch</code> 는 <strong>처리할 수 있는 예외만</strong> 잡는다. 메서드 전체를 <code>try { ... } catch (Exception e)</code> 로 감싸면 프로그래밍 실수(NPE, 배열 범위)까지 &#39;처리된 것&#39;처럼 묻혀 버린다.</p>
+<pre><code class="language-ts">// 너무 넓다 — 화면 그리기 버그까지 &#39;불러오기 실패&#39;로 보인다
+try {
+  const res = await fetch(&#39;/api/posts&#39;);
+  const posts = await res.json();
+  setPosts(posts.map(toView));
+} catch {
+  setError(&#39;불러오기 실패&#39;);
+}
+</code></pre>
+<p>오류 처리도 &#39;한 가지 일&#39;이다. 실패 가능한 일을 하는 함수와 그 실패를 처리하는 함수를 나누면 둘 다 읽기 쉬워진다. Spring 에서는 서비스가 업무 예외(<code>PostNotFoundException</code>)를 던지고, <code>@RestControllerAdvice</code> 한 곳이 그것을 HTTP 응답으로 바꾸는 구성이 흔하다. 컨트롤러마다 try-catch 를 두지 않는다.</p>
+<h2>null 대신 의미 있는 값</h2>
+<p><code>null</code> 반환은 오류 코드의 한 종류다. 부르는 쪽이 검사를 잊으면 멀리 떨어진 곳에서 NPE 가 난다.</p>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>null 대신</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>목록 조회 결과가 없음</td>
+<td>빈 리스트·빈 배열</td>
+</tr>
+<tr>
+<td>단건 조회 결과가 없을 수 있음</td>
+<td><code>Optional&lt;T&gt;</code>(Java) / <code>T | undefined</code> 를 타입에 드러냄(TS)</td>
+</tr>
+<tr>
+<td>없으면 안 되는 단건</td>
+<td>업무 예외(<code>orElseThrow</code>)</td>
+</tr>
+<tr>
+<td>&#39;없음&#39;에도 기본 동작이 있음</td>
+<td>특수 사례 객체(손님 회원, 할인 없음 정책)</td>
+</tr>
+</tbody></table>
+<p>입력이 잘못되면 <strong>빨리 실패</strong>한다. 메서드 첫머리에서 검사해 바로 던지면(<code>Objects.requireNonNull</code>, <code>if (amount &lt;= 0) throw ...</code>) 잘못된 값이 깊이 들어가 엉뚱한 곳에서 터지는 일을 막는다.</p>
+<h2>비동기 코드의 오류 — TypeScript</h2>
+<p>Promise 의 오류는 동기 코드와 다르게 새기 쉽다. 아래는 실제로 자주 나오는 실수다.</p>
+<table>
+<thead>
+<tr>
+<th>코드</th>
+<th>무슨 일이 생기나</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>items.forEach(async (i) =&gt; await save(i))</code></td>
+<td>forEach 는 Promise 를 기다리지 않는다. 뒤 코드가 먼저 돌고, 실패는 아무도 잡지 않는다 → <code>for…of</code> + <code>await</code> 또는 <code>Promise.all</code></td>
+</tr>
+<tr>
+<td><code>try { return fail(); } catch {}</code> (async 안)</td>
+<td>await 없이 돌려준 Promise 의 거부는 이 try 를 빠져나간다 → <code>return await fail()</code></td>
+</tr>
+<tr>
+<td><code>const res = await fetch(url)</code> 후 바로 <code>res.json()</code></td>
+<td>fetch 는 404·500 에서도 거부하지 않는다 → <code>if (!res.ok)</code> 를 검사한다</td>
+</tr>
+<tr>
+<td><code>catch (e) { e.message }</code></td>
+<td>엄격 모드 TS 에서 e 는 <code>unknown</code> — <code>e instanceof Error</code> 로 좁힌다</td>
+</tr>
+<tr>
+<td><code>Promise.all([...])</code></td>
+<td>하나라도 실패하면 바로 거부된다. 모두의 결과가 필요하면 <code>Promise.allSettled</code></td>
+</tr>
+</tbody></table>
+<pre><code class="language-ts">async function loadPosts(): Promise&lt;Post[]&gt; {
+  const res = await fetch(&#39;/api/posts&#39;);
+  if (!res.ok) throw new ApiError(res.status);   // 4xx·5xx 를 실패로 바꾼다
+  return res.json();
+}
+</code></pre>
+<p>React 에서 렌더링 중에 던져진 오류는 <strong>오류 경계(Error Boundary)</strong> 가 잡아 대체 화면을 보여 준다(Next.js App Router 의 <code>error.tsx</code>). 이벤트 처리기와 비동기 코드 안의 오류는 오류 경계가 잡지 않으므로 그 자리에서 처리하거나 상태로 바꿔 그린다.</p>
+<h2>오류 처리 리팩터링 뒤 동작이 같은가</h2>
+<p>오류 처리를 정리하는 변경은 정상 흐름에서는 같아 보여도 <strong>실패할 때의 동작</strong>이 달라진다. 감싸는 예외의 종류를 바꾸면 그것을 잡던 바깥 catch·<code>@ExceptionHandler</code>·트랜잭션 롤백 규칙(검사 예외는 기본적으로 롤백하지 않는다, spring 06)이 다르게 반응한다. <code>finally</code> 안의 <code>return</code> 은 던져진 예외를 지워 버린다. 정리 전후로 <strong>실패 경로의 테스트</strong>(예외 종류·응답 코드·DB 에 남은 것)를 함께 확인한다.</p>

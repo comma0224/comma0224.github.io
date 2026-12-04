@@ -1,0 +1,204 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 Q-Net 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>코드 읽기 문제를 푸는 법</h2>
+<p>실기에서 가장 배점이 큰 꼴은 &quot;다음 프로그램의 출력 결과를 쓰시오&quot;다. C·Java·Python 이 고루 나오고, 답은 숫자나 짧은 글자다. 눈으로 대충 따라가면 반드시 한 곳에서 틀리므로 <strong>변수 표를 그려 한 줄씩</strong> 따라간다.</p>
+<pre><code class="language-c">int a = 5;
+int b = a++;   /* b=5, a=6 */
+int c = ++a;   /* a=7, c=7 */
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>줄</th>
+<th>a</th>
+<th>b</th>
+<th>c</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>5</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>2</td>
+<td>6</td>
+<td>5</td>
+<td>-</td>
+</tr>
+<tr>
+<td>3</td>
+<td>7</td>
+<td>5</td>
+<td>7</td>
+</tr>
+</tbody></table>
+<p>반복문은 반복마다 한 줄을 쓰고, 재귀는 호출을 아래로 내려 쓰다가 돌아오며 값을 채운다. 마지막으로 <strong>출력 형식</strong>(공백·줄바꿈·소수 자릿수)을 문제 그대로 맞춘다. 실제 시험에서는 한 글자만 달라도 오답이다.</p>
+<p>세 언어에서 자주 헷갈리는 지점을 먼저 표로 본다.</p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>C</th>
+<th>Java</th>
+<th>Python</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>7 / 2</code></td>
+<td>3</td>
+<td>3</td>
+<td>3.5 (<code>7 // 2</code> 는 3)</td>
+</tr>
+<tr>
+<td><code>-7 / 2</code></td>
+<td>-3 (0 쪽으로 버림)</td>
+<td>-3</td>
+<td>-3.5 (<code>-7 // 2</code> 는 -4, 내림)</td>
+</tr>
+<tr>
+<td><code>-7 % 3</code></td>
+<td>-1</td>
+<td>-1</td>
+<td>2 (나누는 수의 부호)</td>
+</tr>
+<tr>
+<td>문자열 비교</td>
+<td><code>strcmp</code></td>
+<td><code>equals</code> (<code>==</code> 는 주소)</td>
+<td><code>==</code> (내용)</td>
+</tr>
+<tr>
+<td>거짓 값</td>
+<td>0</td>
+<td><code>false</code> 만</td>
+<td><code>0</code>, <code>&quot;&quot;</code>, <code>[]</code>, <code>None</code>, <code>False</code></td>
+</tr>
+<tr>
+<td>증감 연산자</td>
+<td><code>++</code>, <code>--</code> 있음</td>
+<td>있음</td>
+<td>없음(<code>+= 1</code>)</td>
+</tr>
+</tbody></table>
+<h2>C: 배열·포인터·문자열</h2>
+<p><strong>정수 나눗셈과 형 변환</strong>: 정수끼리 나누면 정수가 나온다. <code>double x = 7 / 2;</code> 는 먼저 3 이 된 뒤 3.0 으로 저장되고, <code>(double)7 / 2</code> 처럼 한쪽을 먼저 실수로 바꿔야 3.5 가 된다.</p>
+<p><strong>포인터</strong>는 주소를 담는 변수다. <code>int *p = arr;</code> 이면 p 는 <code>arr[0]</code> 의 주소다. 배열 이름 자체가 첫 원소의 주소라서 <code>arr[i] == *(arr + i) == p[i]</code> 가 성립한다. <code>p + 1</code> 은 주소에 1바이트가 아니라 <strong>가리키는 자료형 크기(int 면 4바이트)</strong> 만큼 더해 다음 칸을 가리킨다.</p>
+<table>
+<thead>
+<tr>
+<th>식</th>
+<th>뜻 (<code>int a[] = {10, 20, 30}; int *p = a;</code>)</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>*p</code></td>
+<td>p 가 가리키는 값</td>
+<td>10</td>
+</tr>
+<tr>
+<td><code>*p + 1</code></td>
+<td>값에 1을 더함</td>
+<td>11</td>
+</tr>
+<tr>
+<td><code>*(p + 1)</code></td>
+<td>다음 칸의 값</td>
+<td>20</td>
+</tr>
+<tr>
+<td><code>*p++</code></td>
+<td>값을 쓰고 p 를 다음 칸으로(후위 ++ 가 포인터에 붙음)</td>
+<td>10, 이후 p 는 a[1]</td>
+</tr>
+<tr>
+<td><code>(*p)++</code></td>
+<td>가리키는 값을 쓰고 그 값을 1 증가</td>
+<td>원래 값, 이후 값 +1</td>
+</tr>
+</tbody></table>
+<p>함수에 <strong>값</strong>을 넘기면 복사본이라 함수 안에서 바꿔도 원래 변수는 그대로고, <strong>주소</strong>를 넘기면(<code>swap(&amp;a, &amp;b)</code>) 원래 변수를 바꿀 수 있다.</p>
+<p><strong>문자열</strong>은 <code>char</code> 배열이고 끝에 널 문자 <code>\0</code> 이 붙는다. <code>char s[] = &quot;HELLO&quot;;</code> 는 6바이트이므로 <code>sizeof(s)</code> 는 6, <code>strlen(s)</code> 는 5다. 글자는 아스키 코드 정수라 <code>&#39;A&#39; + 2</code> 는 67(<code>&#39;C&#39;</code>), 숫자 글자에서 <code>&#39;0&#39;</code> 을 빼면 그 숫자 값이 된다.</p>
+<pre><code class="language-c">char *s[] = {&quot;apple&quot;, &quot;kiwi&quot;};   /* 포인터 배열: 문자열 주소 2개 */
+printf(&quot;%c&quot;, s[0][1]);           /* p */
+printf(&quot;%s&quot;, s[1] + 2);          /* wi : 세 번째 글자부터 끝까지 */
+</code></pre>
+<p><strong>구조체</strong>는 여러 자료를 묶는다. 변수로는 <code>item.price</code>, 포인터로는 <code>p-&gt;price</code>(= <code>(*p).price</code>)로 접근한다. <strong>2차원 배열</strong> <code>a[i][j]</code> 는 i 행 j 열이며, <code>a[i][2 - i]</code> 처럼 첨자 식이 나오면 i 마다 실제 칸을 적어 본다.</p>
+<h2>C: 제어문·재귀·static</h2>
+<ul>
+<li><code>switch</code> 는 맞는 case 부터 <strong>break 를 만날 때까지</strong> 아래로 계속 실행한다(fall-through). 맞는 case 가 없으면 default 로 간다.</li>
+<li><code>break</code> 는 가장 안쪽 반복 하나만 끝내고, <code>continue</code> 는 이번 반복의 나머지를 건너뛴다.</li>
+<li><code>do { … } while (조건);</code> 은 조건과 관계없이 본문을 한 번은 실행한다.</li>
+<li><code>&amp;&amp;</code>·<code>||</code> 는 <strong>단락 평가</strong>를 한다. <code>A || B</code> 에서 A 가 참이면 B 를 아예 실행하지 않으므로, B 에 있는 <code>++y</code> 도 일어나지 않는다.</li>
+<li>함수 안의 <code>static</code> 변수는 처음 한 번만 초기화되고 호출 사이에 값이 남는다.</li>
+<li>비트 연산: <code>&amp;</code>(둘 다 1), <code>|</code>(하나라도 1), <code>^</code>(서로 다르면 1), <code>&lt;&lt;</code>(왼쪽 이동 = ×2), <code>~x = -x - 1</code>.</li>
+</ul>
+<p>재귀는 <strong>호출하기 전에 출력하는지, 돌아온 뒤에 출력하는지</strong>가 핵심이다.</p>
+<pre><code class="language-c">void r(int n) {
+    if (n == 0) return;
+    r(n / 2);            /* 먼저 더 작은 문제로 내려간다 */
+    printf(&quot;%d&quot;, n % 2); /* 돌아오면서 출력: 가장 안쪽 것부터 */
+}
+</code></pre>
+<p><code>r(11)</code> 은 11 → 5 → 2 → 1 → 0 까지 내려갔다가, 돌아오며 1 %2, 2 %2, 5 %2, 11 %2 를 차례로 찍어 <code>1011</code>(11 의 2진수)이 된다. <code>printf</code> 가 재귀 호출보다 위에 있었다면 순서가 거꾸로 <code>1101</code> 이 된다.</p>
+<h2>Java: 클래스·상속·static</h2>
+<p>Java 문제는 객체지향 규칙을 묻는다.</p>
+<ol>
+<li><strong>생성자 순서</strong>: 자식 생성자는 첫 줄에서 부모 생성자(<code>super()</code>)를 먼저 부른다. 적지 않아도 자동으로 들어가므로 출력은 가장 위 부모부터 나온다.</li>
+<li><strong>오버라이딩과 동적 바인딩</strong>: <code>Parent p = new Child();</code> 에서 <code>p.show()</code> 는 실제 객체인 Child 의 메서드를 부른다. 단 <strong>필드는 재정의되지 않아</strong> <code>p.x</code> 는 Parent 의 x 다. 부모 생성자 안에서 재정의된 메서드를 부르면, 자식의 필드가 아직 초기화되기 전이라 기본값(0, null)이 보인다.</li>
+<li><strong>오버로딩</strong>: 같은 이름, 다른 매개변수. 어떤 메서드를 부를지는 인자 개수·타입으로 컴파일할 때 정해진다.</li>
+<li><strong>static</strong>: 클래스 변수는 모든 객체가 하나를 함께 쓴다. 생성자에서 <code>count++</code> 를 하면 객체 수가 된다.</li>
+<li><strong>super</strong>: <code>super.f(n)</code> 은 부모의 원래 메서드를 부른다.</li>
+<li><strong>추상 클래스·인터페이스</strong>: 추상 메서드는 몸체가 없고 자식이 반드시 구현한다. 객체를 직접 만들 수는 없다.</li>
+<li><strong>final</strong>: 클래스는 상속 불가, 메서드는 재정의 불가, 변수는 상수.</li>
+</ol>
+<pre><code class="language-java">Parent p = new Child();   // 변수 타입 Parent, 실제 객체 Child
+p.show();                 // Child.show() — 메서드는 실제 객체 기준
+System.out.print(p.x);    // Parent.x   — 필드는 변수 타입 기준
+</code></pre>
+<p>그 밖에 단골은 다음과 같다. <strong>문자열 +</strong> 는 왼쪽부터 계산해 <code>1 + 2 + &quot;3&quot;</code> 은 <code>&quot;33&quot;</code>, <code>&quot;3&quot; + 1 + 2</code> 는 <code>&quot;312&quot;</code> 다. <strong>문자열 비교</strong> <code>==</code> 는 같은 객체인지, <code>equals</code> 는 내용이 같은지 본다(리터럴 <code>&quot;hi&quot;</code> 두 개는 같은 객체를 공유하지만 <code>new String(&quot;hi&quot;)</code> 는 새 객체). <strong>배열 대입</strong> <code>b = a</code> 는 같은 배열을 함께 가리키고, <code>clone()</code> 은 복사본을 만든다. <strong>예외</strong>는 try 안에서 예외가 난 줄 아래를 건너뛰고 catch 로 가며, finally 는 예외가 나든 안 나든 실행된다.</p>
+<h2>Python: 시퀀스·자료형·함수·클래스</h2>
+<p><strong>슬라이싱</strong> <code>s[시작:끝:간격]</code> 은 끝을 포함하지 않는다. 음수 인덱스는 뒤에서부터 센다(<code>s[-1]</code> 은 마지막). <code>s[::-1]</code> 은 뒤집기다.</p>
+<table>
+<thead>
+<tr>
+<th>코드 (<code>s = &quot;PYTHON&quot;</code>)</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>s[1:4]</code></td>
+<td><code>YTH</code></td>
+</tr>
+<tr>
+<td><code>s[-2:]</code></td>
+<td><code>ON</code></td>
+</tr>
+<tr>
+<td><code>s[::2]</code></td>
+<td><code>PTO</code></td>
+</tr>
+<tr>
+<td><code>s[::-1]</code></td>
+<td><code>NOHTYP</code></td>
+</tr>
+</tbody></table>
+<p><strong>리스트 메서드</strong>: <code>append(x)</code>(뒤에 하나), <code>extend(목록)</code>(여러 개를 풀어서), <code>insert(i, x)</code>, <code>pop()</code>(마지막을 꺼냄), <code>remove(x)</code>(처음 나오는 x 하나 삭제), <code>sort()</code>·<code>sorted()</code>. <code>b = a</code> 는 같은 리스트를 공유하고 <code>a[:]</code>·<code>a.copy()</code> 는 복사한다. <code>[[0] * 2] * 3</code> 은 같은 안쪽 리스트를 세 번 참조해 한 칸을 바꾸면 세 줄이 같이 바뀐다.</p>
+<p><strong>자료형</strong>: 리스트 <code>[]</code>(변경 가능), 튜플 <code>()</code>(변경 불가), 집합 <code>{}</code>(중복 없음, <code>|</code> 합집합·<code>&amp;</code> 교집합·<code>-</code> 차집합), 딕셔너리 <code>{키: 값}</code>(<code>get(키, 기본값)</code>, <code>keys()</code>·<code>values()</code>·<code>items()</code>).</p>
+<p><strong>연산자</strong>: <code>/</code> 는 항상 실수, <code>//</code> 는 내림 나눗셈, <code>%</code> 는 나누는 수의 부호를 따른다, <code>**</code> 는 거듭제곱으로 오른쪽부터 계산한다(<code>2 ** 3 ** 2</code> = <code>2 ** 9</code> = 512).</p>
+<p><strong>함수</strong>: 기본값 매개변수(<code>def f(a, b=2)</code>), 키워드 인자(<code>f(1, c=10)</code>), <code>lambda x: x * 2</code>, <code>map</code>(모두 변환)·<code>filter</code>(조건에 맞는 것만)·<code>zip</code>(짝짓기)·<code>enumerate</code>(번호 붙이기). <strong>리스트 컴프리헨션</strong> <code>[x * x for x in range(1, 6) if x % 2]</code> 은 반복 + 조건 + 변환을 한 줄로 쓴 것이다.</p>
+<p><strong>클래스</strong>: 메서드 첫 매개변수는 <code>self</code>, 생성자는 <code>__init__</code>, 상속은 <code>class B(A):</code>, 부모 메서드 호출은 <code>super().메서드()</code>. 클래스 변수(<code>rate = 2</code>)는 모든 객체가 함께 쓰고, <code>self.money</code> 는 객체마다 따로다. 메서드가 <code>return self</code> 를 하면 <code>a.add(3).add(5)</code> 처럼 이어 부를 수 있다.</p>
+<pre><code class="language-python">class A:
+    def hi(self):
+        return &quot;A&quot;
+
+class B(A):
+    def hi(self):
+        return &quot;B&quot; + super().hi()   # 부모 결과 앞에 B 를 붙인다
+
+print(B().hi())                     # BA
+</code></pre>
+<p>출력 함수 <code>print(a, b)</code> 는 기본으로 값 사이에 공백 하나, 끝에 줄바꿈을 넣는다. <code>sep=&quot;&quot;</code>·<code>end=&quot;&quot;</code> 로 바꿀 수 있으니 출력 형식 문제에서 꼭 확인한다.</p>

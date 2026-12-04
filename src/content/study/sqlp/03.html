@@ -1,0 +1,134 @@
+<h2>서브쿼리가 놓이는 자리</h2>
+<p>서브쿼리는 놓이는 자리에 따라 이름과 성질이 다르다(문법은 sqld 07 목차). 실무에서는 &quot;어디에 두느냐&quot; 보다 <strong>&quot;몇 번 실행되느냐&quot;</strong> 를 먼저 생각한다.</p>
+<table>
+<thead>
+<tr>
+<th>자리</th>
+<th>이름</th>
+<th>돌려주는 것</th>
+<th>실무에서 걱정할 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>SELECT 목록</td>
+<td>스칼라 서브쿼리</td>
+<td>값 하나</td>
+<td>바깥 행마다 실행될 수 있다</td>
+</tr>
+<tr>
+<td>FROM</td>
+<td>파생 표(derived table)</td>
+<td>표</td>
+<td>임시 표로 만들어지면 인덱스가 없다</td>
+</tr>
+<tr>
+<td>WHERE·HAVING</td>
+<td>조건 서브쿼리</td>
+<td>값·목록·있음 여부</td>
+<td>NULL(NOT IN)·여러 행 오류</td>
+</tr>
+</tbody></table>
+<p>바깥 쿼리의 칸을 안에서 쓰는 서브쿼리를 <strong>상관 서브쿼리</strong>라 한다. 상관 서브쿼리는 논리적으로 바깥 행마다 다시 계산된다. 옵티마이저가 조인으로 바꾸거나 결과를 기억(캐시)해 줄이기도 하지만, 늘 그렇게 된다고 기대하면 안 된다.</p>
+<pre><code class="language-sql">-- 글 목록 20개에 댓글 수 붙이기: 바깥 20행 × 서브쿼리 20번 — 괜찮다
+SELECT p.id, p.title,
+       (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count
+FROM posts p
+ORDER BY p.id DESC
+LIMIT 20;
+</code></pre>
+<p>이 모양은 바깥 행이 적고 <code>comments.post_id</code> 에 인덱스가 있으면 충분히 빠르다. 오히려 모든 글의 댓글을 먼저 집계한 파생 표와 조인하면 20개만 필요한데 전체를 세는 셈이 된다. 반대로 바깥 행이 수만 개인 리포트에서 스칼라 서브쿼리를 여러 개 두면, 행마다 서브쿼리가 여러 번 돌아 느려진다. 그때는 미리 집계한 결과와 한 번에 조인하는 편이 낫다. <strong>바깥 행 수 × 서브쿼리 비용</strong> 으로 판단한다.</p>
+<p>스칼라 서브쿼리는 값을 하나만 돌려줘야 한다. 두 행 이상이 나오면 <code>Subquery returns more than 1 row</code> 오류가 난다. 행이 없으면 NULL 이다.</p>
+<h2>파생 표와 CTE</h2>
+<p>FROM 에 둔 서브쿼리(파생 표)와 <code>WITH</code> 로 이름 붙인 <strong>CTE(Common Table Expression)</strong> 는 둘 다 &quot;쿼리 안의 임시 결과 표&quot; 다. MariaDB 는 10.2 부터 CTE 를 지원한다.</p>
+<pre><code class="language-sql">WITH monthly AS (
+  SELECT member_id, DATE_FORMAT(ordered_at, &#39;%Y-%m&#39;) AS ym, SUM(amount) AS total
+  FROM orders
+  WHERE ordered_at &gt;= &#39;2026-01-01&#39;
+  GROUP BY member_id, ym
+),
+ranked AS (
+  SELECT ym, member_id, total,
+         ROW_NUMBER() OVER (PARTITION BY ym ORDER BY total DESC) AS rn
+  FROM monthly
+)
+SELECT ym, member_id, total FROM ranked WHERE rn &lt;= 3 ORDER BY ym, rn;
+</code></pre>
+<p>CTE 의 장점은 <strong>읽는 순서대로 단계를 쌓을 수 있다</strong>는 것이다. 위 쿼리는 &quot;월별 회원 합계 → 순위 매기기 → 상위 3명&quot; 이 위에서 아래로 읽힌다. 같은 내용을 파생 표로 쓰면 안쪽부터 거꾸로 읽어야 한다. 한 CTE 를 쿼리 안에서 여러 번 참조할 수도 있다.</p>
+<p>성능은 별개다. 옵티마이저는 파생 표·CTE 를 <strong>바깥 쿼리에 합치거나(merge)</strong>, <strong>임시 표로 만들어 두거나(materialize)</strong> 한다. 합치면 바깥 조건이 안으로 들어가 인덱스를 쓸 수 있다. 임시 표로 만들면 그 결과에는 원래 표의 인덱스가 없다. GROUP BY·DISTINCT·LIMIT·윈도 함수가 든 결과는 합칠 수 없어 대개 임시 표가 된다. 어떤 방식이 될지, 바깥 조건을 안으로 밀어 넣어 주는지(조건 푸시다운)는 버전마다 다르므로 EXPLAIN 의 <code>select_type</code>(DERIVED·MATERIALIZED 등)으로 확인한다. <strong>CTE 로 바꾸는 것은 읽기 좋게 하려는 것이지 빠르게 하려는 것이 아니다.</strong></p>
+<h2>조건 서브쿼리 고르기</h2>
+<p>WHERE 에 쓰는 서브쿼리는 뜻이 같아 보여도 NULL·중복·성능이 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>모양</th>
+<th>뜻</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>x IN (SELECT …)</code></td>
+<td>목록에 있음</td>
+<td>결과 중복은 상관없다</td>
+</tr>
+<tr>
+<td><code>EXISTS (SELECT …)</code></td>
+<td>짝이 있음</td>
+<td>바깥 칸과 이어 쓰는 상관 모양</td>
+</tr>
+<tr>
+<td><code>x NOT IN (SELECT …)</code></td>
+<td>목록에 없음</td>
+<td>결과에 NULL 이 있으면 늘 0행</td>
+</tr>
+<tr>
+<td><code>NOT EXISTS (SELECT …)</code></td>
+<td>짝이 없음</td>
+<td>NULL 에 안전</td>
+</tr>
+<tr>
+<td><code>x &gt; ALL (SELECT …)</code></td>
+<td>모든 값보다 큼</td>
+<td>결과가 비면 참</td>
+</tr>
+<tr>
+<td><code>x &gt; (SELECT MAX(…))</code></td>
+<td>최댓값보다 큼</td>
+<td>결과가 비면 NULL → 거짓</td>
+</tr>
+</tbody></table>
+<p><code>&gt; ALL</code> 과 <code>&gt; (SELECT MAX …)</code> 는 비슷해 보이지만 서브쿼리 결과가 비었을 때 다르다. ALL 은 &quot;비교할 것이 없으니 참&quot; 이고, MAX 는 NULL 이 되어 아무 행도 남지 않는다.</p>
+<p>&quot;평균보다 비싼 주문&quot; 처럼 비교 값이 하나인 경우는 비상관 스칼라 서브쿼리 <code>WHERE amount &gt; (SELECT AVG(amount) FROM orders)</code> 로 충분하다. 이 서브쿼리는 바깥 행과 상관없으니 한 번만 계산된다. &quot;그 회원의 평균보다 비싼 주문&quot; 처럼 행마다 기준이 다르면 상관 서브쿼리가 되고, 회원이 많으면 회원별 평균을 파생 표로 먼저 구해 조인하거나 윈도 함수(<code>AVG(amount) OVER (PARTITION BY member_id)</code>)를 쓴다.</p>
+<h2>재귀 CTE</h2>
+<p><code>WITH RECURSIVE</code> 는 자기 자신을 참조하는 CTE 다. 시작 행(앵커)을 만든 뒤, 직전 단계 결과로 다음 행을 만드는 일을 새 행이 안 나올 때까지 되풀이한다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[앵커: 시작 행] --&gt; B[재귀 부분: 직전 결과로 새 행] --&gt; C{새 행이 있나}
+  C --&gt;|있다| B
+  C --&gt;|없다| D[모두 UNION ALL 한 결과]
+</code></pre>
+<p>실무에서 자주 쓰는 곳은 둘이다. 첫째, <strong>날짜 표 만들기</strong>다. 매출이 없는 날도 0 으로 보이려면 날짜 목록이 있어야 하는데, 재귀 CTE 로 만들어 LEFT JOIN 한다.</p>
+<pre><code class="language-sql">WITH RECURSIVE days AS (
+  SELECT DATE(&#39;2026-10-01&#39;) AS d
+  UNION ALL
+  SELECT d + INTERVAL 1 DAY FROM days WHERE d &lt; &#39;2026-10-07&#39;
+)
+SELECT days.d, COALESCE(SUM(o.amount), 0) AS sales
+FROM days
+LEFT JOIN orders o ON o.ordered_at &gt;= days.d AND o.ordered_at &lt; days.d + INTERVAL 1 DAY
+GROUP BY days.d;
+</code></pre>
+<p>둘째, <strong>트리 따라가기</strong>다. 댓글의 답글, 카테고리의 하위 카테고리, 메모의 하위 페이지처럼 <code>parent_id</code> 로 이어진 구조를 깊이와 함께 펼친다.</p>
+<pre><code class="language-sql">WITH RECURSIVE tree AS (
+  SELECT id, parent_id, title, 0 AS depth FROM notes WHERE id = 1
+  UNION ALL
+  SELECT n.id, n.parent_id, n.title, t.depth + 1
+  FROM notes n JOIN tree t ON n.parent_id = t.id
+)
+SELECT * FROM tree;
+</code></pre>
+<p>재귀 부분의 종료 조건(<code>WHERE d &lt; …</code>)이나 데이터에 순환(자기 자신이 조상이 되는 잘못된 parent_id)이 있으면 끝없이 돈다. DB 는 반복 횟수 상한 변수(MariaDB <code>max_recursive_iterations</code>, MySQL <code>cte_max_recursion_depth</code>)로 멈추지만, 기본값은 제품·버전마다 다르니 쿼리에 깊이 제한(<code>WHERE t.depth &lt; 20</code>)을 직접 두는 편이 안전하다. 트리 깊이가 얕고 고정이면 재귀 대신 앱에서 한 번에 다 읽어 메모리에서 나무를 만드는 것도 흔한 방법이다.</p>
+<h2>서브쿼리로 바꾸기·지우기</h2>
+<p>UPDATE·DELETE 에도 서브쿼리를 쓴다. &quot;90일 넘게 로그인하지 않은 회원의 세션 지우기&quot; 처럼 다른 표 조건으로 고를 때다.</p>
+<pre><code class="language-sql">DELETE FROM auth_sessions
+WHERE member_id IN (SELECT id FROM members WHERE last_login_at &lt; NOW() - INTERVAL 90 DAY);
+</code></pre>
+<p>MariaDB·MySQL 은 다중 표 문법 <code>DELETE s FROM auth_sessions s JOIN members m ON … WHERE …</code> 과 <code>UPDATE a JOIN b ON … SET …</code> 도 지원하며, 뜻이 같으면 이쪽이 계획을 예상하기 쉽다. 바꾸는 표 자신을 서브쿼리에서 읽는 모양(<code>UPDATE posts SET … WHERE id IN (SELECT … FROM posts …)</code>)은 MySQL 에서 오류(1093)가 나고, MariaDB 는 10.3 부터 허용한다. 어느 쪽이든 많은 행을 한 번에 바꾸면 잠금이 길어지므로, 큰 변경은 11 목차의 나눠서 처리하기를 따른다.</p>

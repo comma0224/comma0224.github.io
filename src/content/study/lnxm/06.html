@@ -1,0 +1,308 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 KAIT(한국정보통신진흥협회) 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>패키지와 의존성</h2>
+<p>패키지는 컴파일한 프로그램 파일·설정 파일·설치 스크립트와 <strong>정보</strong>(이름·버전·필요한 다른 패키지)를 한 파일로 묶은 것이다. 어떤 패키지가 돌려면 다른 패키지(라이브러리 등)가 먼저 있어야 하는 관계를 <strong>의존성</strong>이라 한다.</p>
+<table>
+<thead>
+<tr>
+<th>계열</th>
+<th>저수준 도구 (파일 하나 설치·조회)</th>
+<th>고수준 도구 (저장소에서 의존성까지)</th>
+<th>패키지 파일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>레드햇</td>
+<td><code>rpm</code></td>
+<td><code>yum</code> → <code>dnf</code>(RHEL 8 이후·Fedora)</td>
+<td><code>.rpm</code></td>
+</tr>
+<tr>
+<td>데비안</td>
+<td><code>dpkg</code></td>
+<td><code>apt-get</code>·<code>apt-cache</code> → <code>apt</code></td>
+<td><code>.deb</code></td>
+</tr>
+<tr>
+<td>SUSE</td>
+<td><code>rpm</code></td>
+<td><code>zypper</code></td>
+<td><code>.rpm</code></td>
+</tr>
+</tbody></table>
+<p>저수준 도구는 의존성을 확인만 하고 모자라면 설치를 멈춘다. 고수준 도구는 <strong>저장소(repository)</strong> 에서 필요한 패키지를 찾아 함께 받아 설치한다.</p>
+<p>RPM 파일 이름은 <code>이름-버전-릴리스.아키텍처.rpm</code> 꼴이다.</p>
+<pre><code class="language-text">httpd-2.4.57-5.el9.x86_64.rpm
+이름   버전    릴리스  아키텍처
+</code></pre>
+<p>아키텍처 자리의 <code>noarch</code> 는 하드웨어와 무관한 패키지(스크립트·문서), <code>src</code> 는 소스 RPM 이다. 데비안 파일은 <code>이름_버전-리비전_아키텍처.deb</code>(예 <code>nginx_1.24.0-2_amd64.deb</code>)이다.</p>
+<h2>rpm 과 yum·dnf</h2>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>rpm -ivh 파일.rpm</code></td>
+<td>설치 (-i 설치, -v 자세히, -h 진행 막대 #)</td>
+</tr>
+<tr>
+<td><code>rpm -Uvh 파일.rpm</code></td>
+<td>업그레이드 — 없으면 설치</td>
+</tr>
+<tr>
+<td><code>rpm -Fvh 파일.rpm</code></td>
+<td>이미 설치된 것만 업그레이드</td>
+</tr>
+<tr>
+<td><code>rpm -e 이름</code></td>
+<td>삭제 (파일 이름이 아니라 패키지 이름)</td>
+</tr>
+<tr>
+<td><code>rpm -qa</code></td>
+<td>설치된 모든 패키지</td>
+</tr>
+<tr>
+<td><code>rpm -q 이름</code></td>
+<td>설치 여부·버전</td>
+</tr>
+<tr>
+<td><code>rpm -qi 이름</code></td>
+<td>패키지 정보</td>
+</tr>
+<tr>
+<td><code>rpm -ql 이름</code></td>
+<td>설치한 파일 목록</td>
+</tr>
+<tr>
+<td><code>rpm -qc 이름</code> / <code>-qd</code></td>
+<td>설정 파일 / 문서 파일만</td>
+</tr>
+<tr>
+<td><code>rpm -qf /경로/파일</code></td>
+<td>이 파일이 어느 패키지에서 왔는지</td>
+</tr>
+<tr>
+<td><code>rpm -qR 이름</code></td>
+<td>필요한 의존성</td>
+</tr>
+<tr>
+<td><code>rpm -qpi 파일.rpm</code></td>
+<td>아직 설치 안 한 패키지 파일의 정보 (-p)</td>
+</tr>
+<tr>
+<td><code>rpm -V 이름</code></td>
+<td>설치 뒤 파일이 바뀌었는지 검증</td>
+</tr>
+<tr>
+<td><code>rpm --import 키</code></td>
+<td>서명 확인용 GPG 키 가져오기</td>
+</tr>
+<tr>
+<td><code>--nodeps</code> / <code>--force</code></td>
+<td>의존성 무시 / 강제 (권장하지 않음)</td>
+</tr>
+</tbody></table>
+<pre><code class="language-bash">$ yum install httpd           # 의존성까지 설치 (-y 는 묻지 않음)
+$ yum remove httpd
+$ yum update                  # 모든 패키지 갱신 (이름 주면 그것만)
+$ yum check-update            # 갱신할 것 목록
+$ yum list installed          # 설치된 목록
+$ yum info httpd
+$ yum search nginx            # 이름·설명에서 찾기
+$ yum provides /usr/bin/dig   # 이 파일을 주는 패키지
+$ yum groupinstall &quot;Development Tools&quot;
+$ yum history                 # 작업 기록 (undo 로 되돌리기)
+$ yum clean all               # 받아 둔 캐시 지우기
+</code></pre>
+<p><code>dnf</code> 는 같은 하위 명령을 쓴다. 저장소 설정은 <code>/etc/yum.repos.d/*.repo</code> 이고 각 저장소에 <code>[이름]</code>·<code>name=</code>·<code>baseurl=</code>(또는 <code>mirrorlist=</code>)·<code>enabled=1</code>·<code>gpgcheck=1</code>·<code>gpgkey=</code> 을 적는다. yum 전체 설정은 <code>/etc/yum.conf</code>(dnf 는 <code>/etc/dnf/dnf.conf</code>)다.</p>
+<h2>dpkg 와 apt</h2>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>dpkg -i 파일.deb</code></td>
+<td>설치</td>
+</tr>
+<tr>
+<td><code>dpkg -r 이름</code></td>
+<td>삭제 (설정 파일은 남김)</td>
+</tr>
+<tr>
+<td><code>dpkg -P 이름</code></td>
+<td>설정 파일까지 완전 삭제(purge)</td>
+</tr>
+<tr>
+<td><code>dpkg -l</code></td>
+<td>설치 목록 (첫 칸 <code>ii</code> = 설치됨)</td>
+</tr>
+<tr>
+<td><code>dpkg -L 이름</code></td>
+<td>설치한 파일 목록</td>
+</tr>
+<tr>
+<td><code>dpkg -S /경로/파일</code></td>
+<td>이 파일이 어느 패키지에서 왔는지</td>
+</tr>
+<tr>
+<td><code>dpkg -s 이름</code></td>
+<td>상태·정보</td>
+</tr>
+<tr>
+<td><code>dpkg-reconfigure 이름</code></td>
+<td>설치 때 물었던 설정을 다시</td>
+</tr>
+</tbody></table>
+<pre><code class="language-bash">$ apt-get update              # 저장소의 패키지 목록 새로 받기 (설치는 안 함)
+$ apt-get upgrade             # 설치된 패키지를 새 버전으로
+$ apt-get dist-upgrade        # 의존성 변화(새로 깔기·지우기)까지 허용한 갱신
+$ apt-get install nginx
+$ apt-get remove nginx        # 설정 남김
+$ apt-get purge nginx         # 설정까지
+$ apt-get autoremove          # 더 이상 필요 없는 의존 패키지 정리
+$ apt-cache search 단어
+$ apt-cache show nginx
+$ apt-cache depends nginx     # 의존 목록
+</code></pre>
+<p><code>apt</code> 는 위 둘을 합친 새 명령(<code>apt install</code>, <code>apt search</code>, <code>apt list --installed</code>, <code>apt full-upgrade</code>)이다. 저장소 목록은 <code>/etc/apt/sources.list</code> 와 <code>/etc/apt/sources.list.d/</code> 에 <code>deb 주소 배포판이름 구성요소</code> 꼴로 적는다. <strong><code>update</code> 는 목록만 갱신하고 <code>upgrade</code> 가 실제 갱신</strong>이라는 차이가 자주 나온다.</p>
+<h2>압축과 묶음 — tar·gzip·bzip2·xz</h2>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>확장자</th>
+<th>풀기</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gzip</code></td>
+<td><code>.gz</code></td>
+<td><code>gunzip</code>, <code>gzip -d</code></td>
+<td>빠르고 널리 쓰임</td>
+</tr>
+<tr>
+<td><code>bzip2</code></td>
+<td><code>.bz2</code></td>
+<td><code>bunzip2</code>, <code>bzip2 -d</code></td>
+<td>gzip 보다 잘 줄고 느림</td>
+</tr>
+<tr>
+<td><code>xz</code></td>
+<td><code>.xz</code></td>
+<td><code>unxz</code>, <code>xz -d</code></td>
+<td>셋 중 가장 잘 줄고 가장 느림</td>
+</tr>
+<tr>
+<td><code>zip</code></td>
+<td><code>.zip</code></td>
+<td><code>unzip</code></td>
+<td>묶기와 압축을 함께, 윈도와 호환</td>
+</tr>
+<tr>
+<td><code>compress</code></td>
+<td><code>.Z</code></td>
+<td><code>uncompress</code></td>
+<td>오래된 유닉스 방식</td>
+</tr>
+</tbody></table>
+<p>gzip·bzip2·xz 는 <strong>파일 하나</strong>를 압축하고 원본을 압축 파일로 바꾼다(<code>-k</code> 로 원본 유지). 여러 파일·디렉터리는 먼저 <code>tar</code> 로 하나로 묶는다.</p>
+<table>
+<thead>
+<tr>
+<th>tar 옵션</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>c</code> / <code>x</code> / <code>t</code></td>
+<td>만들기 / 풀기 / 목록 보기</td>
+</tr>
+<tr>
+<td><code>f 파일</code></td>
+<td>묶음 파일 이름 (거의 항상 씀)</td>
+</tr>
+<tr>
+<td><code>v</code></td>
+<td>처리하는 파일 이름 보이기</td>
+</tr>
+<tr>
+<td><code>z</code> / <code>j</code> / <code>J</code></td>
+<td>gzip / bzip2 / xz 로 함께 압축·풀기</td>
+</tr>
+<tr>
+<td><code>C 디렉터리</code></td>
+<td>그 디렉터리에 풀기</td>
+</tr>
+<tr>
+<td><code>p</code></td>
+<td>권한 유지</td>
+</tr>
+<tr>
+<td><code>r</code> / <code>u</code></td>
+<td>묶음 끝에 추가 / 바뀐 것만 추가 (압축 안 된 tar 만)</td>
+</tr>
+</tbody></table>
+<pre><code class="language-bash">$ tar cvf backup.tar /etc          # 묶기만
+$ tar czvf backup.tar.gz /etc      # 묶고 gzip (.tgz)
+$ tar cjvf backup.tar.bz2 /etc
+$ tar cJvf backup.tar.xz /etc
+$ tar tvf backup.tar               # 목록
+$ tar xzvf backup.tar.gz -C /tmp   # /tmp 에 풀기
+</code></pre>
+<h2>소스 설치와 라이브러리</h2>
+<p>패키지가 없거나 옵션을 바꿔 빌드해야 할 때는 소스를 직접 컴파일한다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[tar xzf 소스.tar.gz] --&gt; B[./configure&lt;br&gt;환경 검사·Makefile 생성]
+  B --&gt; C[make&lt;br&gt;컴파일]
+  C --&gt; D[make install&lt;br&gt;설치 root]
+</code></pre>
+<p><code>./configure --prefix=/usr/local/app</code> 처럼 설치 위치와 기능을 정하면 그 결과로 <strong>Makefile</strong> 이 생긴다. <code>make</code> 는 Makefile 을 읽어 바뀐 것만 다시 컴파일하고, <code>make install</code> 이 파일을 제자리에 복사한다. <code>make clean</code> 은 컴파일 결과물을 지운다. 컴파일러는 <code>gcc</code>(C)·<code>g++</code>(C++)이고, <code>cmake</code> 를 쓰는 프로젝트는 <code>cmake</code> 가 Makefile 을 만든다. 소스 설치는 패키지 관리자가 모르므로 삭제·갱신을 직접 챙겨야 한다.</p>
+<table>
+<thead>
+<tr>
+<th>라이브러리</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>정적 (<code>.a</code>)</td>
+<td>컴파일할 때 실행 파일 안에 복사 — 크지만 혼자 돈다</td>
+</tr>
+<tr>
+<td>공유 (<code>.so</code>)</td>
+<td>실행할 때 불러 씀 — 여러 프로그램이 나눠 씀, 라이브러리만 갱신하면 됨</td>
+</tr>
+</tbody></table>
+<table>
+<thead>
+<tr>
+<th>명령·파일</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ldd /usr/bin/ssh</code></td>
+<td>실행 파일이 쓰는 공유 라이브러리 목록</td>
+</tr>
+<tr>
+<td><code>/etc/ld.so.conf</code>·<code>/etc/ld.so.conf.d/</code></td>
+<td>공유 라이브러리를 찾을 디렉터리 목록</td>
+</tr>
+<tr>
+<td><code>ldconfig</code></td>
+<td>위 목록으로 캐시 <code>/etc/ld.so.cache</code> 다시 만들기</td>
+</tr>
+<tr>
+<td><code>LD_LIBRARY_PATH</code></td>
+<td>실행할 때 먼저 찾을 라이브러리 디렉터리(환경 변수)</td>
+</tr>
+</tbody></table>
+<p>새 라이브러리를 <code>/usr/local/lib</code> 에 설치했는데 프로그램이 못 찾으면, 그 경로를 <code>ld.so.conf.d</code> 에 넣고 <code>ldconfig</code> 를 실행한다.</p>

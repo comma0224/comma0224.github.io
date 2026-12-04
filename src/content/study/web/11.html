@@ -1,0 +1,132 @@
+<h2>JPA 와 영속성 컨텍스트</h2>
+<p>Spring 에서 DB 를 다루는 방법은 크게 둘이다. SQL 을 직접 쓰는 <strong>JdbcTemplate</strong>(또는 MyBatis), 그리고 객체와 테이블을 이어 주는 <strong>JPA</strong>(구현체는 Hibernate)다. JPA 는 엔티티 클래스를 테이블에 대응시키고, 객체를 고치면 SQL 을 대신 만들어 준다.</p>
+<pre><code class="language-java">@Entity @Table(name = &quot;posts&quot;)
+public class Post {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
+    String title;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = &quot;member_id&quot;) Member author;
+    @Version int version;                     // 낙관적 잠금용(아래)
+    protected Post() {}                       // JPA 가 쓰는 기본 생성자
+}
+public interface PostRepository extends JpaRepository&lt;Post, Long&gt; {
+    List&lt;Post&gt; findTop20ByIdLessThanOrderByIdDesc(long before);   // 메서드 이름으로 쿼리 생성
+}
+</code></pre>
+<p>트랜잭션 안에서 읽은 엔티티는 <strong>영속성 컨텍스트</strong>(트랜잭션 동안의 엔티티 보관함)에 들어간다. 같은 id 를 다시 찾으면 DB 에 가지 않고 보관함에서 꺼내 주고, 트랜잭션이 끝날 때 처음 모습과 비교해 바뀐 칸을 UPDATE 한다(<strong>변경 감지</strong>, dirty checking). 그래서 <code>post.setTitle(t)</code> 만 하고 <code>save</code> 를 부르지 않아도 저장된다. 반대로 트랜잭션 밖에서 고친 엔티티는 저장되지 않는다.</p>
+<p>DB 구조는 JPA 가 바꾸게 두지 않는다. <code>spring.jpa.hibernate.ddl-auto=validate</code> 로 &quot;엔티티와 테이블이 맞는지 확인만&quot; 하게 하고, 테이블 변경은 Flyway 같은 <strong>마이그레이션 파일</strong>(<code>V2__add_post_tag.sql</code>)로 순서대로 적용한다. <code>update</code> 는 칸을 지우거나 이름을 바꾸지 못하고, 운영에서 무엇이 바뀌었는지 기록도 남지 않는다.</p>
+<h2>지연 로딩과 N+1</h2>
+<p><code>@ManyToOne(fetch = LAZY)</code> 인 <code>author</code> 는 처음엔 가짜 객체(프록시)로 있다가 실제로 칸을 읽을 때 SELECT 한다. 이것이 목록에서 문제를 만든다.</p>
+<pre><code class="language-java">List&lt;Post&gt; posts = repo.findTop20ByIdLessThanOrderByIdDesc(before);   // SELECT 1번
+for (Post p : posts) p.author.getNickname();                         // 글마다 회원 SELECT → 20번
+</code></pre>
+<p>목록 하나에 쿼리가 1 + N 번 나가는 이 현상을 <strong>N+1 문제</strong>라 한다. 개발 중 데이터가 적을 때는 티가 안 나다가 운영에서 느려진다.</p>
+<table>
+<thead>
+<tr>
+<th>해결</th>
+<th>방법</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>페치 조인</td>
+<td><code>select p from Post p join fetch p.author where …</code></td>
+<td>컬렉션(@OneToMany) 페치 조인은 페이지 처리와 함께 쓰면 메모리에서 자른다</td>
+</tr>
+<tr>
+<td><code>@EntityGraph(attributePaths = &quot;author&quot;)</code></td>
+<td>리포지토리 메서드에 붙임</td>
+<td>같은 효과, 쿼리 문자열 없이</td>
+</tr>
+<tr>
+<td>배치 크기</td>
+<td><code>default_batch_fetch_size: 100</code></td>
+<td>N 번을 <code>IN (…)</code> 몇 번으로 줄임 — 컬렉션에 알맞음</td>
+</tr>
+<tr>
+<td>필요한 칸만 DTO 로</td>
+<td><code>select new PostRow(p.id, p.title, m.nickname) …</code></td>
+<td>목록 화면에 가장 가볍다</td>
+</tr>
+</tbody></table>
+<p><code>@ManyToOne</code> 의 기본은 즉시 로딩(EAGER)인데, 즉시 로딩은 쓰지 않는 곳에서도 조인·추가 쿼리를 만들므로 <strong>모두 LAZY 로 두고 필요한 곳에서 함께 불러오는</strong> 것이 원칙이다. 개발 중에는 SQL 로그를 켜 두고 화면 하나에 쿼리가 몇 번 나가는지 세어 본다.</p>
+<p>트랜잭션이 끝난 뒤 LAZY 칸을 읽으면 <code>LazyInitializationException</code> 이 난다. Spring Boot 의 기본값인 open-in-view(OSIV)는 이것을 막으려고 응답을 다 만들 때까지 DB 연결을 붙잡아 두는데, 그러면 느린 요청이 연결을 오래 차지한다. <code>spring.jpa.open-in-view=false</code> 로 끄고, 서비스 안에서 필요한 것을 DTO 로 만들어 돌려주는 편이 예측하기 쉽다.</p>
+<h2>@Transactional 을 제대로 쓰기</h2>
+<pre><code class="language-java">@Service
+public class ShopService {
+    @Transactional
+    public void buy(long memberId, long itemId) {
+        Item item = items.findById(itemId).orElseThrow(() -&gt; new ApiException(NOT_FOUND, &quot;NO_ITEM&quot;));
+        owned.insert(memberId, itemId);                      // UNIQUE(회원, 아이템) — 중복이면 예외
+        int n = members.spendCash(memberId, item.price());   // UPDATE … SET cash = cash - ? WHERE id = ? AND cash &gt;= ?
+        if (n == 0) throw new ApiException(CONFLICT, &quot;CASH_SHORT&quot;);   // 런타임 예외 → 위의 insert 도 롤백
+    }
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>알아 둘 동작</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>롤백 조건</td>
+<td>기본은 <strong>런타임 예외(unchecked)</strong> 에서만 롤백. 검사 예외(IOException 등)는 커밋된다 — <code>rollbackFor</code> 로 바꿀 수 있음</td>
+</tr>
+<tr>
+<td>자기 호출</td>
+<td>같은 클래스 안에서 <code>this.other()</code> 를 부르면 프록시를 거치지 않아 other 의 @Transactional 이 무시된다</td>
+</tr>
+<tr>
+<td>공개 메서드</td>
+<td>프록시가 가로챌 수 있는 메서드(보통 public)에만 적용</td>
+</tr>
+<tr>
+<td>전파 기본값 REQUIRED</td>
+<td>이미 트랜잭션이 있으면 거기에 참여 — 안쪽에서 예외가 나면 바깥까지 롤백 표시</td>
+</tr>
+<tr>
+<td><code>readOnly = true</code></td>
+<td>변경 감지를 생략해 읽기 전용 작업이 가벼워짐</td>
+</tr>
+<tr>
+<td>예외를 잡고 삼키기</td>
+<td>안쪽 메서드가 롤백 표시를 남긴 뒤 바깥에서 잡아 정상 종료하면 커밋 시점에 <code>UnexpectedRollbackException</code></td>
+</tr>
+</tbody></table>
+<p>트랜잭션은 <strong>짧게</strong> 유지한다. 트랜잭션 안에서 외부 API 를 부르거나 메일을 보내면, 그 몇 초 동안 DB 연결과 잠금을 붙잡는다. 게다가 메일을 보낸 뒤 트랜잭션이 롤백되면 &quot;가입 안 된 사람에게 환영 메일&quot; 이 나간다. 외부 호출은 트랜잭션 밖에서 하거나, <strong>커밋된 뒤에</strong> 실행되게(<code>@TransactionalEventListener(phase = AFTER_COMMIT)</code>) 한다.</p>
+<h2>동시에 고칠 때 — 원자적 갱신과 잠금</h2>
+<p>조회수·잔액·재고처럼 여러 요청이 동시에 바꾸는 값은 &quot;읽고 → 자바에서 계산하고 → 저장&quot; 하면 갱신이 사라진다.</p>
+<pre><code class="language-java">Member m = repo.findById(id).get();     // 두 요청이 동시에 cash=1000 을 읽고
+m.setCash(m.getCash() - 300);           // 각자 700 으로 계산해
+                                        // 둘 다 700 저장 → 300 이 한 번만 빠짐
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>원자적 UPDATE <code>SET cnt = cnt + 1</code>, <code>SET cash = cash - ? WHERE cash &gt;= ?</code></td>
+<td>카운터·잔액 — 가장 간단하고 빠름. 바뀐 줄 수로 성공 여부 판단</td>
+</tr>
+<tr>
+<td>낙관적 잠금 <code>@Version</code></td>
+<td>충돌이 드문 편집(메모·글) — 저장 때 버전이 다르면 실패시키고 사용자에게 알림(409)</td>
+</tr>
+<tr>
+<td>비관적 잠금 <code>SELECT … FOR UPDATE</code></td>
+<td>충돌이 잦고 반드시 차례로 처리해야 할 때 — 잠금 대기·교착 주의</td>
+</tr>
+<tr>
+<td>UNIQUE 제약</td>
+<td>&quot;한 번만&quot; 을 DB 가 보장 — 중복 구매·중복 추천·멱등 키</td>
+</tr>
+</tbody></table>
+<p>&quot;이미 있는지 SELECT 로 확인한 뒤 INSERT&quot; 는 동시에 두 요청이 모두 &quot;없음&quot; 을 볼 수 있어 중복을 막지 못한다. UNIQUE 제약을 두고 INSERT 를 시도한 뒤 <code>DataIntegrityViolationException</code>(또는 <code>INSERT IGNORE</code>·<code>ON DUPLICATE KEY UPDATE</code>)으로 처리한다. 격리 수준과 잠금의 원리는 db 과목에서 다뤘다.</p>
+<h2>연결 풀과 대량 처리</h2>
+<p>DB 연결은 만들기 비싸서 <strong>연결 풀</strong>(Spring Boot 기본 HikariCP)에 미리 몇 개 만들어 두고 빌려 쓴다. 풀 크기를 무작정 키우면 DB 가 감당할 동시 쿼리만 늘어 오히려 느려진다. 보통 수십 개 이하에서 시작해, 연결을 기다리는 시간(대기 시간 지표)을 보고 조정한다. 연결이 모자라는 진짜 원인은 대개 풀 크기가 아니라 <strong>트랜잭션이 너무 길어</strong> 연결을 오래 쥐고 있는 것이다.</p>
+<p>수천 줄을 넣거나 고칠 때는 엔티티를 하나씩 <code>save</code> 하지 않는다. JPA 는 IDENTITY 키를 쓰면 INSERT 를 묶어 보내지 못하므로, JdbcTemplate 의 <code>batchUpdate</code> 로 묶어 보내거나 <code>INSERT … ON DUPLICATE KEY UPDATE</code> 같은 SQL 을 직접 쓰는 편이 수십 배 빠르다. JPA 와 JdbcTemplate 은 같은 트랜잭션 안에서 함께 쓸 수 있으므로, 단순 조회·변경은 JPA, 대량·특수 SQL 은 JdbcTemplate 으로 나누는 구성이 흔하다.</p>

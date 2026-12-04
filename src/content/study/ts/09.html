@@ -1,0 +1,138 @@
+<h2>경계에서 타입은 사라진다</h2>
+<p>프론트의 TypeScript 와 백엔드의 Java 는 서로의 타입을 모른다. 둘 사이에 오가는 것은 <strong>JSON 글자</strong>뿐이다. 그래서 <code>fetch</code> 결과의 타입은 컴파일러가 알 수 없고, 표준 타입 선언도 <code>res.json()</code> 을 <code>Promise&lt;any&gt;</code> 로 둔다. <code>JSON.parse</code> 도 <code>any</code> 를 돌려준다.</p>
+<pre><code class="language-ts">const res = await fetch(&#39;/api/me&#39;);
+const me = await res.json();          // any — 무엇이든 통과
+me.nickname.toUpperCase();            // 서버가 nickname 을 안 보내면 실행 중 TypeError
+</code></pre>
+<p><code>any</code> 는 퍼진다. <code>me</code> 를 넘겨받은 함수, 그 함수의 결과까지 검사가 꺼진 채로 흘러간다. 그래서 API 를 부르는 곳은 한 군데로 모으고, 그 출구에서 타입을 정해 내보내는 것이 첫걸음이다. 응답 설계 자체(상태 코드·오류 모양)는 web 과목 &#39;REST API 설계&#39; 에서 다뤘다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[&quot;Spring: Java 객체&quot;] --&gt;|Jackson 직렬화| B[&quot;JSON 글자&quot;]
+  B --&gt;|res.json| C[&quot;any&quot;]
+  C --&gt;|&quot;api() 한 곳에서 타입 정하기·검증&quot;| D[&quot;Member 타입&quot;]
+  D --&gt; E[화면 코드]
+</code></pre>
+<h2>api() 함수 하나로 모으기</h2>
+<p>예시 서비스처럼 실패 응답이 <code>{&quot;code&quot;: &quot;...&quot;}</code> 하나로 정해져 있다면, 부르는 함수가 상태 코드를 먼저 보고 실패를 오류 객체로 바꾼다.</p>
+<pre><code class="language-ts">export class ApiError extends Error {
+  constructor(public code: string, public status: number) { super(code); }
+}
+
+export async function api&lt;T&gt;(path: string, init?: RequestInit): Promise&lt;T&gt; {
+  const res = await fetch(&#39;/api&#39; + path, init);
+  if (!res.ok) {
+    const body: unknown = await res.json().catch(() =&gt; null);
+    const code = typeof body === &#39;object&#39; &amp;&amp; body !== null &amp;&amp; &#39;code&#39; in body &amp;&amp; typeof body.code === &#39;string&#39;
+      ? body.code : &#39;UNKNOWN&#39;;
+    throw new ApiError(code, res.status);
+  }
+  if (res.status === 204) return undefined as T;   // 본문 없음 — json() 을 부르면 SyntaxError
+  return res.json() as Promise&lt;T&gt;;
+}
+</code></pre>
+<p>여기서 몇 가지를 짚어 둔다.</p>
+<ul>
+<li><code>res.ok</code> 를 먼저 본다. <code>fetch</code> 는 404·500 에도 <strong>예외를 던지지 않는다</strong>. 네트워크가 끊겼을 때만 던진다.</li>
+<li>본문이 없는 204 응답에 <code>res.json()</code> 을 부르면 &quot;Unexpected end of JSON input&quot; 오류가 난다.</li>
+<li>마지막 줄의 <code>as Promise&lt;T&gt;</code> 는 03 목차에서 본 &#39;반환에만 나오는 T&#39; 다. 이 함수는 타입을 정하는 곳이지 <strong>검증하는 곳은 아니다</strong>. 자기 서버처럼 계약이 분명한 응답은 이 정도로 두고, 외부 API 나 모양이 자주 바뀌는 응답은 10 목차의 검증 함수를 거친다.</li>
+</ul>
+<p><code>catch (e)</code> 의 <code>e</code> 는 strict 모드에서 <code>unknown</code> 이다(<code>useUnknownInCatchVariables</code>). 무엇이 던져질지 알 수 없기 때문이다. <code>e.message</code> 를 바로 읽으면 오류가 나므로 <code>e instanceof ApiError</code> 로 좁힌 뒤 <code>e.code</code> 를 쓴다.</p>
+<h2>JSON 이 바꿔 버리는 값들</h2>
+<p>같은 값이라도 JSON 을 한 번 거치면 모양이 달라진다. 응답 타입을 적을 때는 <strong>서버의 타입이 아니라 JSON 을 거친 뒤의 타입</strong>을 적어야 한다.</p>
+<table>
+<thead>
+<tr>
+<th>서버 쪽 값</th>
+<th>JSON 을 거친 뒤</th>
+<th>응답 타입에 적을 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>LocalDateTime</code>·<code>Instant</code></td>
+<td><code>&quot;2026-10-23T04:00:00Z&quot;</code> 같은 문자열</td>
+<td><code>string</code> (필요할 때 <code>new Date()</code>)</td>
+</tr>
+<tr>
+<td><code>Map</code>·<code>Set</code>(JS)</td>
+<td><code>{}</code> 빈 객체</td>
+<td>배열이나 평범한 객체로 바꿔 보낸다</td>
+</tr>
+<tr>
+<td><code>undefined</code> 칸(JS)</td>
+<td>칸 자체가 빠짐</td>
+<td><code>?:</code> 선택 속성</td>
+</tr>
+<tr>
+<td><code>null</code> 칸</td>
+<td><code>null</code> 그대로</td>
+<td><code>T | null</code></td>
+</tr>
+<tr>
+<td>Java <code>long</code> 의 큰 수</td>
+<td>2^53 을 넘으면 JS number 정밀도 손실</td>
+<td>문자열로 보내기</td>
+</tr>
+<tr>
+<td>Java <code>enum</code></td>
+<td>이름 문자열 <code>&quot;STAFF&quot;</code></td>
+<td>리터럴 유니온</td>
+</tr>
+<tr>
+<td><code>NaN</code>·<code>Infinity</code></td>
+<td><code>null</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>BigInt</code>(JS)</td>
+<td><code>JSON.stringify</code> 가 TypeError</td>
+<td>문자열로 바꿔 보낸다</td>
+</tr>
+</tbody></table>
+<p><code>interface Post { createdAt: Date }</code> 처럼 적으면 타입은 <code>Date</code> 인데 실제 값은 문자열이라, <code>post.createdAt.getTime()</code> 이 실행 중에 터진다. 큰 숫자도 조심한다. <code>JSON.parse(&#39;{&quot;id&quot;:9007199254740993}&#39;).id</code> 는 <code>9007199254740992</code> 가 된다. 아이디를 DB 자동 증가 값으로 쓰는 사이트에서는 거의 닿지 않지만, 외부 시스템의 64비트 아이디(눈송이 아이디 등)는 쉽게 넘는다.</p>
+<p><strong>없음의 두 모양</strong>도 구분한다. 백엔드가 <code>null</code> 칸을 그대로 보내면 <code>bio: string | null</code>, 빼고 보내면(Jackson 의 NON_NULL 설정 등) <code>bio?: string</code> 이다. 양쪽이 섞이면 <code>bio?: string | null</code> 이 되는데, 이런 타입은 확인이 번거로우므로 백엔드에서 한 가지로 정해 두는 편이 좋다.</p>
+<h2>응답 타입을 한 곳에서 관리하기</h2>
+<p>응답 타입을 손으로 적는다면 기능 폴더마다 흩지 말고 API 와 가까운 곳(<code>lib/community.ts</code> 처럼)에 모은다. 같은 모양을 화면마다 다시 적으면 백엔드가 바뀔 때 한 곳만 고쳐지고 나머지가 틀린 채 남는다.</p>
+<pre><code class="language-ts">export type Role = &#39;MEMBER&#39; | &#39;STAFF&#39; | &#39;MASTER&#39;;
+export type Member = { id: number; nickname: string; role: Role; bio: string | null; joinedAt: string };
+export type Page&lt;T&gt; = { items: T[]; next: number | null };
+export const getMember = (id: number) =&gt; api&lt;Member&gt;(`/members/${id}`);
+</code></pre>
+<p>규모가 커지면 손으로 맞추는 대신 <strong>한쪽에서 만들어 내는</strong> 방법을 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>흐름</th>
+<th>장단점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>손으로 적기</td>
+<td>백엔드 DTO 를 보고 TS 타입을 적음</td>
+<td>단순하지만 어긋나도 모른다</td>
+</tr>
+<tr>
+<td>OpenAPI 생성</td>
+<td>Spring 이 명세(JSON)를 내고, 도구가 TS 타입을 만듦</td>
+<td>맞춰지지만 생성 단계가 하나 늘어난다</td>
+</tr>
+<tr>
+<td>스키마 공유</td>
+<td>한 스키마(Zod 등)에서 타입과 검증을 함께</td>
+<td>검증까지 되지만 백엔드가 JS 여야 쉽다</td>
+</tr>
+<tr>
+<td>실행 중 검증</td>
+<td>받을 때마다 검증 함수로 확인</td>
+<td>어긋나면 바로 알지만 코드가 늘어난다</td>
+</tr>
+</tbody></table>
+<p>어느 방법이든 핵심은 &quot;진실은 한 곳&quot; 이다. Java 백엔드와 TS 프론트처럼 언어가 다르면 OpenAPI 생성이나 경계에서의 검증이 흔한 선택이다.</p>
+<h2>결과 타입과 화면 상태</h2>
+<p>호출 결과를 화면에서 다룰 때는 02 목차의 판별 유니온이 잘 맞는다.</p>
+<pre><code class="language-ts">type Load&lt;T&gt; =
+  | { state: &#39;loading&#39; }
+  | { state: &#39;error&#39;; code: string }
+  | { state: &#39;done&#39;; data: T };
+</code></pre>
+<p><code>{ loading: boolean; data?: T; error?: string }</code> 처럼 선택 속성을 묶은 모양은 &quot;불러오는 중인데 data 도 있음&quot; 같은 불가능한 조합을 허용하고, 쓰는 곳마다 <code>data</code> 가 undefined 인지 다시 확인해야 한다. 판별 유니온이면 <code>state === &#39;done&#39;</code> 으로 좁힌 뒤 <code>data</code> 가 확실히 있다.</p>
+<p>요청 본문도 타입을 붙인다. <code>JSON.stringify(body)</code> 는 무엇이든 받으므로, <code>api&lt;Member&gt;(&#39;/me&#39;, { method: &#39;PATCH&#39;, body: JSON.stringify(patch) })</code> 앞에서 <code>patch: MemberPatch</code> 처럼 타입이 정해진 변수를 거치게 하면 칸 이름 오타를 잡을 수 있다.</p>

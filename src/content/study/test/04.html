@@ -1,0 +1,171 @@
+<h2>JUnit 의 기본 뼈대</h2>
+<p>JUnit 은 Java 테스트를 찾아 실행하고 결과를 모아 보고하는 틀이다. 테스트 메서드에 <code>@Test</code> 를 붙이면 된다. 글 쓴 때(2026) 예시 서비스가 쓰는 Spring Boot 4 는 JUnit 6 을 함께 가져오지만, 6 은 5 의 Jupiter API(<code>org.junit.jupiter.api</code> 의 애너테이션·Assertions)를 그대로 이어받아 이 목차의 내용은 5 와 같다.</p>
+<pre><code class="language-java">class NickTest {
+    private final Nicknames nick = new Nicknames();     // 테스트마다 새로 만들어진다
+
+    @BeforeEach void setUp() { /* 테스트마다 앞에서 */ }
+    @AfterEach  void tearDown() { /* 테스트마다 뒤에서 */ }
+    @BeforeAll  static void once() { /* 클래스에서 한 번 — static */ }
+
+    @Test
+    void 두_글자는_허용한다() {
+        assertThat(nick.valid(&quot;ab&quot;)).isTrue();
+    }
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>인스턴스</td>
+<td>기본은 <strong>테스트 메서드마다 새 인스턴스</strong> — 인스턴스 필드는 테스트끼리 섞이지 않는다</td>
+</tr>
+<tr>
+<td><code>@BeforeAll</code></td>
+<td>기본 생명주기에서는 <code>static</code> 이어야 한다(<code>@TestInstance(PER_CLASS)</code> 면 아니어도 됨)</td>
+</tr>
+<tr>
+<td>접근자</td>
+<td>클래스·메서드에 <code>public</code> 이 필요 없다. 단 <code>private</code> 테스트 메서드는 실행되지 않는다</td>
+</tr>
+<tr>
+<td>반환</td>
+<td><code>@Test</code> 메서드는 <code>void</code> 를 돌려줘야 실행된다</td>
+</tr>
+<tr>
+<td>순서</td>
+<td>메서드 실행 순서는 기대지 않는다(필요하면 <code>@TestMethodOrder</code>, 대개 설계 냄새)</td>
+</tr>
+<tr>
+<td>예외</td>
+<td>테스트 안에서 잡지 않은 예외는 실패, 확인 실패는 <code>AssertionError</code></td>
+</tr>
+</tbody></table>
+<p>그 밖에 <code>@DisplayName(&quot;…&quot;)</code>(보고서에 보일 이름), <code>@Disabled(&quot;이유&quot;)</code>(잠시 끄기), <code>@Nested</code>(안쪽 클래스로 상황별 묶기), <code>@TempDir</code>(테스트마다 새 임시 폴더, 끝나면 지움), <code>@RepeatedTest(n)</code> 이 자주 쓰인다.</p>
+<h2>매개변수 테스트</h2>
+<p>같은 확인을 입력만 바꿔 여러 번 하려면 반복문 대신 <strong>매개변수 테스트</strong>를 쓴다. 입력마다 별도 테스트로 보고되므로 어느 값에서 실패했는지 바로 보인다.</p>
+<pre><code class="language-java">@ParameterizedTest
+@ValueSource(strings = {&quot;a&quot;, &quot;abcdefghijklm&quot;})       // 1자, 13자
+void 길이가_범위_밖이면_거부(String s) {
+    assertThat(nick.valid(s)).isFalse();
+}
+
+@ParameterizedTest
+@CsvSource({&quot;0, 1&quot;, &quot;99, 1&quot;, &quot;100, 2&quot;})
+void 경험치로_레벨(int exp, int level) {
+    assertThat(Levels.of(exp)).isEqualTo(level);
+}
+
+@ParameterizedTest
+@MethodSource(&quot;cases&quot;)                                // static 메서드가 인자 묶음을 준다
+void 일정(LocalDate start, String repeat, int count) { … }
+static Stream&lt;Arguments&gt; cases() {
+    return Stream.of(Arguments.of(LocalDate.of(2026, 1, 31), &quot;MONTHLY&quot;, 12));
+}
+</code></pre>
+<p><code>@CsvSource</code> 의 각 문자열은 쉼표로 나뉘어 매개변수에 차례로 들어가며, 글자는 매개변수 타입(<code>int</code>·<code>LocalDate</code> 등)으로 자동 변환된다. 매개변수 하나짜리 테스트에 빈 값·<code>null</code> 을 더하려면 <code>@NullAndEmptySource</code>, enum 값 전부는 <code>@EnumSource</code> 를 쓴다.</p>
+<h2>AssertJ 로 확인하기</h2>
+<p>JUnit 자체의 <code>assertEquals(기대, 실제)</code> 는 <strong>인자 순서</strong>가 중요하다. 뒤집어 쓰면 실패 메시지가 &quot;기대 3, 실제 5&quot; 대신 &quot;기대 5, 실제 3&quot; 으로 거꾸로 나와 헷갈린다. AssertJ 는 <code>assertThat(실제).isEqualTo(기대)</code> 처럼 대상을 먼저 쓰고 점으로 이어 읽기 쉽다. 예시 서비스 테스트는 두 가지를 섞어 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>확인</th>
+<th>AssertJ</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>같은 값</td>
+<td><code>isEqualTo(x)</code></td>
+<td><code>equals</code> 로 비교</td>
+</tr>
+<tr>
+<td>같은 객체</td>
+<td><code>isSameAs(x)</code></td>
+<td><code>==</code> 로 비교</td>
+</tr>
+<tr>
+<td>목록 정확히</td>
+<td><code>containsExactly(a, b)</code></td>
+<td>원소·개수·<strong>순서</strong>까지 같다</td>
+</tr>
+<tr>
+<td>순서 없이 정확히</td>
+<td><code>containsExactlyInAnyOrder(a, b)</code></td>
+<td>원소·개수 같고 순서는 무관</td>
+</tr>
+<tr>
+<td>포함</td>
+<td><code>contains(a)</code></td>
+<td>적어도 a 가 있다(다른 원소 있어도 됨)</td>
+</tr>
+<tr>
+<td>꺼내 비교</td>
+<td><code>extracting(Occurrence::date).containsExactly(&quot;2026-10-30&quot;)</code></td>
+<td>각 원소의 속성만 뽑아 비교</td>
+</tr>
+<tr>
+<td>필드별 비교</td>
+<td><code>usingRecursiveComparison().isEqualTo(x)</code></td>
+<td><code>equals</code> 없는 객체를 필드로 비교</td>
+</tr>
+<tr>
+<td>Optional</td>
+<td><code>isPresent()</code>·<code>isEmpty()</code>·<code>contains(x)</code></td>
+<td>안의 값까지</td>
+</tr>
+<tr>
+<td>문자열</td>
+<td><code>startsWith</code>·<code>contains</code>·<code>matches(정규식)</code></td>
+<td></td>
+</tr>
+<tr>
+<td>소수</td>
+<td><code>isCloseTo(0.3, within(1e-9))</code></td>
+<td>오차 범위</td>
+</tr>
+</tbody></table>
+<p>가장 흔한 실수는 <strong>비교 메서드를 부르지 않는 것</strong>이다. <code>assertThat(x);</code> 만 쓰면 아무것도 확인하지 않고 지나간다. 또 <code>assertThat(list.size() == 2).isTrue()</code> 처럼 참거짓으로 바꿔 확인하면 실패할 때 &quot;expected true but was false&quot; 만 남는다. 대상 자체에 <code>hasSize(2)</code> 를 쓰면 목록 내용까지 보고된다.</p>
+<h2>예외 확인</h2>
+<pre><code class="language-java">// AssertJ — 종류와 내용을 이어서
+assertThatThrownBy(() -&gt; CalendarService.validate(bad))
+    .isInstanceOfSatisfying(ApiException.class, e -&gt; assertThat(e.code()).isEqualTo(&quot;INVALID_INPUT&quot;));
+
+// 예외 객체를 꺼내 따로 확인
+ApiException e = catchThrowableOfType(ApiException.class, () -&gt; auth.login(&quot;a@b.c&quot;, &quot;x&quot;, null, ip));
+assertThat(e.code()).isEqualTo(&quot;WRONG_LOGIN&quot;);
+
+// JUnit — 던져진 예외를 돌려준다
+ApiException e2 = assertThrows(ApiException.class, () -&gt; service.wallet(1));
+
+// 예외가 없어야 할 때
+assertThatCode(() -&gt; codes.verify(RESET, EMAIL, &quot;123456&quot;)).doesNotThrowAnyException();
+</code></pre>
+<p><code>assertThrows(A.class, …)</code> 와 AssertJ 의 <code>isInstanceOf(A.class)</code> 는 <strong>A 의 하위 클래스</strong>가 던져져도 통과한다. 정확히 그 종류만 받으려면 <code>assertThrowsExactly</code>·<code>isExactlyInstanceOf</code> 를 쓴다. <code>IllegalArgumentException</code> 대신 <code>RuntimeException</code> 으로 확인하면 거의 모든 예외가 통과하므로, 확인하는 예외는 되도록 좁게 고르고 코드·메시지까지 본다.</p>
+<p>예외 확인에 람다를 쓰는 이유는 <strong>던지는 순간을 틀이 잡게</strong> 하기 위해서다. 람다 없이 <code>service.wallet(1)</code> 을 먼저 부르는 모양이면 예외는 확인 함수에 들어가기 전에 터져, 테스트는 &#39;예외를 확인했다&#39; 가 아니라 &#39;잡지 않은 예외&#39; 로 실패한다. try/catch 로 직접 잡는 옛 방식은 예외가 <strong>안 났을 때</strong> <code>fail()</code> 을 빠뜨리기 쉬워 피한다.</p>
+<h2>여러 확인을 한 번에 보기</h2>
+<p>확인 줄이 여러 개면 첫 실패에서 테스트가 멈춰 뒤의 결과를 모른다. 한 행동의 여러 면을 한 번에 보고 싶으면 모아서 확인한다.</p>
+<pre><code class="language-java">assertAll(
+    () -&gt; assertEquals(&quot;제목&quot;, post.title()),
+    () -&gt; assertEquals(7, post.authorId())
+);
+SoftAssertions.assertSoftly(s -&gt; {
+    s.assertThat(post.title()).isEqualTo(&quot;제목&quot;);
+    s.assertThat(post.authorId()).isEqualTo(7);
+});
+</code></pre>
+<p>둘 다 모든 확인을 끝까지 돌린 뒤 실패한 것을 한꺼번에 보고한다. 서로 다른 규칙을 이렇게 묶는 것은 여전히 피한다(02 &#39;한 테스트 한 행동&#39;).</p>
+<p><code>@TempDir</code> 는 파일을 다루는 코드를 실제 파일 시스템에서 확인하게 해 준다. 테스트마다 새 폴더가 생기고 끝나면 지워지므로 테스트끼리 파일이 섞이지 않는다.</p>
+<pre><code class="language-java">@TempDir Path dir;
+
+@Test
+void 오래된_화면부터_지운다() throws Exception {
+    Path a = Files.write(dir.resolve(&quot;a.png&quot;), new byte[10]);
+    …
+    assertThat(a).doesNotExist();
+}
+</code></pre>

@@ -1,0 +1,129 @@
+<h2>리눅스에서 스레드는 무엇인가</h2>
+<p>리눅스 커널에는 &quot;스레드&quot;라는 별도 객체가 없다. 프로세스와 스레드는 모두 <strong>태스크</strong>(task_struct)이고, <code>clone()</code> 시스템 콜로 새 태스크를 만들 때 무엇을 부모와 공유할지 플래그로 고른다. 주소 공간(<code>CLONE_VM</code>), 열린 파일 표(<code>CLONE_FILES</code>), 시그널 처리기(<code>CLONE_SIGHAND</code>) 등을 모두 공유하면 스레드가 되고, 아무것도 공유하지 않으면 fork 와 같은 새 프로세스가 된다. pthread 라이브러리(glibc 의 NPTL)는 이 <code>clone</code> 을 감싼 것이다.</p>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>스레드끼리 공유</th>
+<th>스레드마다 따로</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>메모리</td>
+<td>코드·전역 변수·힙·mmap 영역</td>
+<td>스택, 스레드 지역 변수(<code>__thread</code>)</td>
+</tr>
+<tr>
+<td>자원</td>
+<td>fd 표, 현재 디렉터리, 시그널 처리기, PID</td>
+<td>레지스터, 시그널 마스크, <code>errno</code></td>
+</tr>
+<tr>
+<td>식별</td>
+<td>같은 PID(= 스레드 그룹 ID)</td>
+<td>서로 다른 TID</td>
+</tr>
+</tbody></table>
+<p>스레드는 <code>ps -eLf</code> 나 <code>top -H</code> 로 하나씩 보이고, <code>/proc/PID/task/</code> 아래에 TID 마다 디렉터리가 있다. <code>getpid()</code> 는 모든 스레드에서 같은 값을, <code>gettid()</code> 는 스레드마다 다른 값을 돌려준다. 메인 스레드의 TID 는 PID 와 같다.</p>
+<p>빌드할 때는 <code>gcc -pthread main.c</code> 처럼 <code>-pthread</code> 를 준다. 라이브러리 연결뿐 아니라 스레드 안전한 매크로 정의까지 맞춰 주므로 <code>-lpthread</code> 만 붙이는 것보다 낫다.</p>
+<h2>스레드 만들기, 기다리기, 떼어 놓기</h2>
+<pre><code class="language-c">#include &lt;pthread.h&gt;
+
+void *worker(void *arg) {
+    int id = *(int *)arg;
+    printf(&quot;작업 %d\n&quot;, id);
+    return NULL;                        // 또는 pthread_exit(NULL)
+}
+
+int main(void) {
+    pthread_t th[4];
+    int ids[4];
+    for (int i = 0; i &lt; 4; i++) {
+        ids[i] = i;                     // 반복 변수 주소를 그대로 넘기지 않는다
+        pthread_create(&amp;th[i], NULL, worker, &amp;ids[i]);
+    }
+    for (int i = 0; i &lt; 4; i++)
+        pthread_join(th[i], NULL);      // 끝날 때까지 기다리고 자원 회수
+    return 0;
+}
+</code></pre>
+<p><code>pthread_create</code> 는 실패해도 <code>errno</code> 를 세우지 않고 <strong>오류 번호를 반환값으로</strong> 돌려준다. pthread 함수 대부분이 같은 규칙이다. 인자로 <code>&amp;i</code> 를 넘기면 스레드가 값을 읽기 전에 메인이 <code>i</code> 를 바꿀 수 있으므로, 스레드마다 별도 저장소를 넘겨야 한다.</p>
+<p>끝난 스레드는 누군가 <code>pthread_join</code> 하기 전까지 반환값과 일부 자원을 남긴다. 프로세스의 좀비와 같은 처지다. 결과를 기다릴 필요가 없는 스레드는 <code>pthread_detach</code> 로 떼어 놓으면 끝나는 즉시 자원이 회수된다. join 과 detach 중 하나는 반드시 해야 한다.</p>
+<p>종료 규칙도 알아 둔다. 어느 스레드든 <code>exit()</code> 를 부르거나 <code>main</code> 이 return 하면 <strong>프로세스 전체</strong>가 끝나 다른 스레드도 함께 사라진다. 메인만 끝내고 나머지를 계속 돌리려면 메인에서 <code>pthread_exit</code> 를 부른다. 또 스레드 안에서 지역 변수 주소를 반환값으로 돌려주면 스택이 사라진 뒤라 잘못된 메모리가 된다.</p>
+<h2>뮤텍스로 임계 구역 지키기</h2>
+<p>여러 스레드가 <code>count++</code> 를 동시에 하면 읽기-더하기-쓰기 사이에 끼어들어 값이 사라진다. 이것을 막는 가장 기본 도구가 <strong>뮤텍스</strong>다.</p>
+<pre><code class="language-c">static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static long count = 0;
+
+void *add(void *arg) {
+    for (int i = 0; i &lt; 1000000; i++) {
+        pthread_mutex_lock(&amp;lock);
+        count++;
+        pthread_mutex_unlock(&amp;lock);
+    }
+    return NULL;
+}
+</code></pre>
+<p>리눅스 뮤텍스는 <strong>futex</strong>(fast userspace mutex) 위에 만들어져 있다. 경쟁이 없으면 사용자 공간의 원자적 명령 하나로 잠그고 풀며 시스템 콜을 부르지 않는다. 다른 스레드가 이미 잡고 있을 때만 <code>futex()</code> 시스템 콜로 커널에 들어가 잠든다. 그래서 경쟁이 적은 잠금은 생각보다 싸고, 경쟁이 심하면 비싸진다.</p>
+<table>
+<thead>
+<tr>
+<th>종류(속성)</th>
+<th>같은 스레드가 두 번 lock</th>
+<th>다른 스레드가 unlock</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>기본(NORMAL)</td>
+<td>교착</td>
+<td>정의되지 않음</td>
+</tr>
+<tr>
+<td>오류 검사(ERRORCHECK)</td>
+<td>EDEADLK 반환</td>
+<td>EPERM 반환</td>
+</tr>
+<tr>
+<td>재귀(RECURSIVE)</td>
+<td>횟수를 세고 허용</td>
+<td>EPERM 반환</td>
+</tr>
+</tbody></table>
+<p>개발 중에는 ERRORCHECK 로 실수를 드러내는 것이 좋다. 재귀 뮤텍스는 설계가 꼬였다는 신호인 경우가 많아 꼭 필요할 때만 쓴다. <code>pthread_mutex_trylock</code> 은 잡지 못하면 기다리지 않고 EBUSY 를 돌려준다.</p>
+<p>교착을 피하는 실무 규칙은 단순하다. 여러 뮤텍스를 잡을 때는 <strong>모든 코드에서 같은 순서</strong>로 잡는다. 잠금을 쥔 채 오래 걸리는 I/O 나 외부 콜백을 부르지 않는다. 잠금 구간은 짧게 유지한다.</p>
+<h2>조건 변수로 기다리기</h2>
+<p>뮤텍스는 &quot;동시에 들어오지 마라&quot;만 표현한다. &quot;큐에 일이 생길 때까지 기다려라&quot;를 바쁜 대기 없이 표현하려면 <strong>조건 변수</strong>가 필요하다.</p>
+<pre><code class="language-c">pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
+pthread_cond_t  cv = PTHREAD_COND_INITIALIZER;
+int ready = 0;
+
+// 기다리는 쪽
+pthread_mutex_lock(&amp;m);
+while (!ready)                          // if 가 아니라 while
+    pthread_cond_wait(&amp;cv, &amp;m);         // 뮤텍스를 풀고 잠들었다가 다시 잡고 깨어남
+/* ready 가 참인 상태에서 작업 */
+pthread_mutex_unlock(&amp;m);
+
+// 알리는 쪽
+pthread_mutex_lock(&amp;m);
+ready = 1;
+pthread_cond_signal(&amp;cv);               // 하나 깨움, 모두는 broadcast
+pthread_mutex_unlock(&amp;m);
+</code></pre>
+<p><code>pthread_cond_wait</code> 는 &quot;뮤텍스 풀기 + 잠들기&quot;를 원자적으로 해서 그 사이에 신호를 놓치지 않는다. 깨어나면 뮤텍스를 다시 잡은 상태로 돌아온다. 조건 검사를 <code>while</code> 로 감싸야 하는 이유는 둘이다. 이유 없이 깨는 <strong>가짜 깨움(spurious wakeup)</strong> 이 허용돼 있고, 깨어나서 뮤텍스를 다시 잡기 전에 다른 스레드가 먼저 조건을 소비할 수 있기 때문이다.</p>
+<p>조건 변수 자체에는 상태가 없다. 아무도 기다리지 않을 때 보낸 signal 은 그냥 사라진다. 그래서 반드시 뮤텍스로 보호되는 <strong>상태 변수</strong>(<code>ready</code>, 큐 길이 등)와 함께 쓰고, 기다리기 전에 그 변수를 먼저 확인한다. 상태가 여러 대기자를 동시에 만족시킬 수 있거나 대기자마다 기다리는 조건이 다르면 <code>pthread_cond_broadcast</code> 를 쓴다. 제한 시간이 필요하면 <code>pthread_cond_timedwait</code> 에 절대 시각을 넘긴다.</p>
+<h2>그 밖의 동기화 도구</h2>
+<ul>
+<li><strong>읽기-쓰기 잠금</strong>(<code>pthread_rwlock_t</code>): 읽기는 여럿이 동시에, 쓰기는 혼자만. 읽기가 압도적으로 많고 임계 구역이 길 때 유리하다. 구간이 아주 짧으면 관리 비용 때문에 오히려 뮤텍스보다 느릴 수 있다.</li>
+<li><strong>세마포어</strong>(<code>sem_t</code>, <code>sem_wait</code>/<code>sem_post</code>): 개수를 세는 잠금. 연결 풀 N 개처럼 &quot;동시에 N 개까지&quot;를 표현한다. 잡은 스레드가 아니어도 <code>sem_post</code> 할 수 있어 신호 전달에도 쓴다. <code>sem_post</code> 는 async-signal-safe 라 시그널 핸들러에서 불러도 된다.</li>
+<li><strong>스핀락</strong>(<code>pthread_spinlock_t</code>): 잠들지 않고 돌며 기다린다. 아주 짧은 구간 + 코어가 넉넉할 때만 이득이며, 사용자 공간에서는 대개 뮤텍스가 낫다.</li>
+<li><strong>배리어</strong>(<code>pthread_barrier_t</code>): 정해진 수의 스레드가 모두 도착해야 함께 넘어간다. 단계별 병렬 계산에 쓴다.</li>
+<li><strong>원자 연산</strong>(C11 <code>&lt;stdatomic.h&gt;</code>, <code>atomic_fetch_add</code>): 카운터 하나처럼 단순한 값은 잠금 없이 처리한다.</li>
+<li><strong>한 번만 실행</strong>(<code>pthread_once</code>): 여러 스레드 중 처음 하나만 초기화 함수를 실행하게 한다.</li>
+</ul>
+<h2>스레드와 함께 쓸 때의 함정</h2>
+<p><strong>스레드 안전한 함수.</strong> <code>strtok</code>·<code>localtime</code>·<code>rand</code> 처럼 내부 정적 버퍼를 쓰는 함수는 여러 스레드에서 부르면 결과가 섞인다. <code>strtok_r</code>·<code>localtime_r</code>·<code>rand_r</code> 같은 <code>_r</code> 판을 쓴다. <code>errno</code> 는 스레드마다 따로라 안전하다.</p>
+<p><strong>fork 와 스레드.</strong> 스레드가 여럿인 프로세스에서 fork 하면 자식에는 fork 를 부른 스레드 하나만 남는다. 다른 스레드가 잡고 있던 뮤텍스(예를 들어 malloc 내부 잠금)는 잠긴 채로 복사되고 풀어 줄 스레드가 없으므로, 자식은 곧바로 exec 하는 것 외에는 하지 않는 것이 안전하다.</p>
+<p><strong>시그널과 스레드.</strong> 프로세스에 보낸 시그널은 그 시그널을 막지 않은 스레드 중 아무 하나에 전달된다. 흔한 설계는 메인에서 <code>pthread_sigmask</code> 로 시그널을 모두 막은 뒤 스레드를 만들고(마스크가 물려진다), 전용 스레드 하나가 <code>sigwait</code> 로 받아 처리하는 것이다.</p>
+<p><strong>취소.</strong> <code>pthread_cancel</code> 은 대상 스레드가 취소 지점(read·sleep 등)에 닿을 때 끝내므로 잡은 잠금을 놓치기 쉽다. 플래그나 큐로 &quot;끝내라&quot;를 알리고 스스로 빠져나오게 하는 편이 안전하다.</p>
+<p><strong>경쟁 상태 찾기.</strong> 데이터 경쟁은 재현이 어렵다. <code>gcc -fsanitize=thread -g</code> 로 빌드한 <strong>ThreadSanitizer</strong> 나 <code>valgrind --tool=helgrind</code> 가 잠금 없이 같은 메모리를 건드리는 곳을 알려 준다. 멈춘 프로그램은 <code>gdb -p PID</code> 후 <code>thread apply all bt</code> 로 각 스레드가 어느 잠금에서 기다리는지 본다.</p>

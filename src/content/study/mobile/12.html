@@ -1,0 +1,160 @@
+<h2>감싸기의 세 가지 길</h2>
+<p>이미 잘 돌아가는 웹 사이트(예: Next.js 로 만들고 서비스 워커 <code>sw.js</code> 를 쓰는 사이트)가 있으면, 처음부터 앱을 다시 만들지 않고 <strong>웹을 앱 껍데기로 감싸</strong> 스토어에 낼 수 있다. 방법은 크게 셋이다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>동작</th>
+<th>대상</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>TWA(Trusted Web Activity)</td>
+<td>설치된 Chrome 이 앱 창 안에서 사이트를 주소창 없이 연다</td>
+<td>안드로이드</td>
+<td>PWA 를 거의 그대로 Play 에, 브라우저 저장소·서비스 워커 그대로</td>
+</tr>
+<tr>
+<td>Capacitor 같은 웹뷰 껍데기</td>
+<td>앱 안 웹뷰(안드로이드 WebView, iOS WKWebView)에 웹을 띄우고 플러그인으로 네이티브 기능 연결</td>
+<td>안드로이드·iOS</td>
+<td>웹 코드 재사용 + 푸시·공유·생체 등 네이티브 기능</td>
+</tr>
+<tr>
+<td>React Native 안에 웹뷰</td>
+<td>RN 앱의 일부 화면만 <code>react-native-webview</code> 로 웹을 띄움</td>
+<td>안드로이드·iOS</td>
+<td>핵심 화면은 네이티브, 나머지는 웹 — 단계적 옮기기</td>
+</tr>
+</tbody></table>
+<p><strong>TWA</strong> 는 안드로이드 전용이다. 앱 안에서 웹뷰가 아니라 사용자 기기의 Chrome 이 사이트를 그리므로, 웹에서 쓰던 로그인·서비스 워커·저장소가 브라우저와 똑같이 동작한다. 사이트가 이 앱의 것임을 증명하려고 사이트의 <code>/.well-known/assetlinks.json</code> 에 앱의 서명 정보를 적는다(05 의 앱 링크와 같은 파일). 증명이 맞지 않으면 화면 위에 주소 막대가 나타나 &quot;앱이 아니라 브라우저&quot;처럼 보인다. PWA 로 매니페스트·아이콘이 갖춰진 사이트라면 Bubblewrap·PWABuilder 같은 도구가 TWA 프로젝트를 만들어 준다.</p>
+<p><strong>Capacitor</strong> 는 웹 빌드 결과(HTML·JS·CSS)를 앱 안에 넣거나, 원격 주소를 띄우는 웹뷰 껍데기에 플러그인 체계를 더한 것이다. iOS 까지 내야 하고 네이티브 기능이 필요하면 흔히 이 길을 택한다.</p>
+<h2>앱 안에 넣을까, 원격 주소를 띄울까</h2>
+<p>웹뷰 껍데기는 웹 파일을 두 방식으로 쓸 수 있다.</p>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>장점</th>
+<th>약점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>앱 안에 넣기(정적 내보내기)</td>
+<td>오프라인에서도 첫 화면이 뜸, 빠른 시작</td>
+<td>웹을 고치면 앱도 다시 내야 함(또는 OTA), 서버 렌더링·API 경로는 못 넣음</td>
+</tr>
+<tr>
+<td>원격 주소 띄우기</td>
+<td>웹을 배포하면 앱에도 바로 반영, 서버 렌더링 그대로</td>
+<td>망이 없으면 빈 화면 — 오프라인 화면 필요, 심사에서 &#39;웹 감싸기&#39;로 보일 위험</td>
+</tr>
+</tbody></table>
+<p>Next.js 사이트가 서버 렌더링·API 경로·로그인 쿠키에 기대고 있다면 앱 안에 통째로 넣기는 어렵다(정적 내보내기는 서버 기능을 못 쓴다). 그래서 원격 주소를 띄우되, 껍데기 안에 <strong>오프라인 안내 화면</strong>과 <strong>스플래시</strong>만 넣고, 망이 없으면 그 화면을 보이는 구성이 흔하다.</p>
+<pre><code class="language-ts">// capacitor.config.ts — 원격 주소를 띄우는 개념 예(값은 예시)
+import type { CapacitorConfig } from &#39;@capacitor/cli&#39;;
+
+const config: CapacitorConfig = {
+  appId: &#39;com.example.tools&#39;,
+  appName: &#39;예시 도구&#39;,
+  webDir: &#39;out&#39;,                                   // 껍데기에 넣을 오프라인·스플래시 파일
+  server: {
+    url: &#39;https://example.com&#39;,                    // 실제 화면은 원격 사이트
+    allowNavigation: [&#39;example.com&#39;],              // 이 도메인 안에서만 앱 창으로 이동
+  },
+};
+export default config;
+</code></pre>
+<p>다만 Capacitor 공식 문서는 <code>server.url</code> 을 개발 중 라이브 리로드용으로 안내하므로, 운영 앱에서 이 방식으로 원격 사이트를 띄울지는 공식 문서와 심사 지침을 확인한다(글 쓴 때 기준).</p>
+<p>원격 주소 방식은 웹 배포 한 번으로 앱 화면도 바뀌는 큰 장점이 있다. 다만 웹 쪽 변경이 앱 껍데기의 네이티브 기능(플러그인 버전)과 맞지 않으면 깨질 수 있으므로, 웹이 &quot;지금 앱 안에서 열렸는지, 껍데기 버전이 몇인지&quot;를 알고 기능을 켜고 끄게 한다. 껍데기가 사용자 에이전트(User-Agent)에 앱 표시를 덧붙이거나, 플러그인으로 앱 버전을 물을 수 있게 한다.</p>
+<h2>웹뷰 안에서 달라지는 것</h2>
+<p>웹 사이트를 웹뷰에 넣으면 브라우저에서는 당연하던 것들이 다르게 동작한다. 하나씩 챙겨야 앱답게 보인다.</p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>웹뷰에서 생기는 문제</th>
+<th>처리</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>바깥 링크</td>
+<td>남의 사이트가 앱 창 안에서 열림</td>
+<td>내 도메인 밖은 시스템 브라우저로 열기</td>
+</tr>
+<tr>
+<td>소셜 로그인</td>
+<td>Google 등은 보안상 앱 안 웹뷰의 로그인 화면을 막음</td>
+<td>시스템 브라우저 창(안드로이드 Custom Tabs, iOS 인증 세션)으로 로그인하고 결과를 앱으로 받기</td>
+</tr>
+<tr>
+<td>안드로이드 뒤로</td>
+<td>뒤로 버튼이 앱을 바로 닫음</td>
+<td>웹 기록이 있으면 웹 뒤로, 없으면 앱 종료</td>
+</tr>
+<tr>
+<td>쿠키·로그인 유지</td>
+<td>앱을 다시 켜면 로그인이 풀리는 경우</td>
+<td>웹뷰 쿠키 저장 확인, 필요하면 토큰을 네이티브 보안 저장소에</td>
+</tr>
+<tr>
+<td>파일 올리기·내려받기</td>
+<td><code>&lt;input type=file&gt;</code>·다운로드 링크가 그냥 동작하지 않을 수 있음</td>
+<td>껍데기 설정·플러그인으로 연결</td>
+</tr>
+<tr>
+<td>서비스 워커</td>
+<td>웹뷰마다 지원이 다름(iOS 는 조건이 붙음)</td>
+<td>오프라인을 서비스 워커에만 기대지 않기, 공식 문서 확인</td>
+</tr>
+<tr>
+<td>노치·안전 영역</td>
+<td>화면 끝까지 그려 버튼이 가려짐</td>
+<td><code>viewport-fit=cover</code> + <code>env(safe-area-inset-*)</code>(03)</td>
+</tr>
+<tr>
+<td>당겨서 새로고침·확대</td>
+<td>브라우저에 있던 동작이 없음</td>
+<td>화면 안 새로고침, 입력칸 16px</td>
+</tr>
+</tbody></table>
+<p>특히 <strong>로그인</strong>은 미리 확인한다. Google 은 앱에 박힌 웹뷰에서 자기 로그인 화면을 여는 것을 막는다. 웹에 &quot;Google 로 로그인&quot; 버튼이 있다면, 앱에서는 그 버튼을 누를 때 시스템 브라우저 창을 띄워 로그인하고, 끝나면 딥 링크로 앱에 돌아와 세션을 넘기는 흐름이 필요하다.</p>
+<h2>웹과 네이티브 잇기, 그리고 안전</h2>
+<p>웹 코드가 네이티브 기능(푸시 토큰 받기, 공유 창, 생체 인증)을 쓰려면 다리가 필요하다. Capacitor 는 플러그인이 웹 코드에 자바스크립트 함수를 내준다. React Native 웹뷰는 <code>postMessage</code> 로 메시지를 주고받는다.</p>
+<pre><code class="language-tsx">// React Native 쪽 — 웹에서 온 메시지를 받아 네이티브 기능 실행
+&lt;WebView
+  source={{ uri: &#39;https://example.com&#39; }}
+  originWhitelist={[&#39;https://example.com&#39;]}
+  onMessage={(e) =&gt; {
+    const msg = JSON.parse(e.nativeEvent.data);
+    if (msg.type === &#39;share&#39; &amp;&amp; typeof msg.url === &#39;string&#39;) Share.share({ message: msg.url });
+  }}
+/&gt;
+// 웹 쪽: window.ReactNativeWebView?.postMessage(JSON.stringify({ type: &#39;share&#39;, url: location.href }))
+</code></pre>
+<p>이 다리는 <strong>공격 통로</strong>가 될 수 있다. 웹뷰가 남의 사이트로 이동한 상태에서 그 페이지가 다리를 부르면, 남의 코드가 우리 앱의 네이티브 기능을 쓰게 된다. 그래서 다음을 지킨다(보안 원리는 sec 과목).</p>
+<ul>
+<li>웹뷰가 이동할 수 있는 도메인을 <strong>내 도메인으로 제한</strong>하고, 나머지는 시스템 브라우저로 연다.</li>
+<li>다리로 받는 메시지는 <strong>바깥 입력</strong>처럼 형식을 검사하고, 허용한 동작만 실행한다.</li>
+<li>HTTPS 만 쓴다. 앱 안 웹 화면에도 내용 보안 정책(CSP)을 그대로 둔다.</li>
+</ul>
+<h2>심사를 통과하는 감싸기</h2>
+<p>스토어는 &quot;웹 사이트를 그냥 감싼 앱&quot;을 반기지 않는다. 특히 App Store 는 앱다운 기능이 없는 최소 기능 앱을 거절할 수 있다(11). 감싼 앱이 앱으로서 가치를 주려면 다음 같은 것을 더한다.</p>
+<ul>
+<li><strong>푸시 알림</strong>(09): 웹 푸시보다 넓게, iOS 에서도 설치형 앱으로.</li>
+<li><strong>오프라인 화면·지난 데이터 보기</strong>(07).</li>
+<li><strong>네이티브 기능</strong>: 공유 창, 생체 인증 잠금, 카메라 올리기, 햅틱.</li>
+<li><strong>앱다운 이동</strong>: 아래 탭 막대·뒤로 가기·화면 전환이 브라우저 같지 않게.</li>
+</ul>
+<p>결정은 다음 순서로 하면 무리가 없다.</p>
+<pre><code class="language-mermaid">flowchart TD
+  A[웹 사이트] --&gt; B{설치만 필요?}
+  B --&gt;|예| C[PWA 로 충분]
+  B --&gt;|아니오| D{안드로이드 스토어만?}
+  D --&gt;|예| E[TWA]
+  D --&gt;|아니오, iOS 도| F[Capacitor 웹뷰 + 네이티브 기능]
+  F --&gt; G{핵심 화면이 느림?}
+  G --&gt;|예| H[그 화면만 React Native 로]
+</code></pre>
+<p>웹을 감싸는 것은 끝이 아니라 출발점이다. 웹 하나로 모든 플랫폼을 유지하는 이점을 지키면서, 사용자가 많이 쓰는 화면부터 필요한 만큼 네이티브로 바꿔 가는 것이 이 과목 전체의 흐름(01)이다.</p>

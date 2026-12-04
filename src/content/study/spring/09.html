@@ -1,0 +1,130 @@
+<h2>Spring Security 는 필터 사슬이다</h2>
+<p>Spring Security 는 컨트롤러보다 앞, <strong>서블릿 필터</strong> 자리에서 동작한다. 스프링은 <code>FilterChainProxy</code> 라는 필터 하나를 서블릿에 걸고, 그 안에서 <code>SecurityFilterChain</code> 빈에 적힌 보안 필터들(CORS·CSRF·인증·인가·예외 처리…)을 차례로 돌린다. 인증에 성공하면 그 결과(<code>Authentication</code>)를 <strong><code>SecurityContextHolder</code></strong> 에 넣고, 이 상자는 기본으로 <strong>현재 스레드</strong>에 묶인다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  R[요청] --&gt; F[&quot;FilterChainProxy&quot;]
+  subgraph SecurityFilterChain
+    C1[CORS] --&gt; C2[CSRF] --&gt; C3[&quot;인증 필터&lt;br/&gt;(JWT 검증)&quot;] --&gt; C4[&quot;인가&lt;br/&gt;(경로·역할)&quot;] --&gt; C5[예외 번역]
+  end
+  F --&gt; C1
+  C5 --&gt; D[DispatcherServlet → 컨트롤러]
+</code></pre>
+<p>의존성에 <code>spring-boot-starter-security</code> 를 넣기만 하면 자동 설정이 <strong>모든 주소에 인증을 요구</strong>하고, 시작 로그에 무작위 비밀번호를 찍는 기본 사슬을 만든다(02 목차의 조건부 자동 설정). 내가 <code>SecurityFilterChain</code> 빈을 만들면 이 기본값은 물러난다.</p>
+<pre><code class="language-java">@Bean
+SecurityFilterChain api(HttpSecurity http, JwtFilter jwt) throws Exception {
+    http
+        .csrf(csrf -&gt; csrf.disable())                         // 아래 &#39;쿠키냐 헤더냐&#39; 참고
+        .sessionManagement(s -&gt; s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .authorizeHttpRequests(a -&gt; a
+            .requestMatchers(&quot;/auth/**&quot;, &quot;/posts/**&quot;).permitAll()
+            .requestMatchers(&quot;/admin/**&quot;).hasRole(&quot;ADMIN&quot;)
+            .anyRequest().authenticated())                    // 맨 마지막
+        .addFilterBefore(jwt, UsernamePasswordAuthenticationFilter.class);
+    return http.build();
+}
+</code></pre>
+<p>옛 글에 나오는 <code>WebSecurityConfigurerAdapter</code> 상속 방식은 Spring Security 6(Boot 3)에서 없어졌다. 지금은 위처럼 람다로 <code>SecurityFilterChain</code> 빈을 만든다. 글 쓴 때(2026) 기준 Security 7(Boot 4)에서는 람다 없는 옛 <code>.and()</code> 이어 쓰기도 없어졌다.</p>
+<h2>규칙은 위에서부터, 처음 맞은 것 하나</h2>
+<p><code>authorizeHttpRequests</code> 의 규칙은 <strong>위에서부터 비교해 처음 맞은 규칙 하나</strong>만 쓴다. <code>anyRequest().permitAll()</code> 을 맨 위에 두면 아래 <code>/admin/**</code> 규칙은 영영 쓰이지 않는다. 넓은 규칙은 아래로, <code>anyRequest()</code> 는 맨 끝에 둔다.</p>
+<table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>permitAll()</code></td>
+<td>누구나 (인증 필터는 그래도 돌며, 토큰이 있으면 회원 정보를 채움)</td>
+</tr>
+<tr>
+<td><code>authenticated()</code></td>
+<td>로그인한 사람</td>
+</tr>
+<tr>
+<td><code>hasRole(&quot;ADMIN&quot;)</code></td>
+<td>권한 이름 <code>ROLE_ADMIN</code> 을 가진 사람 (<code>hasRole</code> 은 <code>ROLE_</code> 를 붙여 비교)</td>
+</tr>
+<tr>
+<td><code>hasAuthority(&quot;post:write&quot;)</code></td>
+<td>그 권한 글자를 그대로 가진 사람</td>
+</tr>
+</tbody></table>
+<p>경로 규칙은 <strong>주소 모양의 변형</strong>에 약하다. <code>/admin</code> 만 막고 <code>/admin/</code> 이나 <code>/admin;x=1</code>, <code>/%61dmin</code> 을 생각하지 않으면 우회가 생긴다. Spring Security 는 <code>StrictHttpFirewall</code> 로 <code>;</code>·인코딩된 <code>/</code> 같은 수상한 주소를 미리 거부하고, <code>requestMatchers</code> 가 Spring MVC 와 같은 방식으로 경로를 비교하게 해 이런 어긋남을 줄인다. 보안 필터 없이 직접 필터로 권한을 정한다면, 컨트롤러가 주소를 찾는 방식과 <strong>똑같이 정리(디코딩·<code>;</code> 제거·<code>//</code> 합치기)한 뒤</strong> 비교해야 한다. 그리고 경로 규칙은 큰 문만 지킨다 — &quot;이 글이 내 글인가&quot; 같은 <strong>객체 단위 권한은 서비스가 확인</strong>한다(03 목차).</p>
+<p>메서드 단위로 권한을 걸려면 <code>@EnableMethodSecurity</code> 를 켜고 <code>@PreAuthorize(&quot;hasRole(&#39;ADMIN&#39;)&quot;)</code> 를 붙인다. 이것도 프록시라 자기 호출에서는 걸리지 않는다(01 목차).</p>
+<h2>JWT 인증 필터 만들기</h2>
+<p>JWT 원리와 공격(서명·alg 바꿔치기)은 sec 과목에서 다뤘다. 여기서는 스프링에 붙이는 모양을 본다.</p>
+<pre><code class="language-java">@Component
+class JwtFilter extends OncePerRequestFilter {
+    private final Jwt jwt;
+    JwtFilter(Jwt jwt) { this.jwt = jwt; }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+            throws ServletException, IOException {
+        String token = readCookie(req, &quot;at&quot;);                     // 또는 Authorization: Bearer …
+        LoginMember m = token == null ? null : jwt.verify(token); // 서명·만료 확인, 실패면 null
+        if (m != null) {
+            var auth = new UsernamePasswordAuthenticationToken(m, null, List.of(new SimpleGrantedAuthority(&quot;ROLE_&quot; + m.role())));
+            SecurityContextHolder.getContext().setAuthentication(auth);
+        }
+        chain.doFilter(req, res);                                 // 막는 일은 인가 규칙이 한다
+    }
+}
+</code></pre>
+<ul>
+<li>토큰이 없거나 틀려도 필터는 <strong>바로 거절하지 않고</strong> 다음으로 넘긴다. 누구나 보는 주소가 있으므로, 막을지는 인가 규칙이 정한다</li>
+<li>검증은 <strong>서명 + 만료 + 알고리즘 고정</strong>이다. 토큰 머리의 <code>alg</code> 를 믿지 않고 서버가 정한 알고리즘으로만 확인한다. HS256 키는 32바이트 이상의 무작위 값을 환경 변수로 넣는다(02 목차)</li>
+<li>access 토큰은 짧게(분 단위), refresh 토큰은 길게 두되 <strong>DB 에 해시로</strong> 저장하고 쓸 때마다 새것으로 바꾼다(회전). 정지·탈퇴·비밀번호 변경은 refresh 때 DB 를 보고 걸러, 매 요청 DB 를 보지 않으면서도 일정 시간 안에 반영한다</li>
+<li>payload 는 누구나 base64 로 풀어 읽는다. 이메일·전화번호 같은 개인 정보를 넣지 않는다</li>
+<li><code>@Component</code> 로 만든 필터는 Spring Boot 가 <strong>일반 서블릿 필터로도</strong> 자동 등록한다. 보안 사슬에도 넣으면 사슬 밖에서 한 번 더 걸릴 수 있으므로, <code>FilterRegistrationBean</code> 으로 자동 등록을 끄거나 <code>@Component</code> 를 빼고 빈으로만 만든다</li>
+</ul>
+<h2>쿠키냐 헤더냐, 그리고 CSRF</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>Authorization: Bearer</code> 헤더 + localStorage</th>
+<th>HttpOnly 쿠키</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>XSS 로 토큰 훔치기</td>
+<td>스크립트가 읽을 수 있어 위험</td>
+<td>스크립트가 못 읽음</td>
+</tr>
+<tr>
+<td>CSRF</td>
+<td>브라우저가 저절로 붙이지 않아 안전</td>
+<td>저절로 붙으므로 <strong>막아야 함</strong></td>
+</tr>
+<tr>
+<td>쓰기</td>
+<td>화면 코드가 매 요청 헤더를 붙임</td>
+<td>브라우저가 알아서</td>
+</tr>
+</tbody></table>
+<p>CSRF 보호를 <code>disable()</code> 해도 되는 것은 <strong>브라우저가 인증 정보를 저절로 붙이지 않을 때</strong>(헤더 토큰)뿐이다. 쿠키로 인증하면서 CSRF 를 끄면, 다른 사이트의 폼이 우리 사이트로 POST 를 보내 사용자 몰래 일을 시킬 수 있다. 쿠키 방식이면 <code>SameSite=Lax</code>(또는 <code>Strict</code>) 쿠키 + 상태를 바꾸는 요청의 <code>Origin</code> 확인, 또는 Spring Security 의 CSRF 토큰을 쓴다.</p>
+<h2>401 과 403, 그리고 Spring Security 를 안 쓰는 선택</h2>
+<table>
+<thead>
+<tr>
+<th>상태</th>
+<th>뜻</th>
+<th>Spring Security 에서 정하는 곳</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>401</td>
+<td>누군지 모름(토큰 없음·만료)</td>
+<td><code>AuthenticationEntryPoint</code></td>
+</tr>
+<tr>
+<td>403</td>
+<td>누군지는 알지만 권한 없음</td>
+<td><code>AccessDeniedHandler</code></td>
+</tr>
+</tbody></table>
+<p><code>httpBasic</code>·<code>formLogin</code> 을 켜지 않은 JWT 사슬에서는 기본 진입점(<code>Http403ForbiddenEntryPoint</code>)이 로그인 안 한 요청에도 403 을 주므로, 401 을 원하면 <code>exceptionHandling(e -&gt; e.authenticationEntryPoint(…))</code> 로 진입점을 직접 정한다.</p>
+<p>화면은 401 을 받으면 refresh 로 토큰을 새로 받아 다시 시도하고, 403 이면 권한 없음 안내를 보여 준다. 관리 주소처럼 <strong>있다는 사실조차 숨기고 싶으면</strong> 403 대신 404 를 주기도 한다.</p>
+<p><code>SecurityContextHolder</code> 는 스레드에 묶이므로 <code>@Async</code>·가상 스레드 작업에서는 비어 있다. 다른 스레드로 넘길 때는 회원 id 를 매개변수로 넘기거나, <code>DelegatingSecurityContextExecutor</code> 로 상자를 옮겨 준다.</p>
+<p>작은 서비스는 Spring Security 없이 <strong>필터 하나</strong>로 인증·인가를 직접 하기도 한다. 토큰 서명만 확인하고 경로 앞부분(<code>/me/**</code>·<code>/admin/**</code>)으로 역할을 정하며, 비밀번호 해시는 <code>spring-security-crypto</code> 의 <code>BCryptPasswordEncoder</code> 만 가져다 쓰는 식이다. 의존성과 동작이 단순해 이해하기 쉽지만, Spring Security 가 해 주던 일(주소 정규화·방화벽·CSRF·보안 헤더·세션 고정 방지)을 <strong>직접 빠짐없이</strong> 챙겨야 한다는 책임이 따른다.</p>

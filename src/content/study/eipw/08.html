@@ -1,0 +1,270 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 Q-Net 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>운영체제 개요와 리눅스 기본</h2>
+<p><strong>운영체제</strong>(OS)는 하드웨어 자원을 관리하고 사용자·응용 프로그램이 컴퓨터를 편하게 쓰게 해 주는 시스템 소프트웨어다. 원리는 os 과목, 리눅스 실습은 linux 과목을 참고한다.</p>
+<p>운영체제의 <strong>성능 평가 기준</strong> 네 가지는 <strong>처리 능력</strong>(Throughput — 일정 시간에 처리하는 양, 클수록 좋음), <strong>반환 시간</strong>(Turnaround Time — 작업을 맡기고 결과를 받기까지, 짧을수록 좋음), <strong>사용 가능도</strong>(Availability — 쓰고 싶을 때 바로 쓸 수 있는 정도), <strong>신뢰도</strong>(Reliability — 문제를 정확하게 해결하는 정도)다.</p>
+<p>운영 방식은 일괄 처리(모아서 한꺼번에) → 다중 프로그래밍(여러 프로그램을 메모리에 두고 CPU 를 번갈아) → 시분할(시간을 잘게 나눠 여러 사용자가 대화식으로) → 실시간(정해진 시간 안에 처리) → 다중 처리(CPU 여러 개) → 분산 처리(여러 컴퓨터를 네트워크로) 순으로 발전했다.</p>
+<p>UNIX·리눅스는 <strong>커널</strong>(프로세스·메모리·파일·입출력 관리, 하드웨어와 직접 소통)과 <strong>셸</strong>(사용자 명령을 해석해 커널에 전달하는 명령어 해석기), <strong>유틸리티</strong>로 이루어진다.</p>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>뜻</th>
+<th>명령</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ls</code></td>
+<td>목록 보기</td>
+<td><code>chmod</code></td>
+<td>파일 권한 변경</td>
+</tr>
+<tr>
+<td><code>cp</code> · <code>mv</code> · <code>rm</code></td>
+<td>복사 · 이동(이름 바꾸기) · 삭제</td>
+<td><code>chown</code></td>
+<td>소유자 변경</td>
+</tr>
+<tr>
+<td><code>cat</code></td>
+<td>파일 내용 출력</td>
+<td><code>ps</code></td>
+<td>실행 중인 프로세스 보기</td>
+</tr>
+<tr>
+<td><code>grep</code></td>
+<td>문자열 찾기</td>
+<td><code>kill</code></td>
+<td>프로세스 종료</td>
+</tr>
+<tr>
+<td><code>pwd</code></td>
+<td>현재 디렉터리</td>
+<td><code>fork</code></td>
+<td>새 프로세스 생성(시스템 호출)</td>
+</tr>
+</tbody></table>
+<p><code>chmod 754 run.sh</code> 는 숫자 세 자리로 소유자·그룹·기타 사용자의 권한을 정한다. 읽기 r=4, 쓰기 w=2, 실행 x=1 을 더하므로 7=rwx, 5=r-x, 4=r-- 다. 환경 변수는 리눅스에서 <code>env</code>·<code>printenv</code>·<code>export</code>, 윈도에서 <code>set</code> 으로 보고 정한다.</p>
+<h2>프로세스와 CPU 스케줄링</h2>
+<p><strong>프로세스</strong>는 실행 중인 프로그램이다. 운영체제는 프로세스마다 <strong>PCB</strong>(Process Control Block — 프로세스 번호, 상태, 프로그램 카운터, 레지스터, 메모리·입출력 정보)를 두고 관리한다. <strong>스레드</strong>는 프로세스 안의 실행 흐름 단위로, 같은 프로세스의 자원을 공유해 만들고 바꾸는 비용이 적다.</p>
+<pre><code class="language-mermaid">stateDiagram-v2
+  생성 --&gt; 준비
+  준비 --&gt; 실행: 디스패치
+  실행 --&gt; 준비: 할당 시간 끝(타이머 런아웃)
+  실행 --&gt; 대기: 입출력 요청(블록)
+  대기 --&gt; 준비: 입출력 끝(웨이크업)
+  실행 --&gt; 종료
+</code></pre>
+<p>CPU 를 한 프로세스에서 다른 프로세스로 넘길 때 PCB 를 저장·복원하는 것을 <strong>문맥 교환</strong>(Context Switching)이라 한다.</p>
+<p><strong>스케줄링</strong> 알고리즘은 실행 중 CPU 를 빼앗을 수 있는지로 나눈다.</p>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>알고리즘</th>
+<th>핵심</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>비선점</td>
+<td>FCFS(FIFO)</td>
+<td>먼저 온 순서대로</td>
+</tr>
+<tr>
+<td></td>
+<td>SJF</td>
+<td>실행 시간이 가장 짧은 것부터(평균 대기 시간 최소). 긴 작업은 기아 위험</td>
+</tr>
+<tr>
+<td></td>
+<td>HRN</td>
+<td>우선순위 = <strong>(대기 시간 + 서비스 시간) / 서비스 시간</strong>, 큰 것부터. 기다릴수록 올라가 기아를 줄임</td>
+</tr>
+<tr>
+<td></td>
+<td>우선순위</td>
+<td>정해진 우선순위대로. 오래 기다리면 높여 주는 <strong>에이징</strong>으로 기아 해결</td>
+</tr>
+<tr>
+<td>선점</td>
+<td>RR(라운드 로빈)</td>
+<td>정해진 시간 할당량(Time Slice)만큼씩 돌아가며. 시분할에 적합</td>
+</tr>
+<tr>
+<td></td>
+<td>SRT</td>
+<td>남은 실행 시간이 가장 짧은 것부터(SJF 의 선점판)</td>
+</tr>
+<tr>
+<td></td>
+<td>다단계 큐(MLQ)</td>
+<td>종류별로 큐를 나눠 큐마다 다른 방식</td>
+</tr>
+<tr>
+<td></td>
+<td>다단계 피드백 큐(MLFQ)</td>
+<td>큐 사이 이동 허용, 오래 쓰면 아래 큐로</td>
+</tr>
+</tbody></table>
+<p>예: 동시에 도착한 P1(실행 6), P2(3), P3(1)을 FCFS 로 처리하면 대기 시간은 0, 6, 9 로 평균 5, SJF 로 처리하면 P3 → P2 → P1 순서라 0, 1, 4 로 평균 약 1.67 이다. 반환 시간 = 대기 시간 + 실행 시간이다.</p>
+<h2>교착 상태와 기억 장치 관리</h2>
+<p><strong>교착 상태</strong>(Deadlock)는 둘 이상의 프로세스가 서로 가진 자원을 기다리며 영원히 멈춘 상태다. 네 조건이 <strong>모두</strong> 성립해야 생긴다.</p>
+<table>
+<thead>
+<tr>
+<th>필요 조건</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>상호 배제</td>
+<td>자원을 한 번에 한 프로세스만 사용</td>
+</tr>
+<tr>
+<td>점유와 대기</td>
+<td>자원을 가진 채 다른 자원을 기다림</td>
+</tr>
+<tr>
+<td>비선점</td>
+<td>남이 가진 자원을 강제로 빼앗을 수 없음</td>
+</tr>
+<tr>
+<td>환형 대기</td>
+<td>기다림이 원형으로 이어짐</td>
+</tr>
+</tbody></table>
+<p>해결 방법은 <strong>예방</strong>(네 조건 중 하나를 부정), <strong>회피</strong>(안전한 상태일 때만 자원 할당 — <strong>은행원 알고리즘</strong>, 다익스트라 제안), <strong>발견</strong>(자원 할당 그래프로 검사), <strong>회복</strong>(프로세스 종료·자원 선점)이다.</p>
+<p><strong>메모리 배치 전략</strong>은 새 프로그램을 빈 공간 어디에 둘지 정한다. 빈 영역이 10K·25K·15K 이고 13K 를 넣을 때, <strong>최초 적합</strong>(First Fit — 처음 맞는 곳)은 25K, <strong>최적 적합</strong>(Best Fit — 남는 공간이 가장 작은 곳)은 15K, <strong>최악 적합</strong>(Worst Fit — 가장 큰 곳)은 25K 를 고른다. 할당 후 영역 안에 남는 빈 공간은 <strong>내부 단편화</strong>, 영역이 작게 흩어져 큰 프로그램을 못 넣는 것은 <strong>외부 단편화</strong>다. 인접한 빈 공간을 합치는 <strong>통합</strong>, 흩어진 빈 공간을 한쪽으로 모으는 <strong>압축</strong>(쓰레기 수집)으로 줄인다.</p>
+<p><strong>가상 기억 장치</strong>는 보조 기억 장치를 주기억 장치처럼 써서 더 큰 프로그램을 실행한다. <strong>페이징</strong>은 같은 크기(페이지)로 나눠 외부 단편화가 없지만 내부 단편화가 생길 수 있고, <strong>세그먼테이션</strong>은 논리적 단위(크기가 다름)로 나눠 외부 단편화가 생길 수 있다. 페이지 크기가 작으면 페이지 테이블이 커지지만 내부 단편화가 줄고 필요한 내용만 올라와 효율적이다.</p>
+<h2>페이지 교체와 지역성</h2>
+<p>필요한 페이지가 주기억 장치에 없으면 <strong>페이지 부재</strong>(Page Fault)가 나고, 빈 프레임이 없으면 어떤 페이지를 내보낼지 정해야 한다.</p>
+<table>
+<thead>
+<tr>
+<th>알고리즘</th>
+<th>교체 대상</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>OPT(최적)</td>
+<td>앞으로 가장 오래 쓰이지 않을 페이지 — 부재가 가장 적지만 미래를 알아야 해 실현 불가</td>
+</tr>
+<tr>
+<td>FIFO</td>
+<td>가장 먼저 들어온 페이지. 프레임을 늘려도 부재가 늘 수 있음(벨레이디 모순)</td>
+</tr>
+<tr>
+<td>LRU</td>
+<td>가장 오랫동안 쓰이지 않은 페이지</td>
+</tr>
+<tr>
+<td>LFU</td>
+<td>사용 횟수가 가장 적은 페이지</td>
+</tr>
+<tr>
+<td>NUR</td>
+<td>최근에 쓰이지 않은 페이지 — 참조 비트·변형 비트 사용</td>
+</tr>
+<tr>
+<td>SCR(2차 기회)</td>
+<td>FIFO 에서 참조 비트가 1 이면 한 번 더 기회를 줌</td>
+</tr>
+</tbody></table>
+<p>예: 프레임 3개, 참조 순서 <code>1 2 1 3 4 1 2 5</code> 일 때 FIFO 는 7번, LRU 는 6번 부재가 난다(처음 빈 프레임을 채우는 것도 부재로 센다).</p>
+<p><strong>구역성</strong>(Locality, 지역성)은 프로그램이 실행 중 일부 페이지를 집중적으로 참조하는 성질이다. <strong>시간 구역성</strong>은 최근 참조한 곳을 곧 다시 참조하는 것(반복문, 스택, 카운터), <strong>공간 구역성</strong>은 참조한 곳 근처를 참조하는 것(배열 순회, 순차 코드)이다. 캐시와 워킹 셋이 이 성질을 이용한다.</p>
+<p><strong>워킹 셋</strong>(Working Set)은 일정 시간 동안 자주 참조하는 페이지 집합으로, 이것을 주기억 장치에 두면 부재가 줄어든다(데닝 제안). <strong>스래싱</strong>(Thrashing)은 페이지 교체에 너무 많은 시간을 써서 실제 처리는 거의 못 하는 현상으로, 다중 프로그래밍 정도를 너무 높이면 생긴다. 워킹 셋 유지, 페이지 부재 빈도(PFF) 조절, 다중 프로그래밍 정도 낮추기로 막는다.</p>
+<h2>네트워크: OSI 7계층과 IP</h2>
+<p><strong>OSI 7계층</strong>은 통신 기능을 일곱 층으로 나눈 국제 표준 참조 모델이다. 깊은 내용은 net 과목을 참고한다.</p>
+<table>
+<thead>
+<tr>
+<th>계층</th>
+<th>역할</th>
+<th>단위</th>
+<th>대표 프로토콜·장비</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>7 응용</td>
+<td>사용자 서비스</td>
+<td>데이터(메시지)</td>
+<td>HTTP, FTP, SMTP, DNS, Telnet</td>
+</tr>
+<tr>
+<td>6 표현</td>
+<td>형식 변환·암호화·압축</td>
+<td></td>
+<td>JPEG, MPEG, SSL(일부 분류)</td>
+</tr>
+<tr>
+<td>5 세션</td>
+<td>대화 연결·동기점</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>4 전송</td>
+<td>종단 간 신뢰성·흐름 제어</td>
+<td>세그먼트</td>
+<td>TCP, UDP</td>
+</tr>
+<tr>
+<td>3 네트워크</td>
+<td>경로 선택(라우팅)·논리 주소</td>
+<td>패킷</td>
+<td>IP, ICMP, ARP, 라우터</td>
+</tr>
+<tr>
+<td>2 데이터 링크</td>
+<td>인접 노드 간 전송·오류 제어·MAC 주소</td>
+<td>프레임</td>
+<td>이더넷, HDLC, 스위치, 브리지</td>
+</tr>
+<tr>
+<td>1 물리</td>
+<td>전기 신호 전송</td>
+<td>비트</td>
+<td>리피터, 허브</td>
+</tr>
+</tbody></table>
+<p>TCP/IP 모델은 <strong>네트워크 액세스 → 인터넷 → 전송 → 응용</strong> 4계층이다. <strong>TCP</strong> 는 연결 지향·신뢰성(순서·재전송·흐름 제어·혼잡 제어, 3-way handshake)을, <strong>UDP</strong> 는 비연결·빠름(실시간 영상·음성·DNS 조회)을 택한다. 인터넷 계층의 <strong>ICMP</strong> 는 오류·상태 메시지(ping), <strong>ARP</strong> 는 IP 주소로 MAC 주소를 찾고, <strong>RARP</strong> 는 MAC 주소로 IP 주소를 찾으며, <strong>IGMP</strong> 는 멀티캐스트 그룹을 관리한다.</p>
+<table>
+<thead>
+<tr>
+<th>포트</th>
+<th>서비스</th>
+<th>포트</th>
+<th>서비스</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>20·21</td>
+<td>FTP(데이터·제어)</td>
+<td>53</td>
+<td>DNS</td>
+</tr>
+<tr>
+<td>22</td>
+<td>SSH</td>
+<td>80</td>
+<td>HTTP</td>
+</tr>
+<tr>
+<td>23</td>
+<td>Telnet</td>
+<td>443</td>
+<td>HTTPS</td>
+</tr>
+<tr>
+<td>25</td>
+<td>SMTP</td>
+<td>110</td>
+<td>POP3</td>
+</tr>
+</tbody></table>
+<p><strong>IPv4</strong> 는 32비트 주소를 8비트씩 넷으로 나눠 쓴다. 클래스는 첫 옥텟으로 구분한다: <strong>A</strong> 0<del>127, <strong>B</strong> 128</del>191, <strong>C</strong> 192<del>223, <strong>D</strong> 224</del>239(멀티캐스트), <strong>E</strong> 240~255(실험용). 지금은 클래스 대신 <code>/24</code> 처럼 네트워크 비트 수를 적는 <strong>CIDR</strong> 를 쓴다.</p>
+<p>서브넷 계산 예: <code>192.168.10.0/26</code> 은 호스트 부분이 32 − 26 = 6비트라 서브넷 하나에 2⁶ = 64개 주소가 있고, 네트워크 주소와 브로드캐스트 주소를 빼면 <strong>62개</strong>를 호스트에 줄 수 있다. 서브넷은 .0~.63, .64~.127, .128~.191, .192~.255 네 개이고, 두 번째 서브넷의 브로드캐스트 주소는 192.168.10.127 이다. /26 의 서브넷 마스크는 255.255.255.192 다.</p>
+<p><strong>IPv6</strong> 는 <strong>128비트</strong> 주소를 16비트씩 8개로 나눠 16진수로 쓰며(<code>2001:db8::1</code>), 주소 유형은 <strong>유니캐스트·멀티캐스트·애니캐스트</strong>(브로드캐스트 없음)다. 주소 공간이 넓고, 헤더가 단순해졌으며, 보안(IPSec)과 자동 구성을 기본으로 지원한다. IPv4 와 함께 쓰는 전환 기술로 듀얼 스택, 터널링, 주소 변환이 있다.</p>
+<p><strong>라우팅 프로토콜</strong>은 경로 정보를 주고받는다. 한 조직 안(내부, IGP)의 <strong>RIP</strong>(거리 벡터, 홉 수 기준, 최대 15홉), <strong>OSPF</strong>(링크 상태, 다익스트라 알고리즘, 대규모에 적합), 조직 사이(외부, EGP)의 <strong>BGP</strong> 가 대표다.</p>

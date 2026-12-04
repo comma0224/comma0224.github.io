@@ -1,0 +1,88 @@
+<h2>선언 파일은 &#39;타입만 있는 파일&#39; 이다</h2>
+<p><code>.d.ts</code> 파일은 실행할 코드 없이 <strong>타입 정보만</strong> 담는다. JavaScript 로 쓰인 라이브러리나 브라우저·Node 의 기본 객체처럼, 코드는 이미 어딘가에 있고 TypeScript 에게 &quot;이런 모양이 있다&quot; 고 알려 주기만 하면 될 때 쓴다. 그래서 <code>.d.ts</code> 안에서는 함수 몸체를 쓸 수 없다. <code>export function f(): number { return 1; }</code> 를 넣으면 &quot;An implementation cannot be declared in ambient contexts&quot; 오류가 난다.</p>
+<pre><code class="language-ts">// format.d.ts — 이미 있는 format.js 의 모양만 적는다
+export function formatWon(n: number): string;
+export const VERSION: string;
+</code></pre>
+<p><code>declare</code> 키워드는 &quot;이 값은 다른 곳에 실제로 있다, 나는 모양만 알린다&quot; 는 뜻이다. <code>.ts</code> 파일 안에서도 쓸 수 있다. 빌드 도구가 코드에 끼워 넣는 전역 상수를 쓰는 경우가 대표적이다.</p>
+<pre><code class="language-ts">declare const APP_VER: string;      // 빌드 때 바뀌어 들어오는 값
+console.log(APP_VER.toUpperCase());
+</code></pre>
+<p><code>declare</code> 는 검사가 아니라 <strong>약속</strong>이다. 실제로 그 값이 없거나 모양이 다르면 실행 중에 터진다. 01 목차의 <code>as</code> 와 마찬가지로 믿음의 표시이므로 꼭 필요한 곳에만 쓴다.</p>
+<h2>라이브러리의 타입은 어디서 오는가</h2>
+<p><code>import dayjs from &#39;dayjs&#39;</code> 를 쓰면 컴파일러는 그 패키지의 타입을 찾는다. 찾는 곳은 크게 셋이다.</p>
+<table>
+<thead>
+<tr>
+<th>출처</th>
+<th>예</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>패키지에 들어 있음</td>
+<td><code>zod</code>, <code>next</code>, <code>dayjs</code></td>
+<td><code>package.json</code> 의 <code>types</code>(또는 <code>exports</code> 의 <code>types</code> 조건)가 <code>.d.ts</code> 를 가리킨다</td>
+</tr>
+<tr>
+<td><code>@types/…</code> 패키지</td>
+<td><code>@types/node</code>, <code>@types/react</code></td>
+<td>커뮤니티 저장소 DefinitelyTyped 에서 따로 배포</td>
+</tr>
+<tr>
+<td>직접 쓴 선언</td>
+<td><code>src/types/*.d.ts</code></td>
+<td>타입이 아예 없는 패키지</td>
+</tr>
+</tbody></table>
+<p>타입이 없는 패키지를 가져오면 &quot;Could not find a declaration file for module&quot; 오류가 난다(strict 의 <code>noImplicitAny</code> 때문). 먼저 <code>@types/패키지이름</code> 이 있는지 보고, 없으면 최소한의 선언을 직접 쓴다.</p>
+<pre><code class="language-ts">// types/legacy-chart.d.ts
+declare module &#39;legacy-chart&#39; {
+  export function draw(el: HTMLElement, data: number[]): void;
+}
+</code></pre>
+<p>급하면 <code>declare module &#39;legacy-chart&#39;;</code> 한 줄(짧은 선언)로 막을 수 있지만, 이러면 그 패키지에서 가져오는 모든 것이 <code>any</code> 가 된다. <code>@types/react</code> 와 <code>react</code> 처럼 따로 배포되는 경우 <strong>버전이 서로 맞아야</strong> 하며, 맞지 않으면 엉뚱한 타입 오류가 난다. 라이브러리 <code>.d.ts</code> 안의 오류까지 검사하지 않게 하는 <code>skipLibCheck</code> 는 07 목차에서 다룬다.</p>
+<h2>그림·CSS 파일 가져오기: 와일드카드 모듈</h2>
+<p>번들러는 <code>import logo from &#39;./logo.svg&#39;</code> 를 처리할 수 있지만 TypeScript 는 <code>.svg</code> 가 무엇인지 모른다. 이때 와일드카드 모듈 선언을 쓴다.</p>
+<pre><code class="language-ts">// svg.d.ts
+declare module &#39;*.svg&#39; {
+  const src: string;
+  export default src;
+}
+</code></pre>
+<p>Next.js 프로젝트의 <code>next-env.d.ts</code> 가 바로 이런 역할을 한다. 이 파일은 Next.js 가 이미지·CSS 모듈 등의 선언을 끌어오게 만든 것으로, 자동으로 만들어지고 직접 고치지 않는다(글 쓴 때 기준). <code>*.module.css</code> 를 가져오면 클래스 이름 객체가 <code>{ readonly [key: string]: string }</code> 으로 타입이 잡혀, 없는 클래스 이름을 써도 오류가 나지 않는다는 점은 알아 둔다.</p>
+<h2>전역 늘리기와 모듈 늘리기</h2>
+<p><code>window</code> 에 분석 도구 함수 같은 것을 붙여 쓰려면 <code>Window</code> interface 에 속성을 더한다. 01 목차의 <strong>선언 병합</strong>을 이용하는 것이다.</p>
+<pre><code class="language-ts">// global.d.ts 또는 아무 모듈 파일
+export {};                       // 이 파일을 모듈로 만든다
+declare global {
+  interface Window {
+    gtag?: (...args: unknown[]) =&gt; void;
+  }
+}
+</code></pre>
+<p><code>declare global</code> 은 <strong>모듈 파일 안에서만</strong> 쓸 수 있다. 파일에 <code>import</code>·<code>export</code> 가 하나도 없으면 스크립트로 취급되어 &quot;Augmentations for the global scope can only be directly nested in external modules&quot; 오류가 난다. 그래서 빈 <code>export {}</code> 를 넣는다. 반대로 스크립트 파일에 그냥 <code>interface Window { … }</code> 를 쓰면 바로 전역에 합쳐진다. 어느 방식이든, 실제로 그 값을 넣는 코드가 있어야 한다는 점은 같다.</p>
+<p>환경 변수 타입도 같은 방법으로 늘릴 수 있다. <code>@types/node</code> 가 있으면 <code>NodeJS.ProcessEnv</code> interface 가 있으므로 다음처럼 쓴다.</p>
+<pre><code class="language-ts">declare global {
+  namespace NodeJS {
+    interface ProcessEnv {
+      NEXT_PUBLIC_SITE_URL: string;
+    }
+  }
+}
+</code></pre>
+<p>이것도 약속일 뿐이라 값이 실제로 설정됐는지는 확인하지 않는다. 시작할 때 환경 변수를 한 번 검사하는 코드(10 목차)를 함께 두는 편이 안전하다.</p>
+<p>라이브러리의 타입에 속성을 더하는 <strong>모듈 늘리기</strong>(module augmentation)도 있다. 모듈 파일 안에서 <code>declare module &#39;next-auth&#39; { interface Session { … } }</code> 처럼 쓰면 원래 선언에 합쳐진다. 같은 구문을 import·export 없는 파일에 쓰면 늘리기가 아니라 <strong>새 선언</strong>이 되어 원래 타입을 가려 버리므로 주의한다.</p>
+<h2>선언 파일을 만들어 내기와 JSDoc</h2>
+<p>자기 코드를 패키지로 배포하거나 다른 프로젝트에서 쓰게 하려면 <code>tsconfig</code> 의 <code>&quot;declaration&quot;: true</code> 로 <code>.js</code> 와 함께 <code>.d.ts</code> 를 만든다. 반대로 <code>.js</code> 파일에 JSDoc 주석으로 타입을 적고 <code>checkJs</code> 로 검사받을 수도 있다.</p>
+<pre><code class="language-js">/** @param {number} n @returns {string} */
+export function formatWon(n) { return n.toLocaleString() + &#39;원&#39;; }
+</code></pre>
+<pre><code class="language-mermaid">flowchart LR
+  A[&quot;.ts 소스&quot;] --&gt;|tsc declaration| B[&quot;.js 실행 코드&quot;]
+  A --&gt;|tsc declaration| C[&quot;.d.ts 타입&quot;]
+  D[&quot;JS 라이브러리&quot;] --- E[&quot;@types/… 또는 직접 쓴 .d.ts&quot;]
+  C --&gt; F[쓰는 쪽 편집기·검사]
+  E --&gt; F
+</code></pre>
+<p>정리하면, 선언 파일은 실행 코드와 타입을 <strong>나눠 두는</strong> 장치다. 나눠 둔 만큼 둘이 어긋날 수 있으니, 직접 쓴 선언은 최소한으로 두고 패키지에 들어 있는 타입을 먼저 쓴다.</p>

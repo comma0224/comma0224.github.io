@@ -1,0 +1,114 @@
+<h2>게임 AI 는 &#39;그럴듯함&#39;이 목표다</h2>
+<p>게임에서 <strong>AI</strong> 라고 하면 대개 적·NPC(플레이어가 조작하지 않는 등장인물)가 스스로 움직이는 규칙을 말한다. 신경망을 학습시키는 기계 학습(ml 과목)과는 결이 다르다. 게임 AI 의 목표는 <strong>가장 똑똑한 적</strong>이 아니라 <strong>재미있고 그럴듯한 적</strong>이다. 반응 속도가 0초이고 총알을 백발백중 맞히는 적은 만들기 쉽지만 재미가 없다. 오히려 일부러 늦게 반응하고, 가끔 빗나가고, 플레이어가 패턴을 읽을 수 있게 만드는 것이 기술이다.</p>
+<p>간단한 AI 는 몇 가지 <strong>행동</strong>(behavior)의 조합이다.</p>
+<table>
+<thead>
+<tr>
+<th>행동</th>
+<th>하는 일</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>순찰(patrol)</td>
+<td>정해진 길을 왔다 갔다</td>
+<td>발판 끝에서 돌아서는 버섯</td>
+</tr>
+<tr>
+<td>추적(chase)</td>
+<td>플레이어 쪽으로 다가감</td>
+<td>보이면 쫓아오는 유령</td>
+</tr>
+<tr>
+<td>도망(flee)</td>
+<td>플레이어 반대쪽으로</td>
+<td>체력이 낮으면 도망</td>
+</tr>
+<tr>
+<td>공격(attack)</td>
+<td>가까우면 공격 동작</td>
+<td>근처에서 휘두르기</td>
+</tr>
+<tr>
+<td>배회(wander)</td>
+<td>무작위로 조금씩 방향을 바꿈</td>
+<td>물고기, 새</td>
+</tr>
+</tbody></table>
+<h2>순찰과 추적</h2>
+<p>플랫포머의 순찰은 &quot;앞이 벽이거나 발 앞에 땅이 없으면 돌아선다&quot;로 충분하다. 08 의 칸 판정(<code>solidAt</code>)을 그대로 쓴다.</p>
+<pre><code class="language-ts">function patrol(e: Enemy, dt: number) {
+  const ahead = e.x + (e.dir &gt; 0 ? e.w : -1);       // 진행 방향 바로 앞
+  const wall = solidAt(ahead, e.y + e.h / 2);
+  const noFloor = !solidAt(ahead, e.y + e.h + 1);    // 발 앞 아래가 비었나
+  if (wall || noFloor) e.dir *= -1;
+  e.x += e.dir * e.speed * dt;
+}
+</code></pre>
+<p>추적은 플레이어 쪽 방향 벡터를 정규화해 속력을 곱한다(04 시간과 물리의 대각선 정규화와 같다). 도망은 방향을 뒤집으면 된다.</p>
+<pre><code class="language-ts">function chase(e: Enemy, p: Player, dt: number) {
+  const dx = p.x - e.x, dy = p.y - e.y;
+  const len = Math.hypot(dx, dy);
+  if (len &gt; 1) { e.x += (dx / len) * e.speed * dt; e.y += (dy / len) * e.speed * dt; }
+}
+</code></pre>
+<p><code>len &gt; 1</code> 검사는 0 으로 나누는 것을 막고, 거의 겹친 상태에서 방향이 매 프레임 뒤집혀 덜덜 떠는 것도 막는다. 추적하는 적의 속력은 <strong>플레이어보다 약간 느리게</strong> 두는 것이 보통이다. 같거나 빠르면 도망칠 방법이 없어 답답하다.</p>
+<p>벽돌 깨기의 컴퓨터 패들, 탁구 게임의 상대 패들도 추적의 한 형태다. 공의 x 를 그대로 따라가면 절대 지지 않는다. 그래서 <strong>최대 이동 속력</strong>을 두고, 공이 자기 쪽으로 올 때만 반응하며, 목표 위치에 약간의 무작위 오차를 섞는다. 이 세 숫자가 곧 난이도 조절 손잡이다.</p>
+<h2>상태 기계로 행동을 엮는다</h2>
+<p>행동을 언제 바꿀지는 07 의 <strong>상태 기계</strong>로 짠다. 적 하나의 상태는 순찰 → (플레이어 발견) → 추적 → (가까움) → 공격 → (놓침) → 원래 자리로 복귀, 같은 흐름이다.</p>
+<pre><code class="language-mermaid">stateDiagram-v2
+  [*] --&gt; Patrol
+  Patrol --&gt; Chase: 거리 &lt; 120 이고 보임
+  Chase --&gt; Attack: 거리 &lt; 24
+  Attack --&gt; Chase: 공격 동작 끝
+  Chase --&gt; Return: 거리 &gt; 200 또는 3초 동안 안 보임
+  Return --&gt; Patrol: 출발 자리 도착
+</code></pre>
+<p>발견 거리(120)와 포기 거리(200)를 <strong>다르게</strong> 둔 것이 중요하다. 둘이 같으면 플레이어가 경계선 근처에 서 있을 때 적이 매 프레임 추적과 순찰을 오가며 떤다. 들어갈 때와 나올 때 기준을 다르게 두는 것을 <strong>히스테리시스</strong>(hysteresis)라 한다. 온도 조절기가 22도에서 켜고 24도에서 끄는 것과 같은 원리다.</p>
+<p>&quot;보임&quot;은 거리만으로 정하지 않고 <strong>시야</strong>를 따지기도 한다. 적과 플레이어 사이 선분이 벽 타일을 지나는지 확인하는 것이다. 선분을 타일 크기보다 작은 간격으로 나눠 각 점에서 <code>solidAt</code> 을 확인하는 단순한 방법으로도 작은 게임에는 충분하다. 매 프레임 모든 적이 시야를 계산하면 비싸므로, 0.2초마다 한 번 확인해도 사람 눈에는 차이가 없다.</p>
+<p><strong>반응 지연</strong>도 그럴듯함의 큰 부분이다. 플레이어를 발견한 순간 바로 달려들기보다 0.3초 동안 &quot;!&quot; 표시를 띄우고 멈칫한 뒤 쫓아오면, 플레이어는 상황을 이해하고 대응할 시간을 얻는다. 상태 시간(<code>stateTime</code>)을 쓰면 간단하다.</p>
+<h2>길 찾기: 칸 위의 너비 우선 탐색</h2>
+<p>벽이 있는 미로에서 단순 추적은 벽에 막혀 비비기만 한다. 벽을 돌아가려면 <strong>길 찾기</strong>(pathfinding)가 필요하다. 타일 게임에서는 각 칸을 그래프의 정점, 이웃한 빈칸을 간선으로 보면 된다(그래프 탐색 원리는 ds 과목). 모든 칸 이동 비용이 같으면 <strong>너비 우선 탐색</strong>(BFS)이 가장 짧은 길을 찾는다.</p>
+<pre><code class="language-ts">function bfs(start: [number, number], goal: [number, number]) {
+  const prev = new Map&lt;string, string | null&gt;();
+  const key = (c: number, r: number) =&gt; `${c},${r}`;
+  const q: [number, number][] = [start];
+  prev.set(key(...start), null);
+  while (q.length) {
+    const [c, r] = q.shift()!;
+    if (c === goal[0] &amp;&amp; r === goal[1]) break;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nc = c + dc, nr = r + dr, k = key(nc, nr);
+      if (prev.has(k) || isWall(nc, nr)) continue;   // 이미 본 칸·벽은 건너뜀
+      prev.set(k, key(c, r));
+      q.push([nc, nr]);
+    }
+  }
+  return prev;   // goal 에서 prev 를 거슬러 올라가면 길
+}
+</code></pre>
+<p><code>prev.has(k)</code> 로 이미 넣은 칸을 다시 넣지 않는 것이 핵심이다. 빼먹으면 같은 칸을 수없이 다시 넣어 큐가 폭발한다. 목표까지 가는 길은 목표에서 <code>prev</code> 를 따라 출발점까지 거슬러 올라간 뒤 뒤집으면 나온다.</p>
+<p>칸마다 비용이 다르거나(늪은 느림) 맵이 넓으면 목표 쪽을 먼저 살피는 <strong>A*</strong> 가 더 효율적이다. 원리는 ds 과목에서 다루므로 여기서는 &quot;칸 게임 길 찾기의 표준 선택지&quot;라는 것만 기억한다.</p>
+<p>길 찾기는 비싸므로 <strong>매 프레임 다시 하지 않는다</strong>. 0.5초마다, 또는 플레이어가 다른 칸으로 옮겼을 때만 다시 계산한다. 적이 수십 마리가 같은 플레이어를 쫓는다면 적마다 BFS 를 하는 대신, <strong>플레이어 칸에서 한 번 BFS</strong> 를 돌려 모든 칸에 &quot;플레이어까지 거리&quot;를 적어 둔다. 그러면 각 적은 이웃 칸 중 거리가 더 작은 칸으로만 가면 된다. 이것을 <strong>흐름 지도</strong>(flow field, 거리 지도)라 한다. 적이 아무리 많아도 탐색은 한 번이다.</p>
+<h2>평가 함수와 무작위</h2>
+<p>어떤 AI 는 &quot;다음 수 후보를 모두 만들어 보고 점수가 가장 높은 것을 고르는&quot; 방식이다. 떨어지는 블록 게임의 자동 플레이가 좋은 예다. 지금 블록을 놓을 수 있는 모든 위치·회전을 시험 삼아 놓아 보고, 결과 보드를 <strong>평가 함수</strong>(evaluation function)로 채점한다.</p>
+<pre><code class="language-ts">function score(board: number[][]) {
+  return -0.5 * aggregateHeight(board)   // 쌓인 높이 합은 낮을수록
+         + 0.8 * completedLines(board)   // 지워지는 줄은 많을수록
+         - 0.4 * holes(board)            // 위가 막힌 빈칸은 적을수록
+         - 0.2 * bumpiness(board);       // 열 높이 차이는 작을수록
+}
+</code></pre>
+<p>가중치(0.5·0.8 등)를 바꾸면 성격이 바뀐다. 이처럼 &quot;정답은 모르지만 좋아 보이는 정도&quot;를 숫자로 매기는 규칙을 <strong>휴리스틱</strong>(heuristic)이라 한다. 뱀 게임 자동 플레이도 &quot;먹이까지 BFS 길이 있고, 먹은 뒤에도 꼬리까지 가는 길이 남는 수&quot;를 고르는 식으로 만든다.</p>
+<p>무작위는 AI 를 덜 뻔하게 만들지만, <code>Math.random</code> 을 그대로 쓰면 같은 상황을 재현할 수 없어 버그를 잡기 어렵다. <strong>시드</strong>(seed)를 정할 수 있는 의사 난수 생성기를 쓰면, 같은 시드에서 늘 같은 무작위 순서가 나와 리플레이·버그 재현이 된다(01 게임 루프의 고정 시간 간격과 같은 목적). 떨어지는 블록 게임의 &quot;7개 블록을 한 묶음으로 섞어 차례로 내기&quot;(같은 블록이 너무 오래 안 나오는 것을 막음)도 시드 난수로 섞으면 대회처럼 모두 같은 순서로 겨룰 수 있다.</p>
+<pre><code class="language-ts">function mulberry32(seed: number) {          // 짧고 널리 쓰이는 의사 난수
+  return () =&gt; {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed &gt;&gt;&gt; 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t &gt;&gt;&gt; 7), 61 | t)) ^ t;
+    return ((t ^ (t &gt;&gt;&gt; 14)) &gt;&gt;&gt; 0) / 4294967296;
+  };
+}
+const rand = mulberry32(20261023);   // 같은 시드면 같은 순서
+</code></pre>
+<p>마지막으로, AI 는 <strong>난이도 손잡이</strong>의 묶음이다. 반응 지연·이동 속력·조준 오차·발견 거리·공격 빈도를 숫자로 빼 두면, 쉬움·보통·어려움을 숫자 표 하나로 만들 수 있고, 플레이해 보며 조절하기도 쉽다.</p>

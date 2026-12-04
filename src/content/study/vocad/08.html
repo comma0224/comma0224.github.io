@@ -1,0 +1,292 @@
+<h2>이 목차의 단어</h2>
+<p>이 목차는 개발 영단어 351번부터 400번까지 50개를 다룬다. 데이터베이스의 표를 설계하고, 쿼리를 쓰고, 데이터를 옮기고 캐시할 때 쓰는 말을 모았다. SQL 낱말(join, where, order by)과 ORM·캐시 도구의 문서에 나오는 말이 중심이다.</p>
+<p>단어와 예문 옆의 🔊 버튼을 누르면 미국식 발음으로 읽어 준다(기기마다 목소리는 조금 다르다). 단어만 외우기보다 예문을 소리 내어 따라 읽으면 쓰임까지 함께 기억된다. 뜻 칸의 쉼표는 뜻이 여러 개라는 표시이고, 괄호는 어떤 뜻인지 덧붙인 설명이다.</p>
+<h2>표와 스키마</h2>
+<table>
+<thead>
+<tr>
+<th>단어</th>
+<th>뜻</th>
+<th>예문</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="say" lang="en">row</span></td>
+<td>행, 줄(데이터 한 건)</td>
+<td><span class="say" lang="en">Each row in this table is one order.</span><br>이 표의 행 하나가 주문 한 건이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">column</span></td>
+<td>열, 칼럼(데이터의 한 항목)</td>
+<td><span class="say" lang="en">Add a created_at column to the orders table.</span><br>orders 표에 created_at 칼럼을 추가하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">schema</span></td>
+<td>스키마(표 구조 설계)</td>
+<td><span class="say" lang="en">Update the schema before you deploy the new code.</span><br>새 코드를 배포하기 전에 스키마를 고쳐라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">primary key</span></td>
+<td>기본 키(행마다 다른 대표 값)</td>
+<td><span class="say" lang="en">Every table needs a primary key.</span><br>모든 표에는 기본 키가 필요하다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">foreign key</span></td>
+<td>외래 키(다른 표의 행을 가리키는 값)</td>
+<td><span class="say" lang="en">The user_id column is a foreign key to the users table.</span><br>user_id 칼럼은 users 표를 가리키는 외래 키이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">constraint</span></td>
+<td>제약 조건</td>
+<td><span class="say" lang="en">The insert failed because of a unique constraint.</span><br>중복을 막는 제약 조건 때문에 넣기가 실패했다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">unique</span></td>
+<td>중복 없는, 유일한</td>
+<td><span class="say" lang="en">Email addresses must be unique.</span><br>이메일 주소는 중복되면 안 된다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">data model</span></td>
+<td>데이터 모델(데이터의 모양 설계)</td>
+<td><span class="say" lang="en">Draw the data model before you write any code.</span><br>코드를 쓰기 전에 데이터 모델을 그려라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">lookup table</span></td>
+<td>조회용 표(코드와 이름을 짝지은 표)</td>
+<td><span class="say" lang="en">Store the country names in a lookup table.</span><br>나라 이름은 조회용 표에 넣어 둬라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">relational</span></td>
+<td>관계형의</td>
+<td><span class="say" lang="en">MariaDB is a relational database.</span><br>MariaDB 는 관계형 데이터베이스이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">one to many</span></td>
+<td>일대다의</td>
+<td><span class="say" lang="en">A user has a one to many relation with orders.</span><br>사용자와 주문은 일대다 관계이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">many to many</span></td>
+<td>다대다의</td>
+<td><span class="say" lang="en">Tags and posts have a many to many relation.</span><br>태그와 글은 다대다 관계이다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">join table</span></td>
+<td>연결 표(다대다 관계를 잇는 표)</td>
+<td><span class="say" lang="en">Create a join table called post_tags.</span><br>post_tags 라는 연결 표를 만들어라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">normalize</span></td>
+<td>정규화하다(중복을 줄이게 표를 나누다)</td>
+<td><span class="say" lang="en">Normalize the address data into its own table.</span><br>주소 데이터를 따로 표로 정규화하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">denormalize</span></td>
+<td>비정규화하다(빠르게 읽으려고 일부러 중복을 두다)</td>
+<td><span class="say" lang="en">We denormalize the author name to speed up the list page.</span><br>목록 화면을 빠르게 하려고 글쓴이 이름을 비정규화한다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">auto increment</span></td>
+<td>자동 증가(번호를 1씩 늘려 매기기)</td>
+<td><span class="say" lang="en">The id column uses auto increment.</span><br>id 칼럼은 자동 증가를 쓴다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">UUID</span></td>
+<td>범용 고유 식별자(겹치지 않게 만든 긴 번호)</td>
+<td><span class="say" lang="en">Use a UUID so that ids cannot be guessed.</span><br>id 를 짐작할 수 없게 UUID 를 써라.</td>
+</tr>
+</tbody></table>
+<h2>쿼리와 트랜잭션</h2>
+<table>
+<thead>
+<tr>
+<th>단어</th>
+<th>뜻</th>
+<th>예문</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="say" lang="en">query</span></td>
+<td>쿼리, 조회 문</td>
+<td><span class="say" lang="en">This query takes three seconds on the big table.</span><br>이 쿼리는 큰 표에서 3초가 걸린다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">subquery</span></td>
+<td>하위 쿼리</td>
+<td><span class="say" lang="en">Replace the subquery with a join.</span><br>하위 쿼리를 조인으로 바꿔라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">inner join</span></td>
+<td>내부 조인(양쪽에 다 있는 행만)</td>
+<td><span class="say" lang="en">An inner join drops users who have no orders.</span><br>내부 조인은 주문이 없는 사용자를 빼 버린다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">left join</span></td>
+<td>왼쪽 조인(왼쪽 행은 모두 남김)</td>
+<td><span class="say" lang="en">Use a left join to keep users without orders.</span><br>주문이 없는 사용자도 남기려면 왼쪽 조인을 써라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">where clause</span></td>
+<td>where 절(조건을 거는 부분)</td>
+<td><span class="say" lang="en">Do not forget the where clause in a delete.</span><br>delete 문에서 where 절을 잊지 마라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">aggregate</span></td>
+<td>집계하다(합계·평균 등으로 모으다)</td>
+<td><span class="say" lang="en">We aggregate the sales by day.</span><br>매출을 날짜별로 집계한다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">pagination</span></td>
+<td>페이지 나누기</td>
+<td><span class="say" lang="en">Add pagination to the comment list.</span><br>댓글 목록에 페이지 나누기를 넣어라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">offset</span></td>
+<td>오프셋(건너뛸 개수)</td>
+<td><span class="say" lang="en">A large offset makes the query slow.</span><br>오프셋이 크면 쿼리가 느려진다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">cursor</span></td>
+<td>커서(어디까지 읽었는지 가리키는 표시)</td>
+<td><span class="say" lang="en">The API returns a cursor for the next page.</span><br>API 는 다음 페이지용 커서를 돌려준다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">table scan</span></td>
+<td>전체 표 훑기(인덱스 없이 모든 행을 읽음)</td>
+<td><span class="say" lang="en">Without an index, the database does a table scan.</span><br>인덱스가 없으면 데이터베이스는 표 전체를 훑는다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">slow query</span></td>
+<td>느린 쿼리</td>
+<td><span class="say" lang="en">The slow query log shows the worst queries.</span><br>느린 쿼리 기록에 가장 나쁜 쿼리들이 나온다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">bulk insert</span></td>
+<td>일괄 삽입(여러 행을 한 번에 넣기)</td>
+<td><span class="say" lang="en">A bulk insert is much faster than a loop of inserts.</span><br>일괄 삽입은 insert 를 반복문으로 하는 것보다 훨씬 빠르다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">upsert</span></td>
+<td>있으면 고치고 없으면 넣다</td>
+<td><span class="say" lang="en">Upsert the setting so it works on the first run too.</span><br>첫 실행에도 되도록 설정을 있으면 고치고 없으면 넣어라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">rollback</span></td>
+<td>롤백(트랜잭션 취소, 되돌리기)</td>
+<td><span class="say" lang="en">An error inside the transaction causes a rollback.</span><br>트랜잭션 안에서 에러가 나면 롤백된다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">isolation level</span></td>
+<td>격리 수준</td>
+<td><span class="say" lang="en">Change the isolation level to avoid dirty reads.</span><br>더티 리드를 피하려면 격리 수준을 바꿔라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">prepared statement</span></td>
+<td>준비된 문(값을 따로 넘기는 SQL)</td>
+<td><span class="say" lang="en">Use a prepared statement for every user value.</span><br>사용자 값에는 늘 준비된 문을 써라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">SQL injection</span></td>
+<td>SQL 삽입 공격</td>
+<td><span class="say" lang="en">Building queries with string concatenation invites SQL injection.</span><br>문자열을 이어 붙여 쿼리를 만들면 SQL 삽입 공격을 부른다.</td>
+</tr>
+</tbody></table>
+<h2>데이터 다루기와 캐시</h2>
+<table>
+<thead>
+<tr>
+<th>단어</th>
+<th>뜻</th>
+<th>예문</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="say" lang="en">migration</span></td>
+<td>마이그레이션(스키마를 바꾸는 단계 파일)</td>
+<td><span class="say" lang="en">Run the migration before you start the app.</span><br>앱을 켜기 전에 마이그레이션을 실행하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">persistence</span></td>
+<td>영속성(꺼져도 데이터가 남는 것)</td>
+<td><span class="say" lang="en">Redis can add persistence with a snapshot file.</span><br>Redis 는 스냅숏 파일로 영속성을 더할 수 있다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">entry</span></td>
+<td>항목(기록 한 건)</td>
+<td><span class="say" lang="en">Each log entry has a timestamp and a level.</span><br>로그 항목마다 타임스탬프와 수준이 있다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">dump</span></td>
+<td>덤프(데이터를 통째로 쏟아 낸 파일)</td>
+<td><span class="say" lang="en">Take a dump of the database before the upgrade.</span><br>업그레이드하기 전에 데이터베이스 덤프를 떠라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">seed data</span></td>
+<td>초기 데이터(처음에 넣어 두는 데이터)</td>
+<td><span class="say" lang="en">Load the seed data to create test users.</span><br>시험용 사용자를 만들려면 초기 데이터를 넣어라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">cache</span></td>
+<td>캐시(자주 쓰는 데이터를 가까이 둔 사본)</td>
+<td><span class="say" lang="en">Clear the cache if you still see the old page.</span><br>아직 옛 화면이 보이면 캐시를 비워라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">cache hit</span></td>
+<td>캐시 적중(캐시에서 바로 찾음)</td>
+<td><span class="say" lang="en">A cache hit takes less than a millisecond.</span><br>캐시 적중은 1밀리초도 안 걸린다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">cache miss</span></td>
+<td>캐시 실패(캐시에 없어 원본을 읽음)</td>
+<td><span class="say" lang="en">On a cache miss, we read from the database.</span><br>캐시에 없으면 데이터베이스에서 읽는다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">invalidate</span></td>
+<td>무효로 하다(캐시를 버리게 하다)</td>
+<td><span class="say" lang="en">Invalidate the cache when a user changes the profile.</span><br>사용자가 프로필을 바꾸면 캐시를 무효로 하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">evict</span></td>
+<td>(캐시에서) 내쫓다</td>
+<td><span class="say" lang="en">The cache will evict the oldest items first.</span><br>캐시는 가장 오래된 항목부터 내쫓는다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">TTL</span></td>
+<td>유효 시간(데이터가 살아 있는 시간)</td>
+<td><span class="say" lang="en">Set the TTL of the session key to one hour.</span><br>세션 키의 유효 시간을 1시간으로 하라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">replica</span></td>
+<td>복제본(읽기용 사본 서버)</td>
+<td><span class="say" lang="en">Send the report queries to the read replica.</span><br>보고서 쿼리는 읽기용 복제본으로 보내라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">shard</span></td>
+<td>샤드(나눠 담은 데이터 조각)</td>
+<td><span class="say" lang="en">Each shard holds the users of one region.</span><br>샤드 하나가 한 지역의 사용자를 담는다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">snapshot</span></td>
+<td>스냅숏(그 순간의 상태를 찍은 사본)</td>
+<td><span class="say" lang="en">Take a snapshot of the disk every night.</span><br>밤마다 디스크 스냅숏을 떠라.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">soft delete</span></td>
+<td>소프트 삭제(지운 표시만 하고 남김)</td>
+<td><span class="say" lang="en">We use a soft delete so users can undo it.</span><br>사용자가 되돌릴 수 있게 소프트 삭제를 쓴다.</td>
+</tr>
+<tr>
+<td><span class="say" lang="en">data integrity</span></td>
+<td>데이터 무결성(데이터가 틀어지지 않음)</td>
+<td><span class="say" lang="en">Foreign keys protect data integrity.</span><br>외래 키가 데이터 무결성을 지켜 준다.</td>
+</tr>
+</tbody></table>
+<h2>헷갈리는 단어와 쓰임</h2>
+<ul>
+<li><strong>row 와 column</strong>: 가로줄 한 건이 row(행), 세로 항목이 column(열)이다. record 는 row 와 비슷하게 &#39;데이터 한 건&#39;을 말한다.</li>
+<li><strong>primary key 와 foreign key</strong>: primary key 는 그 표 안에서 행을 구별하는 값, foreign key 는 다른 표의 primary key 를 가리키는 값이다.</li>
+<li><strong>inner join 과 left join</strong>: inner join 은 양쪽에 모두 짝이 있는 행만, left join 은 왼쪽 표의 행을 모두 남기고 짝이 없으면 빈칸(null)으로 채운다.</li>
+<li><strong>commit 과 rollback</strong>: 트랜잭션에서 commit 은 &#39;확정&#39;, rollback 은 &#39;모두 취소&#39;이다. Git 의 commit 과 같은 낱말이지만 데이터베이스에서는 &#39;저장 확정&#39;을 뜻한다.</li>
+<li><strong>cache hit 과 cache miss</strong>: 캐시에서 찾으면 hit, 없으면 miss 이다. 적중률(hit rate)이 높을수록 빠르다. 데이터가 바뀌면 invalidate 해서 옛 값이 보이지 않게 한다.</li>
+<li><strong>soft delete 와 hard delete</strong>: soft delete 는 deleted_at 같은 표시만 남기고 행을 지우지 않고, hard delete 는 행을 정말로 지운다.</li>
+</ul>

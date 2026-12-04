@@ -1,0 +1,136 @@
+<h2>아무도 안 돌리는 테스트는 썩는다</h2>
+<p>테스트는 돌려야 의미가 있다. 개발하는 사람이 &quot;생각날 때&quot; 돌리면 바쁠 때 빠지고, 깨진 테스트가 몇 주씩 방치되다 결국 <code>@Disabled</code> 가 된다. <strong>CI</strong>(지속적 통합)는 코드를 올릴 때마다 정해진 곳에서 자동으로 빌드하고 테스트를 돌려, 실패하면 바로 알린다. CI/CD 의 전체 흐름과 파이프라인 파일의 기본은 devops 과목 &#39;CI/CD&#39; 에서 다뤘고, 여기서는 <strong>테스트를 CI 에서 돌릴 때</strong> 부딪히는 일을 본다.</p>
+<p>예시 서비스처럼 배포 이미지를 만들 때 <code>bootJar -x test</code> 로 테스트를 건너뛰면, 테스트는 다른 어딘가에서 반드시 돌아야 한다. 혼자 운영하는 경우의 선택지는 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>어디서</th>
+<th>장점</th>
+<th>단점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GitHub Actions 같은 CI</td>
+<td>올릴 때마다 자동, 내 PC 자원을 안 씀</td>
+<td>설정 파일을 관리, 무료 시간 한도</td>
+</tr>
+<tr>
+<td>git <code>pre-push</code> 훅</td>
+<td>설정이 짧다, 밖으로 나가기 전에 막음</td>
+<td>건너뛰기 쉬움(<code>--no-verify</code>), 내 PC 에서 돎</td>
+</tr>
+<tr>
+<td>이미지 빌드 단계에서 <code>test</code></td>
+<td>깨진 코드는 배포가 안 됨</td>
+<td>빌드가 느려지고, 메모리 작은 서버에서 빌드와 테스트가 겹침</td>
+</tr>
+</tbody></table>
+<h2>테스트를 돌리는 워크플로</h2>
+<p>GitHub Actions 로 백엔드·프론트 테스트를 돌리는 최소한의 모양은 다음과 같다(대표 예, 버전은 글 쓴 때 2026 기준).</p>
+<pre><code class="language-yaml">name: test
+on:
+  push: { branches: [main] }
+  pull_request:
+concurrency: { group: test-${{ github.ref }}, cancel-in-progress: true }
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: &#39;25&#39; }
+      - uses: gradle/actions/setup-gradle@v4      # Gradle 캐시
+      - run: ./gradlew test --no-daemon
+        working-directory: backend
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: backend-test-report, path: backend/build/reports/tests/test }
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+        working-directory: frontend
+      - run: npm test
+        working-directory: frontend
+</code></pre>
+<p>Java 25·Node 24 는 예시 서비스 Dockerfile 과 같게 맞춘 값이다 — CI 와 운영의 버전이 다르면 CI 통과가 운영을 보장하지 않는다. 읽을 점은 이렇다.</p>
+<ul>
+<li>명령이 <strong>0 이 아닌 종료 코드</strong>로 끝나면 그 단계와 작업이 실패한다. <code>./gradlew test</code> 와 <code>vitest run</code> 은 테스트가 하나라도 실패하면 0 이 아닌 코드로 끝난다.</li>
+<li><code>npm ci</code> 는 <code>package-lock.json</code> 그대로 설치하고, 잠금 파일과 <code>package.json</code> 이 어긋나면 실패한다. CI 에서는 <code>npm install</code> 대신 이것을 쓴다.</li>
+<li><code>if: failure()</code> 는 앞 단계가 실패했을 때만 돈다. 실패 보고서·Playwright 트레이스를 결과물(artifact)로 올려 두면 CI 화면에서 내려받아 본다.</li>
+<li><code>concurrency … cancel-in-progress</code> 는 같은 브랜치에 새로 올리면 앞 실행을 취소해 시간을 아낀다.</li>
+<li><code>timeout-minutes</code> 는 멈춘 테스트가 한도 시간을 다 쓰지 않게 끊는다.</li>
+<li>백엔드와 프론트를 별도 작업(job)으로 두면 <strong>동시에</strong> 돌고, 한쪽이 실패해도 다른 쪽 결과를 본다.</li>
+</ul>
+<p>Vitest 는 <code>CI</code> 환경 변수가 있으면 <code>vitest</code> 만 불러도 감시 모드 없이 한 번 돈다. 그래도 스크립트를 <code>vitest run</code> 으로 적어 두면 어디서 돌려도 같다.</p>
+<h2>내 PC 에서는 되는데 CI 에서만 실패할 때</h2>
+<p>CI 기계는 내 PC 와 다르다. 차이에서 오는 실패는 대개 테스트가 <strong>숨은 입력</strong>(09)에 기대고 있다는 신호다.</p>
+<table>
+<thead>
+<tr>
+<th>차이</th>
+<th>증상</th>
+<th>처방</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>시간대(CI 는 대개 UTC)</td>
+<td>한국 시각 자정~오전 9시 사이에만 날짜 테스트 실패</td>
+<td>시각·시간대를 주입하거나 테스트에서 고정</td>
+</tr>
+<tr>
+<td>파일 이름 대소문자(리눅스는 구분)</td>
+<td><code>import &#39;./Button&#39;</code> 이 <code>button.tsx</code> 를 못 찾음</td>
+<td>이름을 정확히 맞춤</td>
+</tr>
+<tr>
+<td>줄바꿈(CRLF/LF)</td>
+<td>파일 내용 비교·스냅샷 실패</td>
+<td><code>.gitattributes</code> 로 통일</td>
+</tr>
+<tr>
+<td>로캘·글꼴</td>
+<td>숫자 형식(<code>1,000</code>)·날짜 글자가 다름</td>
+<td>로캘을 정해서 형식화</td>
+</tr>
+<tr>
+<td>느린 CPU</td>
+<td>고정 대기·짧은 시간 제한에서 실패</td>
+<td>조건을 기다리는 확인으로</td>
+</tr>
+<tr>
+<td>빈 상태에서 시작</td>
+<td>내 PC 에 남아 있던 파일·DB 데이터에 기대던 테스트 실패</td>
+<td>테스트가 필요한 것을 스스로 준비</td>
+</tr>
+<tr>
+<td>병렬 실행</td>
+<td>공유 데이터·포트 충돌</td>
+<td>테스트마다 겹치지 않는 데이터</td>
+</tr>
+</tbody></table>
+<p>&quot;CI 에서만 실패&quot; 는 귀찮지만 값진 발견이다. 다른 사람 PC·운영 서버에서도 같은 차이가 있을 수 있기 때문이다.</p>
+<h2>DB·브라우저가 필요한 테스트</h2>
+<ul>
+<li><strong>Testcontainers 통합 테스트</strong>: GitHub 의 ubuntu 실행기에는 Docker 가 있어 그대로 돈다. 컨테이너 이미지를 매번 받으므로 시간이 걸린다. 통합 테스트를 이름(<code>…IT</code>)이나 태그로 나눠 두면 &quot;단위 테스트는 모든 올리기마다, 통합은 main 에 합칠 때&quot; 처럼 나눠 돌릴 수 있다.</li>
+<li><strong>Playwright E2E</strong>: 브라우저를 받아야 한다(<code>npx playwright install --with-deps chromium</code>). 앱을 띄우는 단계(<code>webServer</code> 또는 Docker Compose)가 필요하고, 실패하면 트레이스·스크린샷을 결과물로 올린다. 오래 걸리면 <code>--shard=1/2</code> 처럼 여러 작업으로 나눈다.</li>
+<li><strong>비밀값</strong>: E2E 테스트 계정 비밀번호 같은 값은 저장소 설정의 비밀(secrets)로 넣고 <code>${{ secrets.E2E_PASSWORD }}</code> 로 꺼낸다. 다른 사람이 포크해서 보낸 PR 에서는 비밀이 주어지지 않으므로, 비밀이 필요한 테스트는 그 경우 건너뛰게 설계한다. 로그에 비밀을 찍지 않는다.</li>
+</ul>
+<h2>빨간 CI 를 다루는 규칙</h2>
+<ul>
+<li><strong>main 이 빨가면 그것부터 고친다.</strong> 빨간 채로 다른 변경을 쌓으면 어느 변경이 무엇을 깨뜨렸는지 모르게 된다.</li>
+<li><strong>병합 보호</strong>: 저장소 설정에서 &quot;테스트 작업이 통과해야 main 에 합칠 수 있다&quot; 를 켜면 깨진 코드가 들어오지 않는다(devops 06 &#39;브랜치와 병합 보호&#39;).</li>
+<li><strong>불안정 테스트는 따로</strong>: 가끔 실패하는 테스트를 재시도로 덮지 말고 목록에 올려 원인을 고친다. 정말 급하면 이유를 적고 잠시 격리(quarantine)한 뒤 기한 안에 되돌린다. 재시도만 늘리면 진짜 경쟁 버그까지 가려진다.</li>
+<li><strong>빠르게 유지</strong>: CI 가 20분 걸리면 사람들은 결과를 보지 않고 다음 일을 한다. 느린 테스트를 찾고(Gradle·Vitest 보고서의 시간), 캐시를 쓰고, 단위·통합·E2E 를 나눠 빠른 것이 먼저 실패하게 한다.</li>
+</ul>
+<pre><code class="language-mermaid">flowchart LR
+  P[push / PR] --&gt; U[단위 테스트&lt;br/&gt;백엔드·프론트 병렬, 수십 초]
+  U -- 통과 --&gt; I[통합 테스트&lt;br/&gt;Testcontainers, 몇 분]
+  I -- 통과 --&gt; E[E2E 몇 개&lt;br/&gt;Playwright]
+  E -- 통과 --&gt; M[main 병합 허용]
+  U -- 실패 --&gt; X[바로 알림·보고서 올림]
+</code></pre>

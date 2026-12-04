@@ -1,0 +1,146 @@
+<h2>명령어 집합 구조란</h2>
+<p><strong>명령어 집합 구조(ISA, Instruction Set Architecture)</strong> 는 소프트웨어가 보는 하드웨어의 약속이다. 어떤 명령어가 있고, 레지스터가 몇 개이며, 메모리를 어떻게 가리키고, 명령어가 비트로 어떻게 적히는지를 정한다. 컴파일러는 ISA 만 보고 기계어를 만들고, CPU 설계자는 ISA 를 지키기만 하면 안쪽을 마음대로 바꿀 수 있다. 그래서 같은 x86-64 ISA 를 쓰는 인텔과 AMD 의 CPU 가 내부 구조는 전혀 다르면서 같은 프로그램을 돌린다. ISA 는 <strong>인터페이스</strong>이고, 그 안의 구체적 구현(파이프라인·캐시 구성 등)은 <strong>마이크로아키텍처</strong>라 부른다.</p>
+<p>명령어는 보통 <strong>연산 코드(opcode)</strong> 와 <strong>피연산자(operand)</strong> 로 이루어진다. opcode 는 무엇을 할지(더하기·읽기·분기), 피연산자는 무엇을 가지고 할지(어느 레지스터·어느 주소·어떤 상수)를 적는다.</p>
+<pre><code>add  r1, r2, r3      ; r1 ← r2 + r3     (3-주소 명령어)
+lw   r4, 8(r5)       ; r4 ← 메모리[r5 + 8]
+beq  r1, r4, label   ; r1 == r4 이면 label 로 분기
+</code></pre>
+<p>명령어의 종류는 크게 <strong>데이터 전송</strong>(레지스터↔메모리 load/store, 레지스터↔레지스터 move), <strong>산술·논리</strong>(add·sub·and·or·shift·비교), <strong>제어 흐름</strong>(조건·무조건 분기, 함수 호출·복귀)으로 나뉜다. 어떤 프로그램이든 이 세 부류의 조합이다.</p>
+<h2>CISC 와 RISC</h2>
+<p>ISA 설계에는 두 큰 흐름이 있다. <strong>CISC</strong>(Complex Instruction Set Computer)는 명령어 하나가 많은 일을 하게 한다. 메모리에서 읽고 더해서 다시 메모리에 쓰는 것을 명령어 하나로 하고, 문자열 복사 같은 복합 동작도 명령어로 둔다. 명령어 길이가 가변(x86 은 1~15바이트)이고 주소 지정 방식이 다양하다. 메모리가 비싸고 컴파일러가 약하던 시절, 프로그램을 짧게 만들고 어셈블리 작성을 편하게 하려는 설계였다.</p>
+<p><strong>RISC</strong>(Reduced Instruction Set Computer)는 명령어를 단순하고 균일하게 둔다. 메모리 접근은 <strong>load 와 store 만</strong> 하고 연산은 레지스터끼리만 한다(load-store 구조). 명령어 길이는 고정(보통 32비트)이며 레지스터가 많다(32개 정도). 단순한 명령어는 해독이 빠르고 모두 비슷한 시간에 끝나므로 <strong>파이프라인</strong>에 올리기 좋고, 복잡한 일은 컴파일러가 단순 명령어 여러 개로 풀어 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>CISC (x86)</th>
+<th>RISC (ARM·RISC-V·MIPS)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>명령어 길이</td>
+<td>가변</td>
+<td>고정(32비트, 압축 확장 16비트)</td>
+</tr>
+<tr>
+<td>메모리 접근</td>
+<td>연산 명령어에서도 가능</td>
+<td>load/store 명령어만</td>
+</tr>
+<tr>
+<td>명령어 수·형식</td>
+<td>많고 다양</td>
+<td>적고 균일</td>
+</tr>
+<tr>
+<td>레지스터</td>
+<td>적음(16개)</td>
+<td>많음(32개)</td>
+</tr>
+<tr>
+<td>프로그램 크기</td>
+<td>작음</td>
+<td>큼 (명령어 수가 많음)</td>
+</tr>
+<tr>
+<td>해독·파이프라인</td>
+<td>복잡</td>
+<td>단순</td>
+</tr>
+</tbody></table>
+<p>이 구분은 오늘날 많이 흐려졌다. x86 CPU 는 안에서 CISC 명령어를 RISC 같은 <strong>마이크로 연산(μop)</strong> 으로 쪼개 파이프라인에 넣고, RISC 도 성능을 위해 명령어가 늘었다. 그래도 &quot;ISA 가 단순할수록 하드웨어 설계가 자유롭다&quot;는 RISC 의 원칙은 ARM·RISC-V 가 모바일과 임베디드를 차지한 배경이다. 성능 식으로 보면 CISC 는 명령어 수를 줄이고, RISC 는 CPI 와 클럭 주기를 줄이는 쪽에 섰다.</p>
+<h2>명령어 형식</h2>
+<p>고정 길이 ISA 는 명령어를 몇 가지 <strong>형식(format)</strong> 으로 정해 두어 해독기가 비트 자리를 보고 바로 필드를 꺼낼 수 있게 한다. MIPS 를 예로 들면 32비트 명령어가 세 형식으로 나뉜다.</p>
+<pre><code>R 형식  [op 6][rs 5][rt 5][rd 5][shamt 5][funct 6]   add rd, rs, rt
+I 형식  [op 6][rs 5][rt 5][     immediate 16      ]   lw rt, imm(rs) / beq / addi
+J 형식  [op 6][            address 26             ]   j target
+</code></pre>
+<p>레지스터 필드가 5비트인 이유는 레지스터가 32개(2⁵)이기 때문이다. I 형식의 상수(immediate)는 16비트라 −32768 ~ 32767 까지만 바로 적을 수 있고, 더 큰 상수는 두 명령어로 조립한다. 피연산자 개수로도 나눈다. <code>add r1, r2, r3</code> 처럼 결과·입력 둘을 모두 적는 3-주소 방식, <code>add r1, r2</code>(r1 ← r1 + r2) 의 2-주소 방식, 누산기(ACC) 하나를 암묵적으로 쓰는 1-주소 방식, 스택 꼭대기를 쓰는 0-주소 방식(스택 머신, JVM 바이트코드)이 있다. 주소를 많이 적을수록 명령어는 길어지지만 필요한 명령어 수는 준다.</p>
+<h2>주소 지정 방식</h2>
+<p>피연산자가 <strong>어디에 있는지</strong> 적는 방법이 <strong>주소 지정 방식(addressing mode)</strong> 이다.</p>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>표기 예</th>
+<th>피연산자 위치</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>즉시(immediate)</td>
+<td><code>addi r1, r2, 5</code></td>
+<td>명령어 안의 상수 자체</td>
+<td>작은 상수</td>
+</tr>
+<tr>
+<td>레지스터</td>
+<td><code>add r1, r2, r3</code></td>
+<td>레지스터</td>
+<td>연산 전반</td>
+</tr>
+<tr>
+<td>직접(direct)</td>
+<td><code>lw r1, 1000</code></td>
+<td>메모리[1000]</td>
+<td>전역 변수(고정 주소)</td>
+</tr>
+<tr>
+<td>레지스터 간접</td>
+<td><code>lw r1, (r2)</code></td>
+<td>메모리[r2]</td>
+<td>포인터 역참조</td>
+</tr>
+<tr>
+<td>변위(displacement/base)</td>
+<td><code>lw r1, 8(r2)</code></td>
+<td>메모리[r2 + 8]</td>
+<td>구조체 필드·스택 변수·배열</td>
+</tr>
+<tr>
+<td>인덱스</td>
+<td><code>lw r1, (r2 + r3)</code></td>
+<td>메모리[r2 + r3]</td>
+<td>배열 원소 <code>a[i]</code></td>
+</tr>
+<tr>
+<td>PC 상대</td>
+<td><code>beq r1, r2, +40</code></td>
+<td>PC + 변위</td>
+<td>분기(코드 위치와 무관)</td>
+</tr>
+</tbody></table>
+<p>변위 방식이 가장 많이 쓰인다. 스택 포인터에서 일정 거리에 있는 지역 변수, 구조체 시작 주소에서 일정 거리에 있는 필드가 모두 &quot;기준 레지스터 + 상수&quot; 다. 분기가 <strong>PC 상대</strong> 를 쓰는 이유는 프로그램이 메모리 어디에 올라가도 분기 거리는 같기 때문이다(위치 독립 코드). 레지스터 간접은 포인터이고, 즉시 방식은 메모리에 가지 않아 가장 빠르다.</p>
+<p>주소 계산을 명령어가 많이 해 줄수록(CISC) 명령어 수는 줄지만 해독이 복잡해진다. RISC 는 보통 즉시·레지스터·변위·PC 상대 네 가지 정도만 둔다.</p>
+<h2>제어 흐름과 함수 호출</h2>
+<p>분기 명령어는 <strong>조건 분기</strong>(두 레지스터 비교 또는 플래그 검사 후 참이면 PC 변경)와 <strong>무조건 점프</strong>로 나뉜다. x86 처럼 비교 명령어가 플래그 레지스터(Zero·Carry·Sign·Overflow)를 세팅하고 그 뒤 분기 명령어가 플래그를 보는 방식과, MIPS·RISC-V 처럼 분기 명령어 안에서 두 레지스터를 직접 비교하는 방식이 있다. <code>if</code>·<code>for</code>·<code>while</code> 은 모두 조건 분기로 바뀐다.</p>
+<p>함수 호출은 <strong>돌아올 주소를 저장하고 점프</strong>하는 것이다. <code>jal</code>(jump and link)은 다음 명령어 주소(PC+4)를 링크 레지스터에 넣고 함수로 점프하고, 복귀는 그 레지스터로 점프하는 <code>jr ra</code> 다. 함수가 다른 함수를 다시 부르면 링크 레지스터가 덮어써지므로 <strong>스택</strong>에 저장해 둔다.</p>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant C as 호출자
+  participant S as 스택
+  participant F as 함수
+  C-&gt;&gt;C: 인자를 a0~a7 레지스터에
+  C-&gt;&gt;F: jal (ra ← PC+4, 점프)
+  F-&gt;&gt;S: ra·보존 레지스터 push
+  F-&gt;&gt;F: 본문 실행, 결과를 a0 에
+  S-&gt;&gt;F: pop (ra 복원)
+  F-&gt;&gt;C: jr ra
+</code></pre>
+<p>어떤 레지스터에 인자를 넣고, 어떤 레지스터는 함수가 보존해야 하며(callee-saved), 어떤 것은 호출자가 알아서 지켜야 하는지(caller-saved)를 정한 것이 <strong>호출 규약(calling convention)</strong> 이다. 컴파일러가 서로 다른 언어·라이브러리의 코드를 섞어 링크할 수 있는 것은 이 규약 덕분이다. 레지스터에 다 못 담는 인자와 지역 변수는 스택 프레임에 둔다.</p>
+<h2>어셈블리에서 기계어까지</h2>
+<p>고급 언어 코드는 컴파일러가 어셈블리로, 어셈블러가 기계어(비트)로 바꾼다. 어셈블리의 한 줄은 기계어 명령어 하나와 대응하는 것이 원칙이고, <code>li</code>(load immediate)처럼 어셈블러가 실제 명령어로 풀어 주는 <strong>의사 명령어</strong>도 있다(작은 상수면 <code>addi</code> 하나, 16비트를 넘는 상수면 <code>lui</code> + 하위 비트 명령어 두 개). 다음은 간단한 C 코드가 RISC 어셈블리로 바뀐 모습이다.</p>
+<pre><code class="language-c">int sum = 0;
+for (int i = 0; i &lt; n; i++) sum += a[i];
+</code></pre>
+<pre><code>        li   t0, 0          ; sum = 0
+        li   t1, 0          ; i = 0
+loop:   bge  t1, a1, done   ; i &gt;= n 이면 끝
+        slli t2, t1, 2      ; t2 = i * 4  (int 는 4바이트)
+        add  t2, a0, t2     ; t2 = &amp;a[i]
+        lw   t3, 0(t2)      ; t3 = a[i]
+        add  t0, t0, t3     ; sum += a[i]
+        addi t1, t1, 1      ; i++
+        j    loop
+done:
+</code></pre>
+<p>배열 인덱스에 4 를 곱하는 시프트, 기준 주소 + 변위로 원소를 읽는 변위 주소 지정, 비교 뒤 분기, 그리고 레지스터에서만 연산하는 load-store 구조가 모두 드러난다. 같은 코드를 x86 으로 적으면 <code>add eax, [rdi + rcx*4]</code> 처럼 메모리 읽기와 덧셈이 한 명령어에 들어간다. 이것이 두 설계 철학의 차이가 코드에 나타나는 모습이다.</p>

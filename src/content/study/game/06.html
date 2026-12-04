@@ -1,0 +1,109 @@
+<h2>스프라이트 시트</h2>
+<p>게임 속 움직이는 그림 하나하나를 <strong>스프라이트</strong>(sprite)라 한다. 걷는 캐릭터는 다리 위치가 조금씩 다른 그림 여러 장을 빠르게 바꿔 보여 줘서 움직이는 것처럼 보인다. 이 그림들을 파일 하나하나로 두지 않고 큰 그림 한 장에 격자로 모아 둔 것이 <strong>스프라이트 시트</strong>(sprite sheet)다.</p>
+<p>모아 두는 이유는 두 가지다.</p>
+<ul>
+<li><strong>불러오기</strong>: 그림 100장을 따로 받으면 요청이 100번이다. 시트 한 장이면 한 번에 끝난다(HTTP/2 에서도 작은 파일 여러 개보다 묶음이 대개 유리하다).</li>
+<li><strong>그리기</strong>: 브라우저·GPU 는 같은 그림에서 잘라 그리는 일을 계속하는 것이 그림을 바꿔 가며 그리는 것보다 싸다.</li>
+</ul>
+<p>시트에서 한 칸을 잘라 그리는 것이 <code>drawImage</code> 의 9인자 형태다(02 캔버스 그리기).</p>
+<pre><code class="language-ts">const FW = 32, FH = 32;      // 한 칸 크기
+const COLS = 8;              // 시트 가로 칸 수
+
+function drawFrame(i: number, x: number, y: number) {
+  const sx = (i % COLS) * FW;             // 몇 번째 열
+  const sy = Math.floor(i / COLS) * FH;   // 몇 번째 행
+  ctx.drawImage(sheet, sx, sy, FW, FH, Math.round(x), Math.round(y), FW, FH);
+}
+</code></pre>
+<p>칸 번호 <code>i</code> 를 열·행으로 바꾸는 <code>i % COLS</code>, <code>Math.floor(i / COLS)</code> 는 2차원 격자를 1차원 번호로 다룰 때마다 나오는 계산이다. 반대로 열·행에서 번호는 <code>row * COLS + col</code> 이다.</p>
+<p>모든 칸이 같은 크기면 계산만으로 충분하지만, 크기가 제각각인 그림을 빈틈없이 채운 시트는 칸마다 위치·크기를 적은 <strong>아틀라스</strong>(atlas) 정보(JSON)를 함께 둔다. 시트를 만드는 도구들이 그림과 JSON 을 같이 뽑아 준다.</p>
+<pre><code class="language-json">{ &quot;hero_walk_0&quot;: { &quot;x&quot;: 0,  &quot;y&quot;: 0, &quot;w&quot;: 24, &quot;h&quot;: 30 },
+  &quot;hero_walk_1&quot;: { &quot;x&quot;: 24, &quot;y&quot;: 0, &quot;w&quot;: 26, &quot;h&quot;: 30 } }
+</code></pre>
+<h2>시간으로 프레임 고르기</h2>
+<p>애니메이션의 프레임을 &quot;게임 루프 프레임마다 다음 그림&quot;으로 넘기면 01 게임 루프에서 본 문제가 그대로 생긴다. 144Hz 화면에서 걷는 동작이 두 배 넘게 빨라진다. 애니메이션도 <strong>흐른 시간</strong>으로 프레임을 고른다.</p>
+<pre><code class="language-ts">type Anim = { frames: number[]; fps: number; loop: boolean };
+const WALK: Anim = { frames: [8, 9, 10, 11], fps: 10, loop: true };
+
+function frameOf(a: Anim, t: number) {      // t: 이 애니메이션을 시작한 뒤 흐른 초
+  const n = Math.floor(t * a.fps);
+  return a.loop ? a.frames[n % a.frames.length]
+                : a.frames[Math.min(n, a.frames.length - 1)];  // 마지막에서 멈춤
+}
+</code></pre>
+<p>애니메이션마다 빠르기(fps)가 다를 수 있다. 숨 쉬는 대기 동작은 4fps 로 느리게, 달리기는 12fps 로 빠르게 둔다. 게임 루프가 60FPS 라도 그림은 10fps 로 바뀌는 것이 보통이며, 도트 게임은 일부러 낮은 fps 로 또박또박 움직이는 맛을 낸다.</p>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>끝나면</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>반복(loop)</td>
+<td>처음으로 돌아간다</td>
+<td>걷기, 대기, 불꽃</td>
+</tr>
+<tr>
+<td>한 번(once)</td>
+<td>마지막 칸에서 멈추고 &quot;끝남&quot;을 알린다</td>
+<td>공격, 죽음, 문 열림</td>
+</tr>
+<tr>
+<td>왕복(ping-pong)</td>
+<td>끝에서 거꾸로 돌아온다</td>
+<td>숨쉬기, 깜빡이는 신호</td>
+</tr>
+</tbody></table>
+<p>&quot;한 번&quot; 애니메이션은 끝났다는 사실이 중요하다. 공격 동작이 끝나야 다시 걸을 수 있고, 죽음 동작이 끝나야 게임 오버 화면으로 간다. <code>t * fps &gt;= frames.length</code> 가 되면 끝난 것이다.</p>
+<h2>상태에 따라 애니메이션 바꾸기</h2>
+<p>캐릭터는 상태(대기·걷기·점프·공격)마다 다른 애니메이션을 쓴다. 상태가 바뀔 때는 <strong>애니메이션 시간을 0 으로 되돌려야</strong> 새 동작이 처음 칸부터 시작한다. 반대로 <strong>같은 상태가 계속되는데 매 프레임 0 으로 되돌리면</strong> 첫 칸에 멈춰 버린다. 흔한 버그다.</p>
+<pre><code class="language-ts">function setAnim(e: Entity, next: Anim) {
+  if (e.anim === next) return;   // 같은 애니메이션이면 그대로 둔다
+  e.anim = next;
+  e.animTime = 0;
+}
+
+function update(e: Entity, dt: number) {
+  e.animTime += dt;
+  if (!e.onGround) setAnim(e, JUMP);
+  else if (Math.abs(e.vx) &gt; 1) setAnim(e, WALK);
+  else setAnim(e, IDLE);
+}
+</code></pre>
+<p>상태와 애니메이션을 묶는 방식은 07 씬과 상태 관리의 상태 기계로 이어진다. 그림은 상태를 따라갈 뿐이고, 상태를 정하는 것은 게임 규칙이다. 반대로 &quot;공격 애니메이션 4번째 칸에서 피해 판정&quot; 처럼 애니메이션의 특정 칸이 규칙에 영향을 주기도 한다. 이때는 그림 칸이 아니라 <strong>애니메이션 시간</strong>으로 판정해야 그리기를 건너뛰어도 규칙이 지켜진다.</p>
+<p>왼쪽을 보는 모습은 오른쪽 그림을 <code>scale(-1, 1)</code> 로 뒤집어 쓴다(02 캔버스 그리기). 이때 뒤집는 기준이 그림 왼쪽 모서리면 그림이 한 칸 옆으로 튀어 보인다. 기준을 캐릭터 중심으로 옮긴 뒤 뒤집는다.</p>
+<h2>기준점과 잘린 가장자리</h2>
+<p>칸마다 캐릭터가 서 있는 위치가 조금씩 다르면, 애니메이션을 바꿀 때 캐릭터가 위아래로 덜컥 움직여 보인다. 그래서 그림마다 <strong>기준점</strong>(anchor, pivot)을 정한다. 2D 액션 게임은 대개 <strong>발밑 가운데</strong>를 기준점으로 삼는다. 물체의 좌표 <code>(x, y)</code> 는 발밑을 뜻하고, 그릴 때 <code>(x - 기준점x, y - 기준점y)</code> 에 그린다. 충돌 상자도 같은 기준으로 잡으면 그림 크기가 바뀌어도 발이 땅에서 뜨지 않는다.</p>
+<pre><code class="language-mermaid">flowchart TB
+  A[물체 좌표 x, y = 발밑] --&gt; B[그림 위치 = x - 기준점x, y - 기준점y]
+  A --&gt; C[충돌 상자 = 발밑 기준으로 너비·높이]
+</code></pre>
+<p>시트를 확대하거나 소수 좌표에 그리면 칸 가장자리에 <strong>옆 칸 그림이 한 줄 묻어나는</strong> 일이 있다(texture bleeding). 확대할 때 가장자리 픽셀이 이웃 픽셀과 섞이기 때문이다. 해결책은 다음과 같다.</p>
+<ul>
+<li><code>imageSmoothingEnabled = false</code> 와 정수 좌표·정수 배율(02 캔버스 그리기)</li>
+<li>시트를 만들 때 칸 사이에 빈 간격(padding)을 둔다</li>
+<li>칸 가장자리 픽셀을 바깥으로 한 줄 더 복사해 둔다(extrude) — 섞여도 같은 색이 섞인다</li>
+</ul>
+<h2>그림 없이 만드는 움직임</h2>
+<p>모든 움직임을 그림으로 그릴 필요는 없다. 그림은 한 장이라도 <strong>변환과 시간</strong>으로 생동감을 줄 수 있다.</p>
+<ul>
+<li><strong>찌그러짐과 늘어남</strong>(squash and stretch): 착지 순간 가로로 넓고 세로로 납작하게 <code>scale(1.2, 0.8)</code>, 뛰어오를 때 세로로 길게. 면적이 대략 유지되게 한쪽을 키우면 다른 쪽을 줄인다</li>
+<li><strong>피격 번쩍임</strong>: 맞은 순간 0.1초 동안 흰색으로 그린다. 그림을 흰색으로 칠하려면 화면 밖 캔버스에 그림을 그리고 <code>globalCompositeOperation = &#39;source-atop&#39;</code> 으로 흰색을 덮은 사본을 미리 만들어 둔다</li>
+<li><strong>흔들림</strong>: 큰 충격에 화면 전체를 몇 픽셀 흔든다(08 타일맵과 카메라의 화면 흔들기)</li>
+<li><strong>파티클</strong>(particle): 벽돌이 깨질 때 작은 사각형 수십 개를 무작위 속도로 흩뿌리고, 수명이 다하면 지운다</li>
+</ul>
+<p>파티클은 생겼다 사라지기를 반복하므로 매번 새 객체를 만들면 가비지 컬렉션(쓰지 않는 메모리 회수)이 자주 일어나 순간 멈칫할 수 있다. 미리 만들어 둔 객체를 돌려쓰는 <strong>객체 풀</strong>(object pool)로 줄인다(12 성능과 배포).</p>
+<pre><code class="language-ts">type P = { x: number; y: number; vx: number; vy: number; life: number };
+function updateParticles(ps: P[], dt: number) {
+  for (const p of ps) {
+    p.life -= dt;
+    p.vy += 600 * dt;        // 떨어지게
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+  }
+}
+// 그릴 때 globalAlpha = p.life / 처음수명 으로 서서히 사라지게
+</code></pre>
+<p>이런 연출을 통틀어 <strong>손맛</strong>(game feel, juice)이라 부르기도 한다. 규칙은 같아도 착지에 먼지가 일고 벽돌이 깨지며 화면이 살짝 떨리면 같은 게임이 훨씬 생생하게 느껴진다. 다만 과하면 화면이 어지러우므로, 흔들림·번쩍임 끄기 설정을 두는 것이 좋다.</p>

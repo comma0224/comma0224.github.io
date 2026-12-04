@@ -1,0 +1,203 @@
+<h2>인터페이스 지도</h2>
+<p>컬렉션 프레임워크는 <strong>인터페이스</strong>(무엇을 하나)와 <strong>구현 클래스</strong>(어떻게 하나)로 나뉜다. 변수와 매개변수는 인터페이스 타입으로 받고(<code>List&lt;String&gt; names = new ArrayList&lt;&gt;()</code>), 구현은 만들 때 한 번만 고르는 것이 보통이다. 자료구조 자체의 원리(배열·연결 리스트·해시·균형 트리·힙)는 ds 과목에서 다뤘다.</p>
+<pre><code class="language-mermaid">flowchart TD
+  C[Collection] --&gt; L[List 순서 있음·중복 허용]
+  C --&gt; S[Set 중복 없음]
+  C --&gt; Q[Queue / Deque 넣고 꺼내기]
+  M[Map 키 → 값, Collection 아님]
+  L --&gt; AL[ArrayList]
+  S --&gt; HS[HashSet] &amp; LHS[LinkedHashSet] &amp; TS[TreeSet]
+  Q --&gt; AD[ArrayDeque] &amp; PQ[PriorityQueue]
+  M --&gt; HM[HashMap] &amp; LHM[LinkedHashMap] &amp; TM[TreeMap]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>구현</th>
+<th>속 구조</th>
+<th>찾기·넣기</th>
+<th>순서</th>
+<th>언제</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ArrayList</code></td>
+<td>늘어나는 배열</td>
+<td>번호로 O(1), 끝에 넣기 평균 O(1), 가운데 넣기 O(n)</td>
+<td>넣은 순서</td>
+<td>목록의 기본값</td>
+</tr>
+<tr>
+<td><code>LinkedList</code></td>
+<td>이중 연결 리스트</td>
+<td>번호로 O(n)</td>
+<td>넣은 순서</td>
+<td>거의 쓸 일이 없다(큐는 ArrayDeque)</td>
+</tr>
+<tr>
+<td><code>HashSet</code>·<code>HashMap</code></td>
+<td>해시 표</td>
+<td>평균 O(1)</td>
+<td>정해지지 않음</td>
+<td>있나 없나·키로 찾기의 기본값</td>
+</tr>
+<tr>
+<td><code>LinkedHashSet</code>·<code>LinkedHashMap</code></td>
+<td>해시 표 + 순서 연결</td>
+<td>평균 O(1)</td>
+<td>넣은 순서</td>
+<td>순서를 지키며 중복 제거, LRU 캐시</td>
+</tr>
+<tr>
+<td><code>TreeSet</code>·<code>TreeMap</code></td>
+<td>레드블랙 트리</td>
+<td>O(log n)</td>
+<td>정렬 순서</td>
+<td>정렬된 상태 유지, 범위 찾기</td>
+</tr>
+<tr>
+<td><code>ArrayDeque</code></td>
+<td>원형 배열</td>
+<td>앞뒤 넣고 빼기 O(1)</td>
+<td>넣은 순서</td>
+<td>스택·큐</td>
+</tr>
+<tr>
+<td><code>PriorityQueue</code></td>
+<td>이진 힙</td>
+<td>넣기·꺼내기 O(log n), 최솟값 보기 O(1)</td>
+<td>꺼낼 때만 우선순위</td>
+<td>작업 예약, 상위 k개</td>
+</tr>
+<tr>
+<td><code>EnumMap</code>·<code>EnumSet</code></td>
+<td>배열·비트</td>
+<td>O(1)</td>
+<td>enum 선언 순서</td>
+<td>키가 enum 일 때</td>
+</tr>
+</tbody></table>
+<p><code>HashMap</code> 의 순회 순서는 약속되지 않는다. 지금 우연히 넣은 순서처럼 보여도 원소가 늘거나 JDK 판이 바뀌면 달라질 수 있으므로, 순서가 필요하면 <code>LinkedHashMap</code>(넣은 순서)이나 <code>TreeMap</code>(정렬 순서)을 고른다. <code>Stack</code>·<code>Vector</code>·<code>Hashtable</code> 은 옛 클래스라 새 코드에서는 각각 <code>ArrayDeque</code>·<code>ArrayList</code>·<code>HashMap</code>(여러 스레드라면 <code>ConcurrentHashMap</code>, 10 목차)을 쓴다.</p>
+<h2>이럴 땐 무엇을 쓰나</h2>
+<table>
+<thead>
+<tr>
+<th>할 일</th>
+<th>고를 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>글 목록을 순서대로 담아 화면에 보낸다</td>
+<td><code>ArrayList</code></td>
+</tr>
+<tr>
+<td>이미 처리한 회원 id 인지 빨리 확인한다</td>
+<td><code>HashSet&lt;Long&gt;</code></td>
+</tr>
+<tr>
+<td>태그를 중복 없이, 입력한 순서대로 보여 준다</td>
+<td><code>LinkedHashSet</code></td>
+</tr>
+<tr>
+<td>단어별 등장 횟수를 세고 알파벳순으로 보여 준다</td>
+<td><code>HashMap</code> 으로 센 뒤 <code>TreeMap</code> 으로 옮기기, 또는 처음부터 <code>TreeMap</code></td>
+</tr>
+<tr>
+<td>점수 25점 이하에서 가장 가까운 구간 찾기</td>
+<td><code>TreeMap.floorKey(25)</code></td>
+</tr>
+<tr>
+<td>되돌리기(undo) 기록</td>
+<td><code>ArrayDeque</code> 를 스택으로(<code>push</code>·<code>pop</code>)</td>
+</tr>
+<tr>
+<td>마감 시각이 가장 빠른 작업부터 꺼내기</td>
+<td><code>PriorityQueue</code> + <code>Comparator</code></td>
+</tr>
+<tr>
+<td>최근에 쓴 100개만 남기는 캐시</td>
+<td><code>LinkedHashMap</code>(접근 순서 + <code>removeEldestEntry</code>)</td>
+</tr>
+</tbody></table>
+<pre><code class="language-java">Deque&lt;Integer&gt; stack = new ArrayDeque&lt;&gt;();
+stack.push(1); stack.push(2); stack.push(3);
+stack.pop();     // 3 — 나중에 넣은 것부터
+Deque&lt;Integer&gt; queue = new ArrayDeque&lt;&gt;();
+queue.offer(1); queue.offer(2); queue.offer(3);
+queue.poll();    // 1 — 먼저 넣은 것부터
+PriorityQueue&lt;Integer&gt; pq = new PriorityQueue&lt;&gt;(List.of(5, 1, 4, 2));
+pq.poll();       // 1 — 기본은 가장 작은 것부터(최소 힙)
+new PriorityQueue&lt;Integer&gt;(Comparator.reverseOrder());   // 큰 것부터
+</code></pre>
+<p><code>PriorityQueue</code> 를 <code>for</code> 로 돌거나 출력하면 힙 배열 순서가 나와 정렬되어 보이지 않는다. 정렬 순서는 <code>poll</code> 로 꺼낼 때만 보장된다.</p>
+<h2>바꿀 수 없는 컬렉션</h2>
+<table>
+<thead>
+<tr>
+<th>만드는 법</th>
+<th>크기 바꾸기</th>
+<th>칸 바꾸기(set)</th>
+<th>null</th>
+<th>원본과 연결</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>List.of(…)</code>·<code>Set.of</code>·<code>Map.of</code></td>
+<td>안 됨</td>
+<td>안 됨</td>
+<td>넣으면 NPE</td>
+<td>없음</td>
+</tr>
+<tr>
+<td><code>List.copyOf(src)</code></td>
+<td>안 됨</td>
+<td>안 됨</td>
+<td>넣으면 NPE</td>
+<td>없음(복사)</td>
+</tr>
+<tr>
+<td><code>Arrays.asList(arr)</code></td>
+<td>안 됨</td>
+<td><strong>됨</strong></td>
+<td>됨</td>
+<td>배열과 같은 저장소</td>
+</tr>
+<tr>
+<td><code>Collections.unmodifiableList(src)</code></td>
+<td>안 됨</td>
+<td>안 됨</td>
+<td>됨</td>
+<td>원본을 보여 주는 창</td>
+</tr>
+<tr>
+<td><code>new ArrayList&lt;&gt;(…)</code></td>
+<td>됨</td>
+<td>됨</td>
+<td>됨</td>
+<td>없음(복사)</td>
+</tr>
+</tbody></table>
+<p>바꿀 수 없는 리스트에 <code>add</code> 하면 컴파일은 되고 <strong>실행 중에</strong> <code>UnsupportedOperationException</code> 이 난다. 인터페이스 <code>List</code> 에 <code>add</code> 가 있기 때문이다. <code>Set.of</code>·<code>Map.of</code> 는 같은 원소·같은 키를 두 번 주면 <code>IllegalArgumentException</code> 을 던진다. 메서드가 내부 리스트를 돌려줄 때 <code>List.copyOf</code> 나 바꿀 수 없는 창으로 돌려주면, 부른 쪽이 객체 상태를 몰래 바꾸지 못한다.</p>
+<h2>Map 을 잘 쓰는 메서드</h2>
+<pre><code class="language-java">Map&lt;String, Integer&gt; count = new HashMap&lt;&gt;();
+for (String w : words) count.merge(w, 1, Integer::sum);        // 없으면 1, 있으면 더하기
+
+Map&lt;Long, List&lt;Post&gt;&gt; byAuthor = new HashMap&lt;&gt;();
+byAuthor.computeIfAbsent(post.authorId(), k -&gt; new ArrayList&lt;&gt;()).add(post);   // 묶기
+
+int visits = count.getOrDefault(&quot;home&quot;, 0);                     // 없을 때 기본값
+Integer old = count.put(&quot;home&quot;, 10);                           // 옛 값(없었으면 null)을 돌려준다
+count.putIfAbsent(&quot;home&quot;, 99);                                 // 이미 있으면 그대로 둔다
+for (Map.Entry&lt;String, Integer&gt; e : count.entrySet()) { … }    // 키와 값을 함께 돌기
+</code></pre>
+<p><code>HashMap</code> 은 값으로 <code>null</code> 을 담을 수 있어서 <code>get</code> 이 null 을 돌려주면 &#39;키가 없다&#39;와 &#39;키는 있고 값이 null&#39; 을 구별할 수 없다. <code>getOrDefault</code> 도 키가 있으면 null 값을 그대로 돌려준다. 값에는 null 을 넣지 않는 것이 가장 단순한 규칙이다. <code>TreeMap</code> 은 비교를 해야 하므로 null 키를 넣으면 <code>NullPointerException</code> 이다.</p>
+<h2>돌면서 고치기</h2>
+<p>향상된 <code>for</code> 로 리스트를 돌면서 <code>list.remove(x)</code> 를 하면 다음 <code>next()</code> 에서 <code>ConcurrentModificationException</code> 이 난다. 반복자가 &#39;내가 모르는 사이 구조가 바뀌었다&#39;를 알아채는 <strong>fail-fast</strong> 검사다. 이름에 Concurrent 가 있지만 스레드가 하나여도 난다. 끝에서 두 번째 원소를 지울 때처럼 우연히 예외 없이 끝나기도 하므로, 예외가 안 났다고 맞는 코드는 아니다.</p>
+<pre><code class="language-java">list.removeIf(x -&gt; x % 2 == 0);              // 가장 간단한 방법
+Iterator&lt;Integer&gt; it = list.iterator();
+while (it.hasNext()) if (it.next() &lt; 0) it.remove();   // 반복자의 remove 는 안전
+</code></pre>
+<p><code>List&lt;Integer&gt;</code> 의 <code>remove</code> 는 함정이 하나 더 있다. <code>remove(1)</code> 은 <strong>1번 자리</strong>를 지우는 <code>remove(int index)</code> 가 고르고, 값 1 을 지우려면 <code>remove(Integer.valueOf(1))</code> 로 써야 한다.</p>
+<h2>Java 21 의 순서 있는 컬렉션과 용량</h2>
+<p>Java 21 은 <code>SequencedCollection</code>·<code>SequencedMap</code> 을 더해 순서가 있는 컬렉션(<code>List</code>·<code>Deque</code>·<code>LinkedHashSet</code>·<code>TreeSet</code>·<code>LinkedHashMap</code> 등)에 공통 메서드를 주었다. <code>getFirst()</code>·<code>getLast()</code>·<code>addFirst()</code>·<code>removeLast()</code>·<code>reversed()</code>(뒤집어 보는 창) 등이다. 전에는 <code>list.get(list.size() - 1)</code> 처럼 쓰던 것을 <code>list.getLast()</code> 로 쓴다.</p>
+<p><code>ArrayList</code> 는 칸이 모자라면 더 큰 배열을 만들어 옮기고, <code>HashMap</code> 은 원소 수가 용량 × 0.75(적재율)를 넘으면 버킷 배열을 두 배로 늘려 모두 다시 넣는다. 넣을 개수를 미리 안다면 <code>new ArrayList&lt;&gt;(n)</code> 처럼 처음 용량을 주면 복사가 줄지만, 대부분의 화면에서는 차이가 작으므로 측정 전에 신경 쓸 일은 아니다(perf 과목).</p>

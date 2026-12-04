@@ -1,0 +1,186 @@
+<h2>읽기 쉬운 코드</h2>
+<p>코드는 쓰는 횟수보다 <strong>읽히는 횟수가 훨씬 많다</strong>. 고칠 때, 버그를 찾을 때, 비슷한 기능을 만들 때마다 다시 읽는다. 그래서 코드 품질의 첫 기준은 &quot;다음에 읽는 사람(대개 미래의 나)이 빨리 이해하는가&quot;다.</p>
+<table>
+<thead>
+<tr>
+<th>습관</th>
+<th>나쁜 예</th>
+<th>좋은 예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>이름이 의도를 말한다</td>
+<td><code>d</code>, <code>data2</code>, <code>flag</code></td>
+<td><code>daysUntilExpiry</code>, <code>isRefundable</code></td>
+</tr>
+<tr>
+<td>함수는 한 가지 일</td>
+<td>검증·저장·메일·로그를 한 함수 300줄</td>
+<td>단계마다 이름 붙은 작은 함수</td>
+</tr>
+<tr>
+<td>깊은 중첩 대신 일찍 반환</td>
+<td><code>if</code> 안의 <code>if</code> 안의 <code>if</code></td>
+<td>조건이 안 맞으면 먼저 <code>return</code></td>
+</tr>
+<tr>
+<td>마법 숫자에 이름</td>
+<td><code>if (count &gt; 2000)</code></td>
+<td><code>if (count &gt; MAX_NOTES)</code></td>
+</tr>
+<tr>
+<td>주석은 <strong>왜</strong>를</td>
+<td><code>// i 를 1 증가</code></td>
+<td><code>// 외부 API 가 분당 60회 제한이라 1초 쉰다</code></td>
+</tr>
+</tbody></table>
+<p>주석에 대해 하나 더. 코드가 <strong>무엇을</strong> 하는지는 코드 자체가 말하게 하고(이름과 구조로), 주석은 코드만 봐서는 알 수 없는 <strong>이유·제약·주의</strong>를 적는다. 코드를 바꾸면서 주석을 그대로 두면 주석이 거짓말을 하게 되는데, 틀린 주석은 주석이 없는 것보다 해롭다.</p>
+<p>이런 기준은 사람마다 감이 다르고, 리뷰에서 매번 말하기도 피곤하다. 그래서 <strong>기계적으로 판단할 수 있는 부분은 도구에 맡긴다.</strong> 이것이 정적 분석의 출발점이다.</p>
+<h2>정적 분석 도구의 종류</h2>
+<p><strong>정적 분석</strong>(static analysis)은 코드를 <strong>실행하지 않고</strong> 읽어서 문제를 찾는 것이다. 실행해 보는 테스트(동적 분석)와 짝을 이룬다.</p>
+<table>
+<thead>
+<tr>
+<th>도구 종류</th>
+<th>하는 일</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>포매터(formatter)</td>
+<td>들여쓰기·줄바꿈·따옴표를 정해진 모양으로 <strong>자동으로 고침</strong></td>
+<td>Prettier, google-java-format</td>
+</tr>
+<tr>
+<td>린터(linter)</td>
+<td>버그가 되기 쉬운 패턴·규칙 위반을 <strong>찾아 알림</strong>(일부는 자동 수정)</td>
+<td>ESLint, Checkstyle</td>
+</tr>
+<tr>
+<td>타입 검사기</td>
+<td>타입이 맞지 않는 사용을 찾음</td>
+<td><code>tsc --noEmit</code>, 자바 컴파일러</td>
+</tr>
+<tr>
+<td>버그 패턴 분석기</td>
+<td>null 역참조, 닫지 않은 자원, 동시성 실수 같은 깊은 패턴</td>
+<td>SpotBugs, Error Prone</td>
+</tr>
+<tr>
+<td>보안 분석기</td>
+<td>SQL 문자열 이어 붙이기, 위험한 함수, 알려진 취약 라이브러리</td>
+<td>Semgrep, <code>npm audit</code></td>
+</tr>
+<tr>
+<td>죽은 코드·중복 탐지</td>
+<td>아무도 쓰지 않는 파일·export, 복사해 붙인 덩어리</td>
+<td>knip, jscpd</td>
+</tr>
+</tbody></table>
+<p>포매터와 린터의 차이가 중요하다. 포매터는 <strong>의견을 묻지 않고 고친다</strong>. 그래서 &quot;탭이냐 공백이냐&quot; 같은 논쟁이 사라지고, diff 에 서식 변경이 섞이지 않는다(03 의 &quot;서식과 동작은 나눈다&quot;를 도구가 지켜 줌). 린터는 &quot;이건 문제일 수 있다&quot;고 <strong>알린다</strong>. 예를 들어 <code>==</code> 대신 <code>===</code> 를 쓰라거나, <code>await</code> 없이 Promise 를 버렸다거나, React 훅을 조건문 안에서 불렀다고 알려 준다.</p>
+<pre><code class="language-js">// eslint.config.js 의 일부
+export default [
+  {
+    rules: {
+      eqeqeq: &#39;error&#39;,                         // == 대신 ===
+      &#39;no-unused-vars&#39;: &#39;warn&#39;,
+      &#39;@typescript-eslint/no-floating-promises&#39;: &#39;error&#39;,  // 기다리지 않은 Promise
+    },
+  },
+];
+</code></pre>
+<h2>경고를 다루는 규칙</h2>
+<p>도구를 넣는 것보다 <strong>경고를 어떻게 다룰지 정하는 것</strong>이 더 중요하다. 경고가 300개 쌓여 있으면 아무도 보지 않고, 새로 생긴 진짜 문제도 그 속에 묻힌다. 이것을 <strong>경고 피로</strong>라 한다(devops 의 알림 피로와 같은 원리다).</p>
+<table>
+<thead>
+<tr>
+<th>원칙</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>경고 0 유지</td>
+<td>규칙은 &quot;고친다&quot; 아니면 &quot;끈다&quot; 둘 중 하나. 애매한 경고는 쌓아 두지 않는다</td>
+</tr>
+<tr>
+<td>규칙을 신중히 고름</td>
+<td>팀(나)이 실제로 지킬 규칙만 켠다. 취향에 불과한 규칙은 끈다</td>
+</tr>
+<tr>
+<td>예외는 이유와 함께</td>
+<td>꼭 어겨야 하는 한 줄은 그 줄에서만 끄고 이유를 적는다</td>
+</tr>
+<tr>
+<td>오래된 코드는 기준선</td>
+<td>기존 경고를 기준선(baseline)으로 기록하고 <strong>새 경고만</strong> 막는다. 기존 것은 고칠 때마다 줄인다</td>
+</tr>
+<tr>
+<td>오탐이 잦은 규칙은 끈다</td>
+<td>늘 틀리게 알리는 규칙은 사람이 경고를 무시하는 법을 배우게 한다</td>
+</tr>
+</tbody></table>
+<pre><code class="language-ts">// 예외는 그 줄에서만, 이유와 함께
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- 외부 라이브러리 타입이 없음
+const raw: any = legacyLib.parse(text);
+</code></pre>
+<p>파일 맨 위에서 규칙을 통째로 끄거나, 이유 없이 끄는 것은 피한다. 몇 달 뒤엔 왜 꺼져 있는지 아무도 모른다.</p>
+<h2>언제 돌리나: 편집기·커밋·CI</h2>
+<table>
+<thead>
+<tr>
+<th>시점</th>
+<th>무엇을</th>
+<th>효과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>편집기</td>
+<td>저장할 때 포매터, 실시간 린트·타입</td>
+<td>쓰는 순간 고침 — 가장 싸다</td>
+</tr>
+<tr>
+<td>커밋 전 훅(pre-commit hook)</td>
+<td>바뀐 파일만 포맷·린트</td>
+<td>저장소에 들어가기 전에 거름</td>
+</tr>
+<tr>
+<td>CI</td>
+<td>전체 린트·타입 검사·분석</td>
+<td>누가 훅을 건너뛰어도 마지막에 막음</td>
+</tr>
+</tbody></table>
+<p><strong>Git 훅</strong>(hook)은 커밋·push 같은 순간에 자동으로 실행되는 스크립트다(<code>.git/hooks/</code> 또는 husky·lefthook 같은 도구로 관리). 커밋 전 훅은 빨라야 한다. 몇십 초씩 걸리면 사람들이 <code>--no-verify</code> 로 건너뛰기 시작한다. 그래서 훅에서는 <strong>바뀐 파일만</strong>, 빠른 검사만 하고, 느린 전체 검사는 CI 에 맡긴다. CI 를 마지막 문지기로 두는 이유는 훅은 각자 컴퓨터에서 끌 수 있기 때문이다.</p>
+<p>자바 백엔드라면 컴파일(<code>compileJava</code>) 자체가 강력한 타입 검사이고, 타입스크립트 프론트라면 <code>tsc --noEmit</code> 이 빌드와 별개로 타입만 검사한다. &quot;타입 검사·린트·컴파일이 통과한다&quot;를 완료의 정의(01)에 넣어 두면 가장 싼 품질 관문이 생긴다.</p>
+<h2>지표와 그 한계</h2>
+<p>도구는 숫자도 낸다.</p>
+<table>
+<thead>
+<tr>
+<th>지표</th>
+<th>뜻</th>
+<th>쓰는 법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>순환 복잡도(cyclomatic complexity)</td>
+<td>함수 안 독립 경로 수(분기가 늘면 증가)</td>
+<td>높은 함수를 찾아 쪼갤 후보로</td>
+</tr>
+<tr>
+<td>함수·파일 길이</td>
+<td>줄 수</td>
+<td>비정상적으로 긴 것 찾기</td>
+</tr>
+<tr>
+<td>중복률</td>
+<td>복사된 코드 덩어리 비율</td>
+<td>같은 지식이 흩어졌는지 확인(06 DRY)</td>
+</tr>
+<tr>
+<td>죽은 코드</td>
+<td>쓰는 곳 없는 export·파일·의존성</td>
+<td>지워서 유지 비용 줄이기</td>
+</tr>
+</tbody></table>
+<p>지표는 <strong>찾는 도구</strong>이지 <strong>목표</strong>가 아니다. &quot;복잡도 10 이하&quot;를 강제하면 하나의 흐름을 의미 없는 작은 함수 여러 개로 쪼개 오히려 읽기 어려워질 수 있다. 숫자가 높은 곳을 보고, 사람이 읽어서 정말 문제인지 판단한다.</p>
+<p>마지막으로 자동 리뷰 도구(정적 분석 서비스나 AI 리뷰)는 사람 리뷰를 <strong>보완</strong>한다. 반복되는 실수는 잘 잡지만, &quot;이 기능이 정말 필요한가&quot;, &quot;이 경계가 맞나&quot; 같은 판단은 여전히 사람의 몫이다. 도구가 잡아 주는 영역이 넓어질수록, 사람은 그 판단에 더 많은 시간을 쓸 수 있다.</p>

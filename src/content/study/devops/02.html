@@ -1,0 +1,187 @@
+<h2>이미지와 컨테이너</h2>
+<p><strong>Docker</strong> 는 프로그램과 그 프로그램이 돌아가는 데 필요한 모든 것(런타임·라이브러리·설정 파일)을 하나로 묶어, 어느 서버에서나 같은 모습으로 실행하게 해 주는 도구다. 커널이 프로세스를 격리하는 원리(네임스페이스·cgroup)는 운영체제 과목에서 다뤘고, 여기서는 운영자가 매일 만지는 파일과 명령을 중심으로 본다.</p>
+<table>
+<thead>
+<tr>
+<th>말</th>
+<th>뜻</th>
+<th>비유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>이미지</strong>(image)</td>
+<td>실행에 필요한 파일을 층층이 쌓아 굳힌 읽기 전용 묶음</td>
+<td>설치 CD, 붕어빵 틀</td>
+</tr>
+<tr>
+<td><strong>컨테이너</strong>(container)</td>
+<td>이미지를 바탕으로 띄운 실행 중인 프로세스 + 그 위의 쓰기 층</td>
+<td>틀에서 찍어 낸 붕어빵</td>
+</tr>
+<tr>
+<td><strong>레지스트리</strong>(registry)</td>
+<td>이미지를 올리고 내려받는 저장소(Docker Hub, GHCR 등)</td>
+<td>앱 스토어</td>
+</tr>
+<tr>
+<td><strong>태그</strong>(tag)</td>
+<td>같은 이미지 이름 안의 버전 표시(<code>node:22-alpine</code>)</td>
+<td>버전 번호</td>
+</tr>
+</tbody></table>
+<p>하나의 이미지로 컨테이너를 여러 개 띄울 수 있다. 컨테이너는 가상 머신과 달리 운영체제를 통째로 띄우지 않고 호스트의 커널을 함께 쓰기 때문에 수백 MB 메모리와 몇 초 안에 뜬다.</p>
+<p>가장 중요한 성질은 <strong>컨테이너는 쓰고 버리는 것</strong>이라는 점이다. 컨테이너 안에서 파일을 만들거나 고쳐도 그 컨테이너를 지우면 함께 사라진다. 새 버전을 배포하면 옛 컨테이너를 지우고 새 이미지로 새 컨테이너를 띄우기 때문에, 남겨야 할 데이터(DB 파일, 사용자가 올린 파일)는 반드시 컨테이너 밖 <strong>볼륨</strong>에 둔다.</p>
+<h2>Dockerfile 쓰기</h2>
+<p>이미지는 <strong>Dockerfile</strong> 이라는 설명서로 만든다. 줄마다 하나의 명령이고, 대부분의 명령은 <strong>층</strong>(layer)을 하나씩 쌓는다.</p>
+<pre><code class="language-dockerfile">FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY build/libs/app.jar app.jar
+RUN useradd -r -u 1001 app
+USER app
+EXPOSE 8080
+ENTRYPOINT [&quot;java&quot;, &quot;-jar&quot;, &quot;app.jar&quot;]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>하는 일</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>FROM</code></td>
+<td>바탕 이미지 고르기</td>
+<td><code>latest</code> 대신 버전 태그를 적어 언제 빌드해도 같게</td>
+</tr>
+<tr>
+<td><code>WORKDIR</code></td>
+<td>작업 폴더 정하기(없으면 만듦)</td>
+<td><code>RUN cd</code> 는 다음 줄에 이어지지 않는다</td>
+</tr>
+<tr>
+<td><code>COPY</code></td>
+<td>빌드 맥락의 파일을 이미지로</td>
+<td><code>ADD</code> 는 압축 풀기·URL 받기까지 해서 예측이 어렵다</td>
+</tr>
+<tr>
+<td><code>RUN</code></td>
+<td>빌드 중에 명령 실행(패키지 설치 등)</td>
+<td>설치와 캐시 지우기를 한 줄에</td>
+</tr>
+<tr>
+<td><code>ENV</code></td>
+<td>환경 변수 기본값</td>
+<td>비밀 값은 넣지 않는다(이미지에 남음)</td>
+</tr>
+<tr>
+<td><code>USER</code></td>
+<td>이후 명령·실행 사용자</td>
+<td>root 로 돌리지 않는다</td>
+</tr>
+<tr>
+<td><code>EXPOSE</code></td>
+<td>쓰는 포트를 문서로 알림</td>
+<td>실제로 포트를 열지는 않는다</td>
+</tr>
+<tr>
+<td><code>CMD</code>·<code>ENTRYPOINT</code></td>
+<td>컨테이너가 시작할 때 실행할 명령</td>
+<td>배열(exec) 형식으로 써야 신호가 프로세스에 바로 간다</td>
+</tr>
+</tbody></table>
+<p><code>ENTRYPOINT [&quot;java&quot;, &quot;-jar&quot;, &quot;app.jar&quot;]</code> 처럼 배열로 쓰면 java 가 컨테이너의 첫 프로세스(PID 1)가 되어 <code>docker stop</code> 이 보내는 종료 신호(SIGTERM)를 직접 받는다. <code>ENTRYPOINT java -jar app.jar</code> 처럼 문자열로 쓰면 셸이 먼저 뜨고 java 는 그 자식이 되어, 셸이 신호를 넘겨주지 않으면 10초 기다린 뒤 강제 종료(SIGKILL)된다. 정상 종료 처리(진행 중 요청 마무리)가 건너뛰어지는 흔한 원인이다.</p>
+<p><strong>빌드 맥락</strong>(build context)은 <code>docker build .</code> 의 <code>.</code> 폴더 전체로, 빌드할 때 Docker 에 통째로 보내진다. <code>node_modules</code>·<code>.git</code>·<code>.env</code> 가 딸려 가지 않게 <strong><code>.dockerignore</code></strong> 에 적어 둔다. 비밀 파일이 <code>COPY . .</code> 로 이미지에 들어가는 사고도 이것으로 막는다.</p>
+<h2>층과 빌드 캐시</h2>
+<p>Docker 는 층마다 결과를 캐시한다. 어떤 줄의 입력(명령 글자, 복사할 파일 내용)이 바뀌지 않았으면 그 층을 다시 만들지 않고 캐시를 쓴다. 단, <strong>한 층이 바뀌면 그 아래 모든 층은 다시 만든다.</strong> 그래서 잘 안 바뀌는 것을 위에, 자주 바뀌는 것을 아래에 둔다.</p>
+<pre><code class="language-dockerfile">FROM node:22-alpine
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+</code></pre>
+<p>의존성 목록 파일만 먼저 복사해 <code>npm ci</code> 를 하면, 소스만 고쳤을 때는 설치 층이 캐시에서 나와 빌드가 몇 분에서 몇 초로 줄어든다. 처음부터 <code>COPY . .</code> 를 하면 글자 하나만 고쳐도 의존성을 매번 새로 받는다.</p>
+<p>층에 대해 알아 둘 것이 하나 더 있다. <strong>층은 지울 수 없고 덧쌓기만 된다.</strong> 한 줄에서 파일을 넣고 다음 줄에서 <code>rm</code> 해도 앞 층에 그대로 남아 이미지 크기도 줄지 않고, 비밀이었다면 <code>docker history</code> 나 층 파일로 꺼낼 수 있다. 그래서 <code>RUN apt-get update &amp;&amp; apt-get install -y curl &amp;&amp; rm -rf /var/lib/apt/lists/*</code> 처럼 받고 지우기를 한 줄에서 끝낸다.</p>
+<h2>멀티 스테이지 빌드와 이미지 크기</h2>
+<p>빌드에는 컴파일러·빌드 도구·소스가 필요하지만 실행에는 결과물만 있으면 된다. <strong>멀티 스테이지 빌드</strong>는 한 Dockerfile 안에 단계를 여럿 두고, 마지막 단계에는 앞 단계의 결과물만 복사해 온다.</p>
+<pre><code class="language-dockerfile">FROM eclipse-temurin:21-jdk AS build
+WORKDIR /src
+COPY . .
+RUN ./gradlew bootJar --no-daemon
+
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY --from=build /src/build/libs/*.jar app.jar
+USER 1001
+ENTRYPOINT [&quot;java&quot;, &quot;-jar&quot;, &quot;app.jar&quot;]
+</code></pre>
+<p>JDK·Gradle·소스는 첫 단계에만 있고 최종 이미지에는 JRE 와 jar 만 남는다. 이미지가 작으면 내려받기·배포가 빠르고, 들어 있는 프로그램이 적어 보안 취약점이 생길 자리(공격 표면)도 줄어든다.</p>
+<table>
+<thead>
+<tr>
+<th>바탕 이미지</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>일반(<code>debian</code>, <code>ubuntu</code> 기반)</td>
+<td>도구가 많아 디버깅이 쉽지만 크다</td>
+</tr>
+<tr>
+<td><code>-slim</code></td>
+<td>꼭 필요한 패키지만, 흔히 고르는 절충</td>
+</tr>
+<tr>
+<td><code>alpine</code></td>
+<td>아주 작지만 C 라이브러리가 musl 이라 일부 네이티브 모듈이 다르게 동작할 수 있다</td>
+</tr>
+<tr>
+<td>distroless·scratch</td>
+<td>셸도 없음, 가장 작고 안전하지만 안에 들어가 조사하기 어렵다</td>
+</tr>
+</tbody></table>
+<h2>실행·조사·정리 명령</h2>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>docker build -t app:1.4 .</code></td>
+<td>이미지 빌드, 이름·태그 붙이기</td>
+</tr>
+<tr>
+<td><code>docker run -d --name app -p 127.0.0.1:8080:8080 app:1.4</code></td>
+<td>백그라운드 실행, 포트 연결</td>
+</tr>
+<tr>
+<td><code>docker ps</code> / <code>docker ps -a</code></td>
+<td>실행 중 / 멈춘 것까지 목록</td>
+</tr>
+<tr>
+<td><code>docker logs -f --tail 100 app</code></td>
+<td>표준 출력 로그 보기</td>
+</tr>
+<tr>
+<td><code>docker exec -it app sh</code></td>
+<td>실행 중인 컨테이너 안에서 셸</td>
+</tr>
+<tr>
+<td><code>docker inspect app</code></td>
+<td>설정·네트워크·마운트 자세히</td>
+</tr>
+<tr>
+<td><code>docker stats</code></td>
+<td>CPU·메모리 사용량</td>
+</tr>
+<tr>
+<td><code>docker system df</code> / <code>docker image prune</code></td>
+<td>디스크 사용량 / 안 쓰는 이미지 정리</td>
+</tr>
+</tbody></table>
+<p>포트 연결 <code>-p 8080:8080</code> 은 호스트의 모든 네트워크 주소에 포트를 연다. 리버스 프록시만 접근하면 되는 서비스라면 <code>127.0.0.1:8080:8080</code> 처럼 묶거나, 아예 포트를 열지 않고 Docker 네트워크 안에서만 통신하게 한다(03). Docker 가 방화벽 규칙을 직접 넣어서 호스트 방화벽(ufw 등)을 우회하는 경우가 있다는 점도 알아 둔다.</p>
+<p>메모리 제한(<code>--memory 1g</code>)을 주면 넘었을 때 커널이 컨테이너 프로세스를 죽인다(OOM, 종료 코드 137). 자바는 최근 버전에서 컨테이너 제한을 읽어 힙 크기를 정하지만, 힙 말고도 스레드·메타스페이스·네이티브 메모리를 쓰므로 힙을 제한 가득 잡으면 안 된다.</p>
+<p>배포를 거듭하면 옛 이미지와 빌드 캐시가 쌓여 디스크가 가득 차는 일이 흔하다. <code>docker system df</code> 로 주기적으로 보고, 안 쓰는 이미지·빌드 캐시를 정리하는 예약 작업을 둔다. 단, <code>docker system prune --volumes</code> 는 쓰지 않는 볼륨까지 지우므로 데이터 볼륨이 있는 서버에서는 조심한다.</p>

@@ -1,0 +1,126 @@
+<h2>검증은 두 층 — 모양과 규칙</h2>
+<p>들어온 요청은 두 층에서 검사한다.</p>
+<table>
+<thead>
+<tr>
+<th>층</th>
+<th>무엇을</th>
+<th>어디서</th>
+<th>실패하면</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>입력 모양</td>
+<td>비었나, 길이, 형식, 범위</td>
+<td>DTO 의 Bean Validation 애너테이션</td>
+<td>400</td>
+</tr>
+<tr>
+<td>업무 규칙</td>
+<td>이미 쓰는 닉네임인가, 포인트가 모자라나, 내 글인가</td>
+<td>서비스 코드</td>
+<td>409·403·404·422 등</td>
+</tr>
+</tbody></table>
+<p>모양 검사는 DB 를 보지 않고 요청만으로 판단할 수 있는 것이다. 업무 규칙은 DB 의 현재 상태를 봐야 하므로 서비스에 둔다. 모양 검사를 화면(JavaScript)에서도 하는 것은 사용성 때문이고, <strong>서버 검사를 대신하지 못한다</strong> — 요청은 화면을 거치지 않고 curl 로도 보낼 수 있다.</p>
+<h2>Bean Validation 애너테이션</h2>
+<p>Spring Boot 3 부터 패키지 이름이 <code>javax.validation</code> 에서 <code>jakarta.validation</code> 으로 바뀌었다. 옛 글의 import 를 그대로 쓰면 컴파일이 안 되거나 검증이 조용히 안 걸린다. <code>spring-boot-starter-validation</code> 이 있어야 동작한다.</p>
+<pre><code class="language-java">public record SignupForm(
+    @NotBlank @Email @Size(max = 100) String email,
+    @NotBlank @Size(min = 8, max = 64) String password,
+    @NotBlank @Pattern(regexp = &quot;^[가-힣A-Za-z0-9]{2,12}$&quot;) String nickname,
+    @Min(1900) @Max(2100) Integer birthYear,          // 빠져도 된다
+    @Valid @NotNull AgreeForm agree,                  // 안쪽 객체도 검사
+    @Size(max = 5) List&lt;@NotBlank String&gt; tags        // 목록과 그 원소
+) {}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>애너테이션</th>
+<th>null</th>
+<th>&quot;&quot;</th>
+<th>&quot;  &quot;</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>@NotNull</code></td>
+<td>실패</td>
+<td>통과</td>
+<td>통과</td>
+<td>객체·숫자 칸</td>
+</tr>
+<tr>
+<td><code>@NotEmpty</code></td>
+<td>실패</td>
+<td>실패</td>
+<td>통과</td>
+<td>목록·글자</td>
+</tr>
+<tr>
+<td><code>@NotBlank</code></td>
+<td>실패</td>
+<td>실패</td>
+<td>실패</td>
+<td>사람이 쓰는 글자</td>
+</tr>
+</tbody></table>
+<p>중요한 규칙 하나: <strong><code>@NotNull</code> 계열이 아닌 애너테이션은 null 을 통과시킨다.</strong> <code>@Size(min = 8)</code> 만 붙인 칸에 값을 안 보내면 null 이라 검사를 건너뛴다. 꼭 있어야 하는 칸이면 <code>@NotBlank</code>(또는 <code>@NotNull</code>)를 함께 붙인다. 안쪽 객체(<code>agree</code>)는 <code>@Valid</code> 를 붙여야 그 안의 애너테이션까지 내려가 검사한다.</p>
+<p>검증을 실행시키는 쪽은 컨트롤러다. <code>@RequestBody @Valid SignupForm form</code> 처럼 <code>@Valid</code>(또는 <code>@Validated</code>)가 있어야 하고, 실패하면 <code>MethodArgumentNotValidException</code> 이 난다. 어느 칸이 틀렸는지는 <code>getBindingResult().getFieldErrors()</code> 로 꺼낸다.</p>
+<p><code>@RequestParam @Min(1) int page</code> 처럼 <strong>매개변수에 바로 붙인 제약</strong>은 옛날에는 클래스에 <code>@Validated</code> 를 붙여야 메서드 검증(AOP)으로 걸렸고 실패하면 <code>ConstraintViolationException</code>(따로 처리하지 않으면 500)이 났다. 글 쓴 때(2026) 기준 Spring 6.1 부터는 MVC 가 이런 제약을 기본으로 검사하고 <code>HandlerMethodValidationException</code>(400)을 낸다. 버전에 따라 예외 이름이 달라지므로, 오류 처리기를 만들 때 실제로 어떤 예외가 오는지 확인해 둔다.</p>
+<h2>업무 규칙은 서비스에서, 예외로</h2>
+<pre><code class="language-java">@Transactional
+public void changeNickname(long memberId, String nickname) {
+    if (members.existsByNickname(nickname)) throw new ApiException(409, &quot;NICKNAME_TAKEN&quot;);
+    try {
+        members.updateNickname(memberId, nickname);
+    } catch (DuplicateKeyException e) {             // 확인과 저장 사이에 다른 요청이 먼저 썼다
+        throw new ApiException(409, &quot;NICKNAME_TAKEN&quot;);
+    }
+}
+</code></pre>
+<p>&quot;먼저 확인하고 저장&quot; 사이에는 틈이 있어 두 요청이 동시에 같은 닉네임을 통과할 수 있다. 최종 방어선은 DB 의 <strong>UNIQUE 제약</strong>이고, 그때 나는 <code>DuplicateKeyException</code>(스프링의 <code>DataIntegrityViolationException</code> 계열)을 409 로 바꾼다. 앞의 <code>exists</code> 확인은 흔한 경우를 친절한 오류로 빨리 돌려주는 용도다.</p>
+<h2>한곳에서 오류 응답 만들기 — @RestControllerAdvice</h2>
+<p>컨트롤러마다 try-catch 로 응답을 만들면 모양이 제각각이 된다. <code>@RestControllerAdvice</code> 클래스 하나에 <code>@ExceptionHandler</code> 를 모아 <strong>오류 응답 모양을 하나로</strong> 맞춘다.</p>
+<pre><code class="language-java">public class ApiException extends RuntimeException {
+    private final int status; private final String code;
+    public ApiException(int status, String code) { super(code); this.status = status; this.code = code; }
+    public int status() { return status; }  public String code() { return code; }
+}
+
+@RestControllerAdvice
+class ErrorHandler {
+    private static final Logger log = LoggerFactory.getLogger(ErrorHandler.class);
+
+    @ExceptionHandler(ApiException.class)
+    ResponseEntity&lt;Map&lt;String, String&gt;&gt; api(ApiException e) {
+        return ResponseEntity.status(e.status()).body(Map.of(&quot;code&quot;, e.code()));
+    }
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity&lt;Map&lt;String, String&gt;&gt; invalid(MethodArgumentNotValidException e) {
+        FieldError f = e.getBindingResult().getFieldError();
+        return ResponseEntity.badRequest().body(Map.of(&quot;code&quot;, &quot;INVALID_INPUT&quot;, &quot;field&quot;, f == null ? &quot;&quot; : f.getField()));
+    }
+    @ExceptionHandler(Exception.class)
+    ResponseEntity&lt;Map&lt;String, String&gt;&gt; unknown(Exception e) {
+        log.error(&quot;처리하지 못한 오류&quot;, e);            // 500 만 스택과 함께 남긴다
+        return ResponseEntity.internalServerError().body(Map.of(&quot;code&quot;, &quot;SERVER_ERROR&quot;));
+    }
+}
+</code></pre>
+<ul>
+<li>처리기 여럿이 맞으면 <strong>더 구체적인 예외 타입</strong>의 처리기가 고른다. <code>Exception</code> 처리기는 마지막 그물이다</li>
+<li>응답에는 <strong>기계가 읽는 코드</strong>(<code>NICKNAME_TAKEN</code>)를 주고, 사람이 읽을 문구는 화면이 코드로 고른다. 그래야 문구를 바꿔도 서버를 다시 배포하지 않는다</li>
+<li><strong>스택 추적·SQL·내부 클래스 이름을 응답에 넣지 않는다.</strong> 공격자에게 구조를 알려 준다. 자세한 것은 로그에만</li>
+<li>4xx 는 클라이언트 잘못이라 error 로그를 남기지 않는다(남기면 진짜 장애가 묻힌다). 5xx 만 error + 스택</li>
+<li>스프링이 이미 상태를 정해 둔 예외(빠진 값·틀린 메서드·깨진 JSON)를 <code>Exception</code> 그물이 500 으로 바꾸지 않게, 그런 예외(<code>ErrorResponse</code> 를 구현한 것)는 그 상태를 그대로 쓴다</li>
+</ul>
+<p>표준 모양을 원하면 RFC 9457 <strong>ProblemDetail</strong>(<code>{&quot;type&quot;,&quot;title&quot;,&quot;status&quot;,&quot;detail&quot;}</code>)을 쓸 수 있다. 스프링이 <code>ProblemDetail</code> 타입과 <code>ErrorResponse</code> 를 지원하므로 처리기에서 돌려주기만 하면 된다. 한 사이트 안에서 모양을 하나로 정하는 것이 어느 모양을 고르느냐보다 중요하다.</p>
+<h2>처리기가 잡지 못하는 곳</h2>
+<p><code>@RestControllerAdvice</code> 는 <strong>DispatcherServlet 안에서</strong> 컨트롤러가 던진 예외만 잡는다. 서블릿 필터(인증 필터 등)에서 난 예외는 닿지 않으므로 필터 안에서 직접 응답을 쓰거나 스프링 기본 오류 처리(<code>/error</code>)로 간다. 또 <code>@Async</code> 메서드·예약 작업(11 목차)처럼 요청 밖에서 난 예외도 이 처리기와 무관하다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[필터 예외] --&gt;|처리기 밖| E[&quot;/error 또는 필터가 직접 응답&quot;]
+  B[컨트롤러·서비스 예외] --&gt; C[&quot;@RestControllerAdvice&quot;] --&gt; D[&quot;{code} 응답&quot;]
+</code></pre>
+<p>마지막으로, 예외를 잡아 <strong>삼키지 않는다.</strong> <code>catch (Exception e) {}</code> 는 실패를 성공처럼 보이게 하고, <code>@Transactional</code> 메서드 안에서 삼키면 롤백되지 않아야 할 것과 되어야 할 것이 뒤섞인다(06 목차). 잡았다면 더 알맞은 예외로 바꿔 다시 던지거나, 정말 무시해도 되는 이유를 주석과 로그로 남긴다.</p>

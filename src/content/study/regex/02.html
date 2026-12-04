@@ -1,0 +1,190 @@
+<h2>글자 집합 <code>[ ]</code></h2>
+<p>대괄호는 <strong>안에 적은 글자 중 하나</strong>와 맞는다. 여러 글자를 적어도 한 자리만 차지한다는 점이 중요하다. <code>gr[ae]y</code> 는 gray·grey 와 맞지만 graey 와는 맞지 않는다.</p>
+<table>
+<thead>
+<tr>
+<th>적는 법</th>
+<th>뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>[abc]</code></td>
+<td>a·b·c 중 하나</td>
+<td></td>
+</tr>
+<tr>
+<td><code>[a-z]</code> <code>[0-9]</code></td>
+<td>범위 — 글자 번호(코드 포인트) 사이</td>
+<td><code>[0-9a-f]</code> 16진수 한 자리</td>
+</tr>
+<tr>
+<td><code>[^abc]</code></td>
+<td>a·b·c 가 <strong>아닌</strong> 글자 하나</td>
+<td><code>[^&quot;]</code> 따옴표가 아닌 것</td>
+</tr>
+<tr>
+<td><code>[.]</code> <code>[*]</code></td>
+<td>안에서는 점·별이 글자 그대로</td>
+<td></td>
+</tr>
+<tr>
+<td><code>[a\-z]</code> <code>[az-]</code></td>
+<td><code>-</code> 를 글자로 — 이스케이프하거나 끝에 둔다</td>
+<td></td>
+</tr>
+<tr>
+<td><code>[\]]</code></td>
+<td><code>]</code> 를 글자로</td>
+<td></td>
+</tr>
+</tbody></table>
+<p>글자 집합 안에서는 대부분의 메타 문자가 힘을 잃는다. 특별한 것은 <code>]</code>(닫기)·<code>\</code>(이스케이프)·<code>^</code>(맨 앞에 올 때만 부정)·<code>-</code>(가운데에서 범위) 넷뿐이다. <code>[a^]</code> 의 <code>^</code> 는 맨 앞이 아니므로 글자 ^ 다.</p>
+<p>범위는 글자 번호로 정해진다. <code>[A-z]</code> 는 대문자와 소문자만이 아니라 그 사이의 여섯 글자(대괄호 둘·역슬래시·^·밑줄·역따옴표)까지 포함한다. 영문자만 원하면 <code>[A-Za-z]</code> 로 쓴다. 거꾸로 된 범위 <code>[c-a]</code> 는 오류다.</p>
+<p>부정 집합 <code>[^…]</code> 은 <strong>줄바꿈과도 맞는다</strong>. <code>.</code> 이 줄바꿈과 맞지 않는 것과 다르다. <code>[^x]</code> 는 x 가 아닌 모든 글자이기 때문이다.</p>
+<h2>줄임 클래스</h2>
+<p>자주 쓰는 집합에는 짧은 이름이 있다. 대문자는 반대(부정)다.</p>
+<table>
+<thead>
+<tr>
+<th>줄임</th>
+<th>뜻(ASCII 기준)</th>
+<th>반대</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>\d</code></td>
+<td>숫자 <code>[0-9]</code></td>
+<td><code>\D</code></td>
+</tr>
+<tr>
+<td><code>\w</code></td>
+<td>낱말 글자 <code>[A-Za-z0-9_]</code> — <strong>밑줄 포함, 하이픈 제외</strong></td>
+<td><code>\W</code></td>
+</tr>
+<tr>
+<td><code>\s</code></td>
+<td>공백류 — 스페이스·탭·줄바꿈(<code>\n</code> <code>\r</code>)·<code>\f</code> <code>\v</code></td>
+<td><code>\S</code></td>
+</tr>
+</tbody></table>
+<p>줄임 클래스는 집합 안에도 넣을 수 있다. <code>[\w-]+</code> 는 낱말 글자나 하이픈의 연속이고, <code>[\d\s]</code> 는 숫자나 공백이다. 같은 <code>\d</code> 라도 언어에 따라 아랍 숫자·전각 숫자까지 포함하기도 하는데(Python 3 의 str 등), 이 차이는 05·08 목차에서 본다.</p>
+<p>grep·sed 같은 POSIX 도구에는 <code>[[:digit:]]</code>·<code>[[:alpha:]]</code>·<code>[[:space:]]</code> 같은 <strong>POSIX 클래스</strong>가 있다. 바깥 대괄호가 꼭 있어야 한다. <code>[:digit:]</code> 만 쓰면 GNU grep 이 &quot;character class syntax is [[:space:]]&quot; 라며 오류를 낸다.</p>
+<h2>수량자</h2>
+<p>수량자는 <strong>바로 앞의 한 덩어리</strong>(글자 하나·집합·그룹)가 몇 번 나오는지 정한다.</p>
+<table>
+<thead>
+<tr>
+<th>수량자</th>
+<th>뜻</th>
+<th>예 → 맞는 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>*</code></td>
+<td>0번 이상</td>
+<td><code>ab*</code> → a, ab, abbb</td>
+</tr>
+<tr>
+<td><code>+</code></td>
+<td>1번 이상</td>
+<td><code>\d+</code> → 7, 2026</td>
+</tr>
+<tr>
+<td><code>?</code></td>
+<td>0 또는 1번</td>
+<td><code>https?</code> → http, https</td>
+</tr>
+<tr>
+<td><code>{n}</code></td>
+<td>정확히 n 번</td>
+<td><code>\d{4}</code> → 2026</td>
+</tr>
+<tr>
+<td><code>{n,}</code></td>
+<td>n 번 이상</td>
+<td><code>a{2,}</code></td>
+</tr>
+<tr>
+<td><code>{n,m}</code></td>
+<td>n…m 번</td>
+<td><code>\d{3,4}</code></td>
+</tr>
+</tbody></table>
+<p><code>ab+</code> 의 <code>+</code> 는 b 에만 붙는다. ab 를 통째로 되풀이하려면 <code>(ab)+</code> 로 묶는다. <code>{,m}</code>(0…m 번)은 Python 은 받아들이지만 JavaScript 는 수량자로 보지 않고 글자 <code>{,m}</code> 로 읽는다. 언어를 가리지 않으려면 <code>{0,m}</code> 로 쓴다.</p>
+<p>grep 과 sed 의 기본 정규식(BRE)에서는 <code>+ ? { } ( ) |</code> 가 보통 글자이고 <code>\+</code>·<code>\{2\}</code> 처럼 써야 수량자가 된다. 그래서 <code>grep -o &#39;a+&#39;</code> 는 글자 <code>a+</code> 를 찾는다. <code>-E</code>(ERE)를 주면 그대로 쓸 수 있다(linux 05 목차).</p>
+<p>수량자는 범위를 함께 써야 의미가 있다. 숫자 덩어리 길이를 제한하려면 앞뒤를 막아야 한다. <code>\d{2,3}</code> 은 <code>4444</code> 안에서도 <code>444</code> 와 맞는다. 낱말 경계로 <code>\b\d{2,3}\b</code> 처럼 막거나, 검증이면 <code>^…$</code> 로 막는다.</p>
+<h2>탐욕과 게으름</h2>
+<p>수량자는 기본으로 <strong>탐욕적</strong>(greedy)이다. 가능한 한 많이 먹고, 뒤가 안 맞으면 하나씩 돌려준다(백트래킹). 뒤에 <code>?</code> 를 붙이면 <strong>게으른</strong>(lazy) 수량자가 되어 가능한 한 적게 먹고, 뒤가 안 맞을 때만 하나씩 더 먹는다.</p>
+<pre><code class="language-js">&#39;&lt;b&gt;x&lt;/b&gt;&lt;b&gt;y&lt;/b&gt;&#39;.match(/&lt;b&gt;.*&lt;\/b&gt;/)[0]    // &#39;&lt;b&gt;x&lt;/b&gt;&lt;b&gt;y&lt;/b&gt;&#39;  끝까지 먹고 마지막 &lt;/b&gt; 로
+&#39;&lt;b&gt;x&lt;/b&gt;&lt;b&gt;y&lt;/b&gt;&#39;.match(/&lt;b&gt;.*?&lt;\/b&gt;/)[0]   // &#39;&lt;b&gt;x&lt;/b&gt;&#39;          처음 만나는 &lt;/b&gt; 에서
+&#39;foo.bar.baz&#39;.match(/^.*\./)[0]               // &#39;foo.bar.&#39;
+&#39;foo.bar.baz&#39;.match(/^.*?\./)[0]              // &#39;foo.&#39;
+</code></pre>
+<p>게으름은 &quot;가장 짧은 일치&quot; 가 아니다. 엔진은 여전히 <strong>가장 왼쪽 자리</strong>에서 시작한다. <code>&#39;aaab&#39;.match(/a*?b/)</code> 는 0번 자리에서 시작해 b 를 만날 때까지 a 를 더 먹으므로 결과는 <code>aaab</code> 다.</p>
+<p>게으른 수량자보다 <strong>부정 집합</strong>이 더 분명하고 빠를 때가 많다. 따옴표 안을 찾는 <code>&quot;[^&quot;]*&quot;</code> 는 따옴표가 아닌 것만 먹으니 따옴표를 넘어갈 수 없고, 되돌아갈 일도 적다.</p>
+<table>
+<thead>
+<tr>
+<th>원하는 것</th>
+<th>탐욕</th>
+<th>게으름</th>
+<th>부정 집합</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>따옴표 안</td>
+<td><code>&quot;.*&quot;</code> — 첫 &quot; 에서 마지막 &quot; 까지</td>
+<td><code>&quot;.*?&quot;</code></td>
+<td><code>&quot;[^&quot;]*&quot;</code></td>
+</tr>
+<tr>
+<td>마지막 점 뒤(확장자)</td>
+<td></td>
+<td></td>
+<td><code>[^.]*$</code></td>
+</tr>
+</tbody></table>
+<h2>경계와 끝</h2>
+<table>
+<thead>
+<tr>
+<th>앵커</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>\b</code></td>
+<td>낱말 경계 — <code>\w</code> 와 <code>\W</code>(또는 글 처음·끝) 사이</td>
+</tr>
+<tr>
+<td><code>\B</code></td>
+<td>낱말 경계가 아닌 자리</td>
+</tr>
+<tr>
+<td><code>^</code> <code>$</code></td>
+<td>처음·끝(m 이면 줄마다)</td>
+</tr>
+<tr>
+<td><code>\A</code> <code>\z</code></td>
+<td>글 전체의 처음·끝(Java·PCRE·Ruby. Python 은 끝이 <code>\Z</code> — 3.14 부터 <code>\z</code> 도 같은 뜻)</td>
+</tr>
+</tbody></table>
+<p><code>\bcat\b</code> 는 cat 하나만 낱말로 있을 때 맞는다. concat 이나 cats 와는 맞지 않는다. 다만 <code>\w</code> 에 밑줄이 들어가므로 <code>cat_food</code> 의 cat 은 경계가 없어 맞지 않고, <code>cat-food</code> 의 cat 은 맞는다.</p>
+<p><code>$</code> 는 언어마다 미묘하다. Python·Java·PCRE 의 <code>$</code> 는 글 끝뿐 아니라 <strong>끝의 줄바꿈 하나 바로 앞</strong>에서도 맞는다. 그래서 Python <code>re.search(r&#39;^\d+$&#39;, &#39;123\n&#39;)</code> 은 맞는다. 줄바꿈까지 막으려면 Python 은 <code>\Z</code>(또는 <code>fullmatch</code>), Java 는 <code>\z</code> 를 쓴다(Java 의 <code>\Z</code> 는 끝 줄바꿈 앞도 허용한다). JavaScript 의 <code>$</code> 는 m 플래그가 없으면 글 끝에서만 맞는다.</p>
+<h2>백트래킹이 폭발할 때</h2>
+<p>탐욕 수량자가 겹쳐 있으면 실패할 때 엔진이 나누는 방법을 모두 시도한다. <code>^(a+)+$</code> 에 <code>aaaa…ab</code> 를 주면 a 들을 바깥·안쪽 반복으로 나누는 경우의 수가 2의 거듭제곱으로 늘어난다. a 25개 뒤에 b 하나만 붙여도 node 에서 1초 가까이 걸린다(글 쓴 때 측정). 사용자 입력에 이런 정규식을 돌리면 서버가 멈출 수 있고, 이를 <strong>ReDoS</strong> 라 한다.</p>
+<pre><code class="language-mermaid">flowchart TD
+  A[&quot;(a+)+ 가 aaaa 를 나누는 법&quot;] --&gt; B[&quot;aaaa&quot;]
+  A --&gt; C[&quot;aaa · a&quot;]
+  A --&gt; D[&quot;aa · aa&quot;]
+  A --&gt; E[&quot;a · aaa&quot;]
+  A --&gt; F[&quot;… 2^(n-1) 가지&quot;]
+</code></pre>
+<p>막는 방법은 다음과 같다.</p>
+<ul>
+<li>겹친 반복을 없앤다 — <code>(a+)+</code> 는 <code>a+</code> 와 같다. <code>(\w+\s?)*</code> 같은 꼴을 의심한다</li>
+<li>각 부분이 먹을 수 있는 글자를 겹치지 않게 한다 — <code>.*</code> 대신 <code>[^,]*</code></li>
+<li>소유 수량자 <code>a++</code>·원자 그룹 <code>(?&gt;a+)</code> — 먹은 것을 돌려주지 않는다(Java·PCRE, Python 3.11 이상. JavaScript 는 없음). 그래서 <code>a++a</code> 는 <code>aaa</code> 와 맞지 않는다</li>
+<li>입력 길이를 먼저 제한하고, 백트래킹이 없는 엔진(RE2, Go 의 regexp)을 쓴다</li>
+</ul>

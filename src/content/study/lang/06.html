@@ -1,0 +1,134 @@
+<h2>상속: 공통점을 위로 올린다</h2>
+<p><code>Dog</code>·<code>Cat</code> 클래스가 모두 <code>name</code> 필드와 <code>eat()</code> 메서드를 가진다면, 그 공통 부분을 <code>Animal</code> 클래스에 한 번만 적고 둘이 물려받게 할 수 있다. 이것이 <strong>상속</strong>이다. 물려주는 쪽이 <strong>부모(상위, super) 클래스</strong>, 물려받는 쪽이 <strong>자식(하위, sub) 클래스</strong>다.</p>
+<pre><code class="language-java">class Animal {
+    protected String name;
+    Animal(String name) { this.name = name; }
+    void eat() { System.out.println(name + &quot; 이(가) 먹는다&quot;); }
+    String sound() { return &quot;...&quot;; }
+}
+
+class Dog extends Animal {
+    Dog(String name) { super(name); }          // 부모 생성자 호출
+    @Override String sound() { return &quot;멍멍&quot;; } // 재정의
+    void fetch() { }                            // 자식만의 기능
+}
+</code></pre>
+<p>자식은 부모의 모든 공개·보호 멤버를 가지며, 거기에 자기 것을 <strong>더하거나</strong> 부모 것을 <strong>바꿔 쓸(재정의, override)</strong> 수 있다. 자식 생성자는 반드시 부모 생성자를 먼저 불러 부모 부분을 초기화한다(<code>super(...)</code>). 상속은 <strong>&quot;~은 ~이다(is-a)&quot;</strong> 관계일 때만 쓴다. <code>Dog</code> 는 <code>Animal</code> 이지만, <code>Car</code> 가 <code>Engine</code> 을 상속하는 것은 틀렸다. 자동차는 엔진이 아니라 엔진을 <strong>가진다(has-a)</strong>. 그런 관계는 필드로 두는 **합성(composition)**으로 표현한다.</p>
+<h2>오버라이딩과 오버로딩</h2>
+<p>이름이 비슷해 헷갈리지만 전혀 다른 것이다.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>오버라이딩(재정의)</th>
+<th>오버로딩(중복 정의)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>어디서</td>
+<td>부모와 자식 사이</td>
+<td>같은 클래스 안</td>
+</tr>
+<tr>
+<td>무엇이 같나</td>
+<td>이름·매개변수가 같음(반환 타입은 같거나 하위 타입)</td>
+<td>이름만 같고 매개변수 타입·개수가 다름</td>
+</tr>
+<tr>
+<td>결정 시점</td>
+<td>실행 시점 (객체의 실제 타입)</td>
+<td>컴파일 시점 (인자의 타입)</td>
+</tr>
+<tr>
+<td>목적</td>
+<td>부모 동작을 자식에 맞게 바꿈</td>
+<td>같은 동작을 여러 입력 형태로 제공</td>
+</tr>
+</tbody></table>
+<pre><code class="language-java">// 오버로딩 — 같은 클래스에 print 가 셋
+void print(int n) { }
+void print(String s) { }
+void print(int n, String s) { }
+</code></pre>
+<p>오버라이딩할 때는 <code>@Override</code> 를 붙인다. 필수는 아니지만 매개변수 하나를 잘못 써서 재정의가 아니라 새 메서드가 되어 버리는 실수를 컴파일러가 잡아 준다.</p>
+<h2>다형성: 같은 호출, 다른 동작</h2>
+<p><strong>다형성</strong>은 부모 타입의 변수로 자식 객체를 다루되, 메서드를 부르면 <strong>실제 객체의 메서드가 실행되는</strong> 것이다.</p>
+<pre><code class="language-java">Animal[] zoo = { new Dog(&quot;바둑이&quot;), new Cat(&quot;나비&quot;), new Dog(&quot;누렁이&quot;) };
+for (Animal a : zoo) {
+    System.out.println(a.sound());   // 멍멍, 야옹, 멍멍
+}
+</code></pre>
+<p>변수 <code>a</code> 의 타입은 <code>Animal</code> 이지만 <code>a.sound()</code> 는 <code>Dog</code> 면 <code>Dog.sound()</code>, <code>Cat</code> 이면 <code>Cat.sound()</code> 를 실행한다. 어느 메서드를 부를지가 <strong>실행 중에 객체를 보고</strong> 정해지므로 **동적 바인딩(늦은 바인딩)**이라 한다.</p>
+<p>다형성의 진짜 가치는 <strong>새 종류를 추가해도 기존 코드를 고치지 않아도 된다</strong>는 점이다. <code>Bird</code> 클래스를 추가해도 위 반복문은 한 글자도 바뀌지 않는다. 다형성이 없다면 <code>if (a instanceof Dog) ... else if (a instanceof Cat) ...</code> 같은 분기가 동물 종류를 쓰는 모든 곳에 생기고, 종류가 늘 때마다 그 모든 곳을 고쳐야 한다. <strong>타입 검사 분기가 보이면 다형성으로 바꿀 수 있는지 의심</strong>하는 것이 좋은 습관이다.</p>
+<pre><code class="language-mermaid">classDiagram
+  Animal &lt;|-- Dog
+  Animal &lt;|-- Cat
+  Animal &lt;|-- Bird
+  class Animal { +sound() }
+  class Dog { +sound() 멍멍 }
+  class Cat { +sound() 야옹 }
+  class Bird { +sound() 짹짹 }
+</code></pre>
+<p>부모 타입 변수로는 부모에 <strong>선언된</strong> 메서드만 부를 수 있다. <code>a.fetch()</code> 는 <code>Animal</code> 에 없으므로 컴파일 오류다. 자식만의 기능이 필요하면 <code>instanceof</code> 로 확인하고 캐스팅하지만, 그런 코드가 많다면 설계를 다시 봐야 한다.</p>
+<h2>추상 클래스</h2>
+<p><code>Animal.sound()</code> 가 <code>&quot;...&quot;</code> 를 돌려주는 것은 어색하다. 모든 동물은 소리를 내지만 &quot;동물 일반&quot;의 소리는 없다. 이럴 때 메서드의 <strong>본문 없이 선언만</strong> 두는 것이 <strong>추상 메서드</strong>이고, 추상 메서드를 하나라도 가진 클래스가 <strong>추상 클래스</strong>다.</p>
+<pre><code class="language-java">abstract class Animal {
+    protected String name;
+    Animal(String name) { this.name = name; }
+    void eat() { System.out.println(name + &quot; 이(가) 먹는다&quot;); }   // 구현 공유
+    abstract String sound();                                        // 자식이 반드시 구현
+}
+</code></pre>
+<p>추상 클래스는 <code>new</code> 로 만들 수 없고, 자식은 추상 메서드를 <strong>모두 구현해야</strong> 일반 클래스가 된다. 추상 클래스는 &quot;공통 구현은 물려주되, 종류마다 다른 부분은 자식에게 강제한다&quot;는 뜻이다. 공통 처리 흐름을 부모에 두고 세부 단계만 자식이 채우는 <strong>템플릿 메서드</strong> 패턴이 전형적인 쓰임이다.</p>
+<h2>인터페이스</h2>
+<p><strong>인터페이스</strong>는 구현 없이 <strong>&quot;이 메서드들을 제공한다&quot;는 약속</strong>만 모아 둔 것이다. 클래스는 인터페이스를 **구현(implements)**하며, 자바에서 클래스 상속은 하나만 되지만 인터페이스는 여러 개를 구현할 수 있다.</p>
+<pre><code class="language-java">interface Flyable { void fly(); }
+interface Swimmable { void swim(); }
+
+class Duck extends Animal implements Flyable, Swimmable {
+    Duck(String name) { super(name); }
+    String sound() { return &quot;꽥&quot;; }
+    public void fly() { }
+    public void swim() { }
+}
+</code></pre>
+<p>추상 클래스와 인터페이스는 언제 쓰는가.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>추상 클래스</th>
+<th>인터페이스</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>담는 것</td>
+<td>상태(필드) + 공통 구현 + 추상 메서드</td>
+<td>메서드 약속 (자바 8+ 는 default 구현도)</td>
+</tr>
+<tr>
+<td>관계</td>
+<td>is-a, 하나만 상속</td>
+<td>can-do(능력), 여러 개 구현</td>
+</tr>
+<tr>
+<td>쓸 때</td>
+<td>밀접한 종류들이 코드를 공유할 때</td>
+<td>전혀 다른 클래스들이 같은 역할을 할 때</td>
+</tr>
+</tbody></table>
+<p><code>Dog</code> 와 <code>Cat</code> 은 <code>Animal</code> 추상 클래스로 묶는 것이 맞다. 그러나 <code>Duck</code> 과 <code>Airplane</code> 이 둘 다 날 수 있다고 공통 부모를 두면 억지다. 이때 <code>Flyable</code> 인터페이스가 맞다. 인터페이스는 **&quot;무엇인가&quot;가 아니라 &quot;무엇을 할 수 있는가&quot;**를 말한다.</p>
+<p>인터페이스의 더 중요한 역할은 <strong>의존을 끊는 것</strong>이다. <code>OrderService</code> 가 <code>MySqlOrderRepository</code> 를 직접 쓰면 DB 를 바꾸거나 테스트용 가짜를 끼울 때 <code>OrderService</code> 를 고쳐야 한다. <code>OrderRepository</code> 인터페이스에 의존하게 하면 구현을 자유롭게 갈아 끼울 수 있다. 다음 단원의 SOLID 원칙 대부분이 이 생각을 다듬은 것이다.</p>
+<h2>상속의 함정과 합성</h2>
+<p>상속은 강력하지만 <strong>가장 강한 결합</strong>이다. 자식은 부모의 구현 세부에 묶이므로 부모를 고치면 자식이 깨질 수 있다(취약한 기반 클래스 문제). 또 상속은 하나뿐이라 코드를 재사용하려고 상속을 쓰면 계층이 금방 어색해진다.</p>
+<pre><code class="language-java">// 상속으로 재사용 — Stack 은 Vector 가 아니다
+class Stack extends Vector { }        // 중간에 삽입하는 Vector 메서드가 그대로 노출된다
+
+// 합성으로 재사용 — 필요한 것만 노출
+class Stack {
+    private final ArrayList&lt;Object&gt; items = new ArrayList&lt;&gt;();
+    void push(Object o) { items.add(o); }
+    Object pop() { return items.remove(items.size() - 1); }
+}
+</code></pre>
+<p>그래서 **&quot;상속보다 합성을 선호하라&quot;**는 원칙이 나왔다. 코드 재사용이 목적이면 그 객체를 필드로 가지고 필요한 메서드만 위임한다. 상속은 진짜 is-a 이고 다형성이 필요할 때 쓰며, 그때도 인터페이스로 역할을 먼저 정의하는 편이 유연하다.</p>

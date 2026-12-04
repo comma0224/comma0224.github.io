@@ -1,0 +1,200 @@
+<h2>기술 글의 종류와 뼈대</h2>
+<p>기술 블로그·장애 보고서·설계 문서는 회사와 오픈소스 프로젝트가 경험을 나누는 글이다. 종류마다 뼈대가 정해져 있어서, 종류를 알아보면 무엇이 어디에 있는지 짐작할 수 있다.</p>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>흔한 제목·칸</th>
+<th>뼈대</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>기술 블로그</td>
+<td>How we …, Lessons from …</td>
+<td>문제 → 시도 → 결과(숫자) → 배운 점</td>
+</tr>
+<tr>
+<td>장애 보고서(postmortem)</td>
+<td>Summary · Impact · Timeline · Root cause · Action items</td>
+<td>무엇이 · 얼마나 · 언제 · 왜 · 다음엔</td>
+</tr>
+<tr>
+<td>설계 문서(design doc · RFC)</td>
+<td>Context · Goals · Non-goals · Proposal · Alternatives · Open questions</td>
+<td>배경 → 목표 → 안 → 버린 안 → 남은 물음</td>
+</tr>
+<tr>
+<td>출시 글(release announcement)</td>
+<td>What&#39;s new · Breaking changes · Upgrading</td>
+<td>새 기능 → 깨지는 변경 → 올리는 법</td>
+</tr>
+</tbody></table>
+<p>글 맨 위의 <strong>TL;DR</strong>(too long; didn&#39;t read — 요약)이나 첫 문단에 결론이 있는 경우가 많다. 장애 보고서는 사람을 탓하지 않는 <strong>blameless</strong> 문화로 쓰여, &#39;the engineer made a mistake&#39; 대신 &#39;the deploy script did not check …&#39; 처럼 시스템을 주어로 둔다. 설계 문서의 <strong>Non-goals</strong> 는 &#39;이번에 일부러 하지 않는 것&#39; 이라 범위를 이해하는 데 중요하다.</p>
+<h2>원문으로 보기 — 블로그 한 문단</h2>
+<blockquote>
+<p><strong>How we cut database load by 70% with a two-line cache</strong></p>
+<p>Last spring, our product pages started timing out at peak hours. At first we assumed the database server was simply too small, so we doubled its memory. It helped for about a week. When we looked at the query logs, however, it turned out that 80% of all reads were for the same 200 popular products. Instead of buying an even bigger server, we put a short-lived cache in front of those reads: each product is cached for 30 seconds. As a result, database load dropped by 70%, and p99 latency fell from 900 ms to 150 ms. The catch is that prices can now be up to 30 seconds out of date, which our team decided was acceptable for product pages but not for checkout.</p>
+</blockquote>
+<p>이 문단은 기술 블로그의 뼈대를 그대로 보여 준다. <strong>문제</strong>(피크 시간 타임아웃) → <strong>첫 시도와 실패</strong>(메모리 두 배 — 일주일만 효과) → <strong>발견</strong>(it turned out — 읽기의 80%가 인기 상품 200개) → <strong>해결</strong>(Instead of …, 30초 캐시) → <strong>결과</strong>(As a result — 숫자) → <strong>대가</strong>(The catch is — 최대 30초 늦은 가격, 결제에는 쓰지 않음)다. 제목의 숫자(70%)는 결과 문장에서 다시 확인된다.</p>
+<h2>신호어로 흐름 읽기</h2>
+<p>기술 글은 짧은 신호어로 논리의 방향을 바꾼다. 신호어 뒤에 글쓴이가 정말 하고 싶은 말이 오는 경우가 많다.</p>
+<table>
+<thead>
+<tr>
+<th>신호어</th>
+<th>하는 일</th>
+<th>읽는 법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>At first we assumed … / We thought …</td>
+<td>틀린 첫 생각</td>
+<td>뒤에 반전이 온다</td>
+</tr>
+<tr>
+<td>It turns out (that) … / It turned out …</td>
+<td>알고 보니</td>
+<td>진짜 원인·발견</td>
+</tr>
+<tr>
+<td>However · But · That said</td>
+<td>반대·단서</td>
+<td>앞말을 뒤집거나 제한한다</td>
+</tr>
+<tr>
+<td>Instead (of …)</td>
+<td>대신</td>
+<td>버린 안 → 고른 안</td>
+</tr>
+<tr>
+<td>As a result · Consequently</td>
+<td>그 결과</td>
+<td>숫자·효과가 온다</td>
+</tr>
+<tr>
+<td>In other words · Put simply</td>
+<td>다시 말해</td>
+<td>앞말을 쉽게 풀어 씀</td>
+</tr>
+<tr>
+<td>The catch is … · The downside is …</td>
+<td>함정은 · 단점은</td>
+<td>대가(trade-off)</td>
+</tr>
+<tr>
+<td>In our case · For us</td>
+<td>우리 경우에는</td>
+<td>일반화하지 말라는 신호</td>
+</tr>
+<tr>
+<td>might · tends to · in most cases</td>
+<td>아마 · 경향이 있다</td>
+<td>단정이 아닌 추측(hedging)</td>
+</tr>
+</tbody></table>
+<p><strong>hedging</strong>(단정 피하기)은 영어 기술 글에서 매우 흔하다. &#39;This approach might not scale beyond a few thousand users.&#39; 는 &#39;수천 명을 넘으면 안 될 수도 있다&#39; 는 추측이지 사실 선언이 아니다. 반대로 &#39;always&#39;, &#39;never&#39;, &#39;guarantees&#39; 는 강한 주장이므로 근거가 함께 있는지 본다.</p>
+<h2>숫자와 비교 표현</h2>
+<p>결과는 숫자로 말한다. 비교 표현을 정확히 읽어야 효과의 크기를 오해하지 않는다.</p>
+<table>
+<thead>
+<tr>
+<th>표현</th>
+<th>뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>reduce/cut X by 40%</td>
+<td>X 를 40% 줄였다(차이가 40%)</td>
+<td>100 → 60</td>
+</tr>
+<tr>
+<td>reduce X to 40%</td>
+<td>X 를 40% 수준으로 줄였다</td>
+<td>100 → 40</td>
+</tr>
+<tr>
+<td>from 900 ms to 150 ms</td>
+<td>900 에서 150 으로</td>
+<td>처음과 나중 값</td>
+</tr>
+<tr>
+<td>3x faster</td>
+<td>세 배 빠르다</td>
+<td>걸리는 시간이 1/3</td>
+</tr>
+<tr>
+<td>an order of magnitude</td>
+<td>열 배 정도</td>
+<td>10 ms → 1 ms 쯤</td>
+</tr>
+<tr>
+<td>roughly · about · up to</td>
+<td>대략 · 약 · 최대</td>
+<td>정확한 값이 아님</td>
+</tr>
+<tr>
+<td>p99 latency</td>
+<td>요청 99%가 이 시간 안에 끝남</td>
+<td>느린 쪽 끝을 본다</td>
+</tr>
+<tr>
+<td>at peak (hours)</td>
+<td>가장 바쁜 시간에</td>
+<td>평균이 아님</td>
+</tr>
+</tbody></table>
+<p>by 와 to 를 헷갈리면 효과를 거꾸로 읽는다. &#39;cut costs by 30%&#39; 는 30% 아낀 것이고, &#39;cut costs to 30%&#39; 는 70%를 아낀 것이다. p99 는 평균보다 느린 쪽 끝(꼬리 지연)을 보여 주어 사용자가 실제로 겪는 최악에 가깝다.</p>
+<h2>빨리 읽고 판단하기</h2>
+<pre><code class="language-mermaid">flowchart LR
+  A[제목·TL;DR] --&gt; B[소제목 훑기]
+  B --&gt; C[숫자·그림·표]
+  C --&gt; D[신호어 뒤 문장&lt;br/&gt;it turns out·however·the catch]
+  D --&gt; E[In our case·조건 확인&lt;br/&gt;내 상황에 맞나?]
+</code></pre>
+<p>기술 글을 읽고 바로 따라 하기 전에 <strong>조건</strong>을 확인한다. 트래픽 규모, 데이터 크기, 팀 상황이 다르면 같은 방법이 맞지 않는다. &#39;In our case&#39;, &#39;for read-heavy workloads&#39; 같은 말이 그 조건이다. 글쓴이가 버린 안(Alternatives)과 대가(The catch)도 함께 읽어야 판단이 공정하다.</p>
+<h2>자주 하는 실수</h2>
+<table>
+<thead>
+<tr>
+<th>잘못 읽기</th>
+<th>바른 이해</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>&#39;reduced by 40%&#39; 를 &#39;40% 로&#39; 로 읽음</td>
+<td>40% 줄었다</td>
+<td>by 는 차이, to 는 결과값</td>
+</tr>
+<tr>
+<td>&#39;It turned out&#39; 을 &#39;돌아섰다&#39; 로 읽음</td>
+<td>알고 보니</td>
+<td>발견을 알리는 숙어</td>
+</tr>
+<tr>
+<td>&#39;might&#39; 문장을 사실로 받아들임</td>
+<td>추측(hedging)</td>
+<td>근거와 조건을 확인</td>
+</tr>
+<tr>
+<td>&#39;Non-goals&#39; 를 &#39;실패한 목표&#39; 로 읽음</td>
+<td>일부러 하지 않는 것</td>
+<td>범위를 정하는 칸</td>
+</tr>
+<tr>
+<td>&#39;The catch is …&#39; 를 &#39;잡는 것은&#39; 으로 읽음</td>
+<td>함정·단점은</td>
+<td>대가를 알리는 말</td>
+</tr>
+<tr>
+<td>postmortem 을 &#39;사후 처벌&#39; 로 읽음</td>
+<td>장애 뒤 분석 보고서</td>
+<td>blameless — 사람을 탓하지 않음</td>
+</tr>
+<tr>
+<td>&#39;we&#39; 를 글쓴이 한 사람으로 읽음</td>
+<td>글쓴이의 팀·회사</td>
+<td>기술 블로그의 주어</td>
+</tr>
+</tbody></table>

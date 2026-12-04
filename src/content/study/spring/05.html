@@ -1,0 +1,98 @@
+<h2>맨 JDBC 의 번거로움과 JdbcTemplate</h2>
+<p>자바가 DB 와 이야기하는 표준은 JDBC 다. 맨 JDBC 로 한 줄을 읽으려면 연결을 얻고, <code>PreparedStatement</code> 에 값을 넣고, <code>ResultSet</code> 을 돌며 칸을 꺼내고, 끝나면 세 가지를 모두 <strong>닫아야</strong> 한다. 닫기를 빠뜨리면 연결이 풀로 돌아가지 않아 몇 시간 뒤 &quot;연결을 얻을 수 없다&quot; 장애가 난다.</p>
+<p><code>JdbcTemplate</code> 은 이 반복을 대신한다. 연결 얻기·닫기, 예외 변환, 현재 트랜잭션의 연결 쓰기(06 목차)를 맡고, 개발자는 <strong>SQL 과 행 → 객체 변환</strong>만 쓴다.</p>
+<pre><code class="language-java">@Repository
+class PostStore {
+    private final JdbcTemplate jdbc;
+    PostStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+
+    private static final RowMapper&lt;PostRow&gt; ROW = (rs, n) -&gt; new PostRow(
+        rs.getLong(&quot;id&quot;), rs.getString(&quot;title&quot;),
+        rs.getObject(&quot;category_id&quot;, Long.class),             // NULL 이면 null
+        rs.getObject(&quot;created_at&quot;, LocalDateTime.class));
+
+    List&lt;PostRow&gt; recent(int limit) {
+        return jdbc.query(&quot;SELECT id, title, category_id, created_at FROM posts ORDER BY id DESC LIMIT ?&quot;, ROW, limit);
+    }
+}
+</code></pre>
+<p><code>rs.getLong(&quot;x&quot;)</code> 는 칸이 NULL 이면 <strong>0</strong> 을 돌려준다. NULL 과 0 을 구분해야 하면 <code>rs.getObject(&quot;x&quot;, Long.class)</code> 를 쓴다.</p>
+<h2>메서드 고르기와 결과 개수 함정</h2>
+<table>
+<thead>
+<tr>
+<th>메서드</th>
+<th>돌려주는 것</th>
+<th>함정</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>query(sql, rowMapper, args…)</code></td>
+<td><code>List&lt;T&gt;</code> (0개면 빈 목록)</td>
+<td>없음 — 가장 안전</td>
+</tr>
+<tr>
+<td><code>queryForObject(sql, rowMapper, args…)</code></td>
+<td>정확히 한 행</td>
+<td>0행 <code>EmptyResultDataAccessException</code>, 2행 이상 <code>IncorrectResultSizeDataAccessException</code></td>
+</tr>
+<tr>
+<td><code>queryForObject(sql, Long.class, args…)</code></td>
+<td>한 칸 하나</td>
+<td>값이 NULL 이면 null → <code>long</code> 에 담으면 NPE</td>
+</tr>
+<tr>
+<td><code>queryForList(sql, Long.class, args…)</code></td>
+<td>한 칸짜리 목록</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>update(sql, args…)</code></td>
+<td><strong>바뀐 행 수</strong></td>
+<td>0 이면 조건이 안 맞은 것</td>
+</tr>
+<tr>
+<td><code>batchUpdate(sql, List&lt;Object[]&gt;)</code></td>
+<td>행마다 결과</td>
+<td>묶어 보내 왕복이 준다</td>
+</tr>
+</tbody></table>
+<p>&quot;있을 수도 없을 수도 있는&quot; 한 행은 <code>queryForObject</code> 로 받지 말고 <code>query(...)</code> 결과 목록의 첫 원소를 쓰거나 <code>stream().findFirst()</code> 로 <code>Optional</code> 을 만든다. <code>queryForObject</code> 는 <strong>반드시 한 행</strong> 인 <code>COUNT(*)</code> 같은 곳에 쓴다.</p>
+<p><code>SELECT SUM(amount) FROM …</code> 는 행이 없으면 0 이 아니라 <strong>NULL</strong> 을 돌려주므로 <code>int total = jdbc.queryForObject(sql, Integer.class)</code> 는 NPE 가 난다. SQL 에서 <code>COALESCE(SUM(amount), 0)</code> 으로 막는다.</p>
+<h2>값은 반드시 ? 로 — 주입과 IN 목록</h2>
+<pre><code class="language-java">jdbc.query(&quot;SELECT … WHERE nickname = &#39;&quot; + q + &quot;&#39;&quot;, ROW);     // 위험: SQL 주입
+jdbc.query(&quot;SELECT … WHERE nickname = ?&quot;, ROW, q);             // 안전
+</code></pre>
+<p>글자를 이어 붙이면 <code>q</code> 에 <code>&#39; OR &#39;1&#39;=&#39;1</code> 같은 값으로 SQL 이 바뀐다. <code>?</code> 자리표시자는 값을 SQL 문법이 아닌 <strong>데이터로만</strong> 보낸다. 다만 자리표시자는 값 자리에만 쓸 수 있어 표 이름·칸 이름·<code>ORDER BY</code> 방향은 허용 목록에서 골라 붙인다(03 목차). <code>LIKE</code> 검색은 값 안의 <code>%</code>·<code>_</code> 를 이스케이프하지 않으면 <code>%</code> 하나로 전체를 훑게 된다.</p>
+<p><code>IN (?)</code> 에 목록 하나를 넣을 수는 없다. 개수만큼 <code>?</code> 를 만들거나 <code>NamedParameterJdbcTemplate</code> 을 쓴다.</p>
+<pre><code class="language-java">var named = new NamedParameterJdbcTemplate(jdbc);
+named.query(&quot;SELECT … FROM posts WHERE id IN (:ids)&quot;, Map.of(&quot;ids&quot;, ids), ROW);   // :ids 가 ?,?,? 로 펼쳐짐
+</code></pre>
+<p>목록이 비어 있으면 <code>IN ()</code> 이 문법 오류가 되므로 빈 목록은 쿼리 전에 걸러 빈 결과를 돌려준다. 글 쓴 때(2026) 기준 Spring 6.1 부터는 <code>JdbcClient</code> 도 있다: <code>jdbc.sql(&quot;SELECT … WHERE id = :id&quot;).param(&quot;id&quot;, id).query(PostRow.class).optional()</code> 처럼 이어 쓰고, 레코드 칸 이름으로 행을 묶어 준다.</p>
+<h2>update 의 행 수로 동시성 지키기</h2>
+<p><code>update</code> 가 돌려주는 바뀐 행 수는 <strong>조건부 갱신의 성공 여부</strong>다. 잔액 차감을 &quot;읽고 → 자바에서 빼고 → 쓰기&quot; 로 하면 두 요청이 같은 잔액을 읽어 한 번만 빠진다(갱신 손실). 조건을 넣은 한 문장으로 하면 DB 가 원자적으로 처리한다.</p>
+<pre><code class="language-java">int changed = jdbc.update(
+    &quot;UPDATE members SET cash = cash - ? WHERE id = ? AND cash &gt;= ?&quot;, price, memberId, price);
+if (changed == 0) throw new ApiException(409, &quot;CASH_SHORT&quot;);   // 모자람 — 아무것도 안 바뀜
+</code></pre>
+<p>같은 방법으로 버전 칸 낙관적 잠금(<code>UPDATE … SET body = ?, version = version + 1 WHERE id = ? AND version = ?</code> 가 0 이면 다른 사람이 먼저 고침), 조회수 <code>+1</code>, &quot;한 번만 받기&quot; 를 처리한다. MariaDB 의 <code>INSERT … ON DUPLICATE KEY UPDATE</code> 는 있으면 고치고 없으면 넣는 <strong>upsert</strong> 를 한 문장으로 하고, <code>INSERT IGNORE</code> 는 UNIQUE 에 걸리면 조용히 건너뛴다(행 수 0). <code>INSERT IGNORE</code> 는 다른 오류(값 잘림 등)까지 경고로 바꿔 삼킬 수 있으니 중복만 걸러야 하는 곳에만 쓴다.</p>
+<h2>새 id 받기·묶어 넣기·많이 읽기</h2>
+<p>자동 증가 id 는 <code>KeyHolder</code> 로 받는다.</p>
+<pre><code class="language-java">KeyHolder key = new GeneratedKeyHolder();
+jdbc.update(con -&gt; {
+    PreparedStatement ps = con.prepareStatement(&quot;INSERT INTO posts(title, body) VALUES (?, ?)&quot;, Statement.RETURN_GENERATED_KEYS);
+    ps.setString(1, title); ps.setString(2, body);
+    return ps;
+}, key);
+long id = key.getKey().longValue();
+</code></pre>
+<p>여러 줄을 넣을 때 <code>update</code> 를 반복하면 줄마다 DB 왕복이 생긴다. <code>batchUpdate</code> 는 묶어 보내고, 드라이버 옵션(MySQL 드라이버의 <code>rewriteBatchedStatements</code>, MariaDB 드라이버의 bulk 전송 등 — 이름은 드라이버·버전마다 다르다)에 따라 더 줄일 수도 있다. 수만 줄을 읽을 때 <code>query</code> 는 결과를 <strong>모두 메모리 목록에</strong> 담으므로, 콜백(<code>RowCallbackHandler</code>)으로 한 줄씩 처리하거나 <code>LIMIT</code> 과 마지막 id 로 잘라 읽는다(키셋 페이지: <code>WHERE id &gt; ? ORDER BY id LIMIT 1000</code>). <code>OFFSET 100000</code> 은 앞의 십만 줄을 읽고 버리므로 뒤로 갈수록 느려진다.</p>
+<h2>연결 풀 — HikariCP</h2>
+<p>Spring Boot 의 기본 풀은 HikariCP 다. 연결을 미리 열어 두고 빌려준다. 기본 최대 크기는 10 개다(글 쓴 때 기준). 풀이 다 빌려 나가면 다음 요청은 <code>connectionTimeout</code>(기본 30초) 동안 기다리다 실패한다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  R1[요청 1] --&gt; P[(풀 10개)]
+  R2[요청 2] --&gt; P
+  RN[요청 11] -.기다림.-&gt; P
+  P --&gt; DB[(MariaDB)]
+</code></pre>
+<p>풀이 마르는 흔한 원인은 <strong>트랜잭션 안에서 느린 일</strong>을 하는 것이다. 외부 API 호출·파일 쓰기를 <code>@Transactional</code> 메서드 안에서 하면 그동안 연결을 쥐고 있다. 풀을 무작정 키우면 DB 쪽 연결 한도와 메모리를 먹으므로, 먼저 연결을 쥐는 시간을 줄인다. 반납되지 않은 연결은 <code>leakDetectionThreshold</code> 로 경고를 받아 찾을 수 있다.</p>

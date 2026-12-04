@@ -1,0 +1,111 @@
+<h2>DNS 가 푸는 문제</h2>
+<p>사람은 <code>www.example.com</code> 을 기억하지만 패킷에는 IP 주소가 필요하다. DNS(Domain Name System)는 이름을 주소로 바꾸는 <strong>전 세계에 흩어진 분산 데이터베이스</strong>다. 한 곳에 모든 이름을 두면 그 서버가 죽거나 느려지는 순간 인터넷 전체가 멈추므로, 이름 공간을 <strong>계층적으로 나누고 각 조각의 관리 권한을 위임</strong>하는 구조로 만들었다.</p>
+<p>도메인 이름은 오른쪽에서 왼쪽으로 읽는다. <code>www.example.com.</code> 의 맨 끝 점은 <strong>루트</strong>, <code>com</code> 은 <strong>최상위 도메인(TLD)</strong>, <code>example</code> 은 등록자가 받은 <strong>2단계 도메인</strong>, <code>www</code> 는 그 안의 호스트(또는 하위 도메인)다. 각 단계는 그 아래를 누가 관리하는지만 알면 된다. 루트는 <code>com</code> 서버가 어디인지, <code>com</code> 서버는 <code>example.com</code> 서버가 어디인지, <code>example.com</code> 서버만이 <code>www</code> 의 실제 주소를 안다.</p>
+<h2>조회가 흘러가는 길</h2>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant B as 브라우저
+  participant R as 리졸버 (ISP·8.8.8.8)
+  participant Root as 루트 서버
+  participant TLD as .com 서버
+  participant Auth as example.com 권한 서버
+  B-&gt;&gt;R: www.example.com A?
+  R-&gt;&gt;Root: www.example.com A?
+  Root--&gt;&gt;R: .com 은 저쪽 (NS 참조)
+  R-&gt;&gt;TLD: www.example.com A?
+  TLD--&gt;&gt;R: example.com 은 저쪽 (NS 참조)
+  R-&gt;&gt;Auth: www.example.com A?
+  Auth--&gt;&gt;R: 93.184.216.34 (TTL 3600)
+  R--&gt;&gt;B: 93.184.216.34
+</code></pre>
+<ul>
+<li><strong>스텁 리졸버</strong>: 운영체제 안의 작은 클라이언트. 설정된 리졸버(DHCP 로 받은 ISP 서버나 8.8.8.8·1.1.1.1)에 &quot;답을 끝까지 찾아 달라&quot;고 <strong>재귀 질의</strong>를 보낸다.</li>
+<li><strong>재귀 리졸버</strong>(캐싱 서버): 답을 모르면 루트부터 차례로 <strong>반복 질의</strong>한다. 각 서버는 답 또는 &quot;저쪽에 물어라&quot;는 참조만 돌려준다. 받은 답은 TTL 동안 캐시한다.</li>
+<li><strong>권한(authoritative) 서버</strong>: 그 존(zone)의 원본 데이터를 가진 서버. 여기서 온 답만 &quot;권한 있는 응답&quot;이다.</li>
+</ul>
+<p>실제로는 캐시 덕분에 루트까지 가는 일이 드물다. 리졸버는 <code>.com</code> 서버 주소를 이미 알고 있고, <code>example.com</code> 의 NS 도 최근에 봤을 가능성이 높다. 루트 서버는 13개 이름(a~m.root-servers.net)이지만 <strong>애니캐스트</strong>로 전 세계 천 곳이 넘는 서버가 같은 주소를 광고해 가장 가까운 곳이 응답한다.</p>
+<h2>레코드 종류</h2>
+<p>존 파일 한 줄이 <strong>자원 레코드</strong>(RR)다. <code>이름 TTL 클래스 타입 값</code> 꼴이며 클래스는 거의 항상 IN(인터넷)이다.</p>
+<table>
+<thead>
+<tr>
+<th>타입</th>
+<th>값</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>IPv4 주소</td>
+<td>이름 → IPv4</td>
+</tr>
+<tr>
+<td>AAAA</td>
+<td>IPv6 주소</td>
+<td>이름 → IPv6</td>
+</tr>
+<tr>
+<td>CNAME</td>
+<td>다른 이름</td>
+<td>별칭. <code>www</code> → <code>example.com</code> 처럼 한 곳만 고치면 되게</td>
+</tr>
+<tr>
+<td>NS</td>
+<td>네임서버 이름</td>
+<td>이 존(또는 하위 존)을 담당하는 서버 — 위임의 핵심</td>
+</tr>
+<tr>
+<td>MX</td>
+<td>우선순위 + 메일 서버 이름</td>
+<td>이 도메인 앞으로 온 메일을 받을 서버</td>
+</tr>
+<tr>
+<td>TXT</td>
+<td>임의 문자열</td>
+<td>SPF·DKIM·DMARC(메일 인증), 도메인 소유 확인</td>
+</tr>
+<tr>
+<td>SOA</td>
+<td>주 서버·관리자·일련번호·갱신 주기</td>
+<td>존의 시작. 보조 서버가 일련번호로 변경을 감지</td>
+</tr>
+<tr>
+<td>PTR</td>
+<td>이름</td>
+<td>역방향 조회(IP → 이름). <code>34.216.184.93.in-addr.arpa</code></td>
+</tr>
+<tr>
+<td>SRV</td>
+<td>우선순위·가중치·포트·대상</td>
+<td>서비스 위치(<code>_sip._tcp.example.com</code>)</td>
+</tr>
+<tr>
+<td>CAA</td>
+<td>인증 기관 이름</td>
+<td>이 도메인에 인증서를 발급해도 되는 CA 제한</td>
+</tr>
+</tbody></table>
+<p>CNAME 에는 규칙이 있다. <strong>같은 이름에 CNAME 과 다른 레코드를 함께 둘 수 없다.</strong> 그래서 존의 꼭대기(<code>example.com</code> 자체)는 SOA·NS 가 있어 CNAME 을 걸 수 없고, CDN 을 루트 도메인에 붙일 때 ALIAS/ANAME 같은 사업자별 확장이나 A 레코드 직접 지정을 쓴다. MX 와 NS 의 값은 반드시 A/AAAA 가 있는 이름이어야지 CNAME 이면 안 된다.</p>
+<h2>TTL 과 캐시 — 변경이 늦게 퍼지는 이유</h2>
+<p>레코드마다 붙은 <strong>TTL</strong>(초)은 &quot;이 답을 이만큼 캐시해도 된다&quot;는 뜻이다. TTL 3600 이면 리졸버는 한 시간 동안 권한 서버에 다시 묻지 않는다. 서버를 옮기면서 A 레코드를 바꿔도 전 세계 리졸버가 <strong>옛 값을 TTL 이 끝날 때까지</strong> 돌려주므로 사용자마다 새 서버·옛 서버가 섞여 보인다. 이것이 &quot;DNS 전파에 시간이 걸린다&quot;의 실체다 — 밀어내는 전파가 아니라 캐시 만료다.</p>
+<p>이사가 예정되어 있으면 <strong>며칠 전에 TTL 을 300 정도로 줄여 두고</strong>, 바꾼 뒤 안정되면 다시 늘린다. TTL 이 짧으면 변경이 빨리 퍼지지만 질의가 늘어 권한 서버 부하와 조회 지연이 커진다. 브라우저·OS 도 자체 캐시를 가지므로 <code>ipconfig /flushdns</code>, 브라우저의 DNS 캐시 비우기가 필요할 때가 있다.</p>
+<p>&quot;그런 이름 없음&quot;(NXDOMAIN) 응답도 SOA 의 값에 따라 캐시된다(<strong>부정 캐시</strong>). 레코드를 만들기 전에 먼저 조회해 본 사람은 한동안 계속 없다고 보게 된다.</p>
+<h2>운영에서 만나는 것들</h2>
+<p><strong>존 위임</strong>: 도메인을 사면 등록 기관을 통해 TLD 서버에 &quot;이 도메인의 NS 는 ns1.dnshost.com&quot; 이 기록된다. 이 <strong>NS 레코드가 부모와 자식 양쪽에 있어야</strong> 위임이 성립한다. 네임서버를 바꿀 때 등록 기관 쪽(부모)만 바꾸고 새 호스팅(자식)에 존을 안 만들면 이름이 사라진다.</p>
+<p><strong>주·보조 서버</strong>: 권한 서버는 최소 두 대를 둔다. 주(primary) 서버에서 고치면 보조(secondary)가 SOA 일련번호를 비교해 <strong>존 전송</strong>(AXFR/IXFR, TCP 53)으로 복제한다. 그래서 존을 고칠 때는 <strong>일련번호를 반드시 올려야</strong> 보조가 변경을 안다.</p>
+<p><strong>전송 프로토콜</strong>: 질의는 UDP 53 이 기본이다. 응답이 512바이트(EDNS 쓰면 보통 1232~4096)를 넘으면 TC(truncated) 비트를 켜 돌려주고 클라이언트가 TCP 로 다시 묻는다. 존 전송은 처음부터 TCP 다.</p>
+<p><strong>진단</strong>:</p>
+<pre><code>$ dig www.example.com A +short
+93.184.216.34
+
+$ dig example.com NS +short
+a.iana-servers.net.
+b.iana-servers.net.
+
+$ dig @1.1.1.1 example.com MX        (특정 리졸버에 직접)
+$ dig +trace www.example.com         (루트부터 위임을 따라감)
+$ dig -x 93.184.216.34               (역방향 PTR)
+</code></pre>
+<p><code>+trace</code> 는 캐시를 건너뛰고 위임 사슬을 그대로 보여 주므로 &quot;등록 기관에는 바꿨는데 왜 안 바뀌지&quot;를 가릴 때 유용하다. 응답 헤더의 <code>status: NXDOMAIN</code>(이름 없음)·<code>SERVFAIL</code>(권한 서버 응답 실패·DNSSEC 검증 실패)·<code>REFUSED</code>(그 서버가 이 질의를 거부, 재귀 꺼진 권한 서버에 재귀 질의한 경우) 도 함께 읽는다.</p>
+<h2>보안 — 캐시 포이즈닝과 DNSSEC, 암호화</h2>
+<p>DNS 응답은 기본적으로 <strong>인증이 없다</strong>. 질의 ID(16비트)와 출발지 포트만 맞으면 리졸버는 먼저 도착한 답을 믿는다. 공격자가 리졸버의 질의를 보고(또는 추측해서) 가짜 응답을 먼저 밀어 넣으면 그 캐시가 오염되고, TTL 동안 모든 사용자가 가짜 주소로 간다 — <strong>캐시 포이즈닝</strong>이다. 리졸버는 출발지 포트를 무작위로 골라 추측을 어렵게 하고, 자기가 묻지 않은 추가 정보(bailiwick 밖)는 버린다.</p>
+<p>근본 대책은 <strong>DNSSEC</strong> 다. 존 소유자가 레코드에 <strong>전자 서명</strong>(RRSIG)을 붙이고, 공개키(DNSKEY)의 해시(DS)를 부모 존에 등록해 루트까지 신뢰 사슬을 만든다. 검증하는 리졸버는 서명이 틀리면 SERVFAIL 을 돌려준다. DNSSEC 은 <strong>위조를 막지만 내용을 감추지는 않는다</strong>. 질의 내용을 ISP·공격자가 엿보거나 바꾸지 못하게 하려면 리졸버까지의 구간을 암호화하는 <strong>DoT</strong>(TLS 위, 853)·<strong>DoH</strong>(HTTPS 위, 443)를 쓴다. 브라우저가 DoH 를 기본으로 켜면서 &quot;회사 DNS 필터가 안 먹는다&quot; 같은 운영 이슈도 생겼다.</p>

@@ -1,0 +1,138 @@
+<h2>문법을 적는 법 — BNF 와 EBNF</h2>
+<p>파서는 토큰의 줄이 언어의 <strong>문법</strong>(grammar)에 맞는지 보고, 맞으면 구조를 세운다. 문법은 &quot;무엇은 무엇으로 이루어진다&quot;는 규칙(생성 규칙, production)의 모음이고, 흔히 BNF 나 그것을 줄여 쓰는 EBNF 로 적는다.</p>
+<pre><code class="language-text">program   = statement* EOF ;
+statement = &quot;let&quot; IDENT &quot;=&quot; expr &quot;;&quot;
+          | &quot;print&quot; expr &quot;;&quot; ;
+expr      = term ( (&quot;+&quot; | &quot;-&quot;) term )* ;
+term      = factor ( (&quot;*&quot; | &quot;/&quot;) factor )* ;
+factor    = NUMBER | IDENT | &quot;(&quot; expr &quot;)&quot; | &quot;-&quot; factor ;
+</code></pre>
+<p><code>*</code> 는 0번 이상 반복, <code>|</code> 는 또는, 따옴표 안은 그 글자의 토큰이다. <code>NUMBER</code>·<code>IDENT</code> 처럼 더 쪼개지지 않는 것을 <strong>단말 기호</strong>(terminal, 곧 토큰), <code>expr</code>·<code>term</code> 처럼 규칙으로 풀리는 것을 <strong>비단말 기호</strong>(nonterminal)라 한다. 이런 문법을 <strong>문맥 자유 문법</strong>(context-free grammar)이라 부르며, 렉서의 정규 표현식과 달리 괄호처럼 <strong>중첩되는 구조</strong>를 적을 수 있다.</p>
+<p>문법에서 시작 기호(<code>program</code>)부터 규칙을 하나씩 적용해 토큰 줄을 만들어 내는 과정을 <strong>유도</strong>(derivation)라 하고, 그 과정을 나무로 그린 것이 <strong>파스 트리</strong>(parse tree)다.</p>
+<h2>모호함과 우선순위·결합성</h2>
+<p>같은 토큰 줄에 파스 트리가 둘 이상 나오는 문법을 <strong>모호하다</strong>(ambiguous)고 한다. 다음 문법이 대표적이다.</p>
+<pre><code class="language-text">expr = expr &quot;+&quot; expr | expr &quot;*&quot; expr | NUMBER ;
+</code></pre>
+<p>이 문법으로 <code>1 + 2 * 3</code> 은 <code>(1 + 2) * 3</code> 으로도, <code>1 + (2 * 3)</code> 으로도 읽힌다. 뜻이 달라지므로 언어는 하나로 정해야 한다. 두 가지 규칙으로 정한다.</p>
+<table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>우선순위</td>
+<td>어느 연산자가 먼저 묶이나</td>
+<td><code>*</code> 가 <code>+</code> 보다 높다: <code>1 + 2 * 3</code> = <code>1 + (2 * 3)</code></td>
+</tr>
+<tr>
+<td>결합성</td>
+<td>같은 우선순위끼리 어느 쪽부터 묶이나</td>
+<td><code>-</code> 는 왼쪽 결합: <code>8 - 3 - 2</code> = <code>(8 - 3) - 2</code> = 3</td>
+</tr>
+</tbody></table>
+<p>거듭제곱 <code>**</code> 이나 대입 <code>=</code> 은 <strong>오른쪽 결합</strong>이다. <code>2 ** 3 ** 2</code> 는 <code>2 ** (3 ** 2)</code> = 512 이고, <code>a = b = 0</code> 은 <code>a = (b = 0)</code> 이다.</p>
+<p>앞 절의 문법은 이 두 규칙을 <strong>층</strong>으로 표현한다. 낮은 우선순위(<code>+ -</code>)를 위층 <code>expr</code> 에, 높은 우선순위(<code>* /</code>)를 아래층 <code>term</code> 에 두면, 아래층이 먼저(더 깊게) 묶인다. 반복 <code>( &quot;+&quot; term )*</code> 을 왼쪽부터 쌓아 가면 왼쪽 결합이 된다.</p>
+<p>또 하나의 유명한 모호함은 <strong>매달린 else</strong>(dangling else)다. <code>if a if b x else y</code> 에서 <code>else</code> 가 어느 <code>if</code> 짝인지 정해야 한다. 거의 모든 언어는 &quot;가장 가까운 if&quot; 로 정하고, 헷갈리지 않게 중괄호를 쓰도록 권한다.</p>
+<h2>재귀 하강 파서</h2>
+<p>문법 규칙 하나를 함수 하나로 옮기면 <strong>재귀 하강 파서</strong>(recursive descent parser)가 된다. 위 문법을 TypeScript 로 옮기면 다음과 같다.</p>
+<pre><code class="language-ts">class Parser {
+  private pos = 0;
+  constructor(private toks: Token[]) {}
+
+  private peek() { return this.toks[this.pos]; }
+  private eat(kind: Kind): Token {
+    const t = this.peek();
+    if (t.kind !== kind) throw new SyntaxError(`${t.start}: &#39;${kind}&#39; 가 와야 하는데 &#39;${t.text}&#39;`);
+    this.pos++;
+    return t;
+  }
+
+  expr(): Expr {                                    // expr = term ((&quot;+&quot;|&quot;-&quot;) term)*
+    let left = this.term();
+    while (this.peek().kind === &#39;+&#39; || this.peek().kind === &#39;-&#39;) {
+      const op = this.eat(this.peek().kind).kind;
+      const right = this.term();
+      left = { type: &#39;bin&#39;, op, left, right };      // 왼쪽에 계속 쌓아 왼쪽 결합
+    }
+    return left;
+  }
+
+  term(): Expr { /* expr 과 같은 모양, &#39;*&#39; &#39;/&#39; 와 factor */ }
+
+  factor(): Expr {
+    const t = this.peek();
+    if (t.kind === &#39;num&#39;) { this.pos++; return { type: &#39;num&#39;, value: Number(t.text) }; }
+    if (t.kind === &#39;ident&#39;) { this.pos++; return { type: &#39;var&#39;, name: t.text }; }
+    if (t.kind === &#39;(&#39;) { this.pos++; const e = this.expr(); this.eat(&#39;)&#39;); return e; }
+    if (t.kind === &#39;-&#39;) { this.pos++; return { type: &#39;neg&#39;, operand: this.factor() }; }
+    throw new SyntaxError(`${t.start}: 값이 와야 하는데 &#39;${t.text}&#39;`);
+  }
+}
+</code></pre>
+<p><code>factor</code> 가 <code>(</code> 를 보면 다시 <code>expr</code> 을 부르는 것이 &#39;재귀&#39;이고, 위에서 아래로(<code>expr</code> → <code>term</code> → <code>factor</code>) 내려가며 트리를 세우는 것이 &#39;하강&#39;이다. 다음 토큰 하나(<code>peek</code>)만 보고 어느 갈래로 갈지 정할 수 있는 문법을 <strong>LL(1)</strong> 문법이라 한다. 재귀 하강은 이해하기 쉽고, 오류 메시지를 원하는 대로 낼 수 있고, 성능도 좋아서 TypeScript·V8·javac·Go·Rust 컴파일러가 모두 손으로 쓴 재귀 하강 파서를 쓴다(글 쓴 때 기준).</p>
+<p>재귀 하강에는 함정이 하나 있다. <code>expr = expr &quot;+&quot; term</code> 처럼 규칙이 <strong>자기 자신으로 시작</strong>하면(왼쪽 재귀), 함수 <code>expr</code> 가 토큰을 하나도 먹지 않고 다시 <code>expr</code> 를 불러 무한 재귀에 빠진다. 그래서 왼쪽 재귀는 <code>expr = term (&quot;+&quot; term)*</code> 처럼 반복으로 바꿔 쓴다.</p>
+<h2>우선순위 오르기 — 프랫 파싱</h2>
+<p>연산자가 많으면 층마다 함수를 하나씩 만드는 일이 번거롭다. <strong>프랫 파싱</strong>(Pratt parsing, 우선순위 오르기)은 연산자마다 &#39;묶는 힘&#39;(binding power) 숫자를 주고 함수 하나로 처리한다.</p>
+<pre><code class="language-ts">const BP: Record&lt;string, number&gt; = { &#39;+&#39;: 10, &#39;-&#39;: 10, &#39;*&#39;: 20, &#39;/&#39;: 20 };
+
+parseExpr(minBp = 0): Expr {
+  let left = this.factor();
+  while (true) {
+    const op = this.peek().kind;
+    const bp = BP[op];
+    if (bp === undefined || bp &lt;= minBp) break;   // 더 약한 연산자면 위로 돌려보냄
+    this.pos++;
+    const right = this.parseExpr(bp);             // 오른쪽은 더 센 것만 묶어 옴
+    left = { type: &#39;bin&#39;, op, left, right };
+  }
+  return left;
+}
+</code></pre>
+<p><code>bp &lt;= minBp</code> 에서 멈추면 같은 힘의 연산자는 왼쪽 결합이 되고, 오른쪽 결합 연산자는 <code>parseExpr(bp - 1)</code> 로 한 단계 약하게 넘기면 된다. 새 연산자를 넣을 때 표에 한 줄만 더하면 되어, 많은 손 파서가 식 부분에 이 방식을 쓴다.</p>
+<h2>하향식과 상향식, 파서 생성기</h2>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>하향식(LL)</th>
+<th>상향식(LR)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>방향</td>
+<td>시작 기호에서 내려가며 예측</td>
+<td>토큰을 쌓다가 규칙 모양이 되면 줄임</td>
+</tr>
+<tr>
+<td>대표</td>
+<td>재귀 하강, ANTLR</td>
+<td>yacc·bison 의 LALR</td>
+</tr>
+<tr>
+<td>왼쪽 재귀</td>
+<td>못 씀(바꿔 써야 함)</td>
+<td>그대로 씀</td>
+</tr>
+<tr>
+<td>만들기</td>
+<td>손으로 쓰기 쉬움</td>
+<td>표가 커서 생성기로 만듦</td>
+</tr>
+</tbody></table>
+<p>상향식 파서는 토큰을 스택에 <strong>옮기고</strong>(shift), 스택 꼭대기가 어떤 규칙의 오른쪽과 같아지면 왼쪽 기호로 <strong>줄인다</strong>(reduce). 이 결정을 미리 계산한 표로 내린다. 다룰 수 있는 문법이 넓지만 손으로 쓰기 어려워 <strong>파서 생성기</strong>(yacc·bison)가 문법 파일에서 표를 만든다. 생성기는 문법 충돌(shift/reduce 충돌 등)을 알려 주는 장점이 있고, 손 파서는 오류 메시지와 복구를 세밀하게 다룰 수 있는 장점이 있다. SQL·설정 파일 같은 작은 언어에는 생성기나 파서 조합 라이브러리를 쓰는 일도 많다.</p>
+<h2>오류 복구</h2>
+<p>컴파일러는 첫 구문 오류에서 멈추지 않고 가능한 한 많은 오류를 알려 주는 것이 좋다. 흔한 방법은 <strong>공황 모드</strong>(panic mode)다. 오류가 나면 <code>;</code> 나 <code>}</code> 처럼 문장 경계가 되는 <strong>동기화 토큰</strong>이 나올 때까지 토큰을 버리고, 그다음 문장부터 다시 파싱한다.</p>
+<pre><code class="language-ts">statement(): Stmt | null {
+  try { return this.parseStatement(); }
+  catch (e) {
+    this.errors.push(e as SyntaxError);
+    while (![&#39;eof&#39;, &#39;;&#39;].includes(this.peek().kind)) this.pos++;   // 동기화
+    if (this.peek().kind === &#39;;&#39;) this.pos++;
+    return null;
+  }
+}
+</code></pre>
+<p>TypeScript 파서는 여기서 더 나아가 빠진 토큰을 &#39;없는 노드&#39;로 채운 트리를 만들어, 편집기가 오류가 있는 파일에서도 자동 완성과 이름 찾기를 계속할 수 있게 한다. 하나의 실수로 생긴 연쇄 오류(cascading errors)를 줄이는 것도 오류 복구의 중요한 목표다.</p>

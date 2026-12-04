@@ -1,0 +1,212 @@
+<h2>나누고, 계산하고, 합친다</h2>
+<p>&quot;도구별 사용 횟수&quot;, &quot;캐릭터별 평균 경험치&quot;, &quot;달별 지출 합계&quot;처럼 대부분의 분석 질문은 <strong>그룹마다 하나의 숫자</strong>를 묻는다. pandas 의 <code>groupby</code> 는 이 일을 세 단계로 한다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[전체 표] --&gt; B[나누기: 같은 tool 끼리]
+  B --&gt; C1[메모 행들 → 합계]
+  B --&gt; C2[달력 행들 → 합계]
+  C1 --&gt; D[합치기: tool 마다 한 줄]
+  C2 --&gt; D
+</code></pre>
+<p>이 목차에서는 가상의 도구 사용 기록을 쓴다(sec = 머문 초, 빈칸은 기록 실패).</p>
+<table>
+<thead>
+<tr>
+<th>(인덱스)</th>
+<th>date</th>
+<th>user</th>
+<th>tool</th>
+<th>sec</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>10-01</td>
+<td>a</td>
+<td>메모</td>
+<td>120</td>
+</tr>
+<tr>
+<td>1</td>
+<td>10-01</td>
+<td>b</td>
+<td>메모</td>
+<td>60</td>
+</tr>
+<tr>
+<td>2</td>
+<td>10-01</td>
+<td>a</td>
+<td>달력</td>
+<td>30</td>
+</tr>
+<tr>
+<td>3</td>
+<td>10-02</td>
+<td>a</td>
+<td>메모</td>
+<td>200</td>
+</tr>
+<tr>
+<td>4</td>
+<td>10-02</td>
+<td>c</td>
+<td>메모</td>
+<td>40</td>
+</tr>
+<tr>
+<td>5</td>
+<td>10-02</td>
+<td>c</td>
+<td>달력</td>
+<td>80</td>
+</tr>
+<tr>
+<td>6</td>
+<td>10-02</td>
+<td>b</td>
+<td>달력</td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td>10-03</td>
+<td>a</td>
+<td>메모</td>
+<td>100</td>
+</tr>
+</tbody></table>
+<pre><code class="language-python">use.groupby(&quot;tool&quot;)[&quot;sec&quot;].sum()      # 달력 110, 메모 520
+use.groupby(&quot;tool&quot;)[&quot;sec&quot;].mean()     # 달력 55, 메모 104
+</code></pre>
+<h2>무엇을 세는지 구분한다</h2>
+<p>그룹마다 &#39;개수&#39;를 세는 방법이 셋이다. 질문에 맞는 것을 고른다.</p>
+<table>
+<thead>
+<tr>
+<th>코드</th>
+<th>세는 것</th>
+<th>달력</th>
+<th>메모</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>groupby(&quot;tool&quot;).size()</code></td>
+<td>행 수(빈칸 포함)</td>
+<td>3</td>
+<td>5</td>
+</tr>
+<tr>
+<td><code>groupby(&quot;tool&quot;)[&quot;sec&quot;].count()</code></td>
+<td>그 칸이 빠지지 않은 행 수</td>
+<td>2</td>
+<td>5</td>
+</tr>
+<tr>
+<td><code>groupby(&quot;tool&quot;)[&quot;user&quot;].nunique()</code></td>
+<td>서로 다른 사용자 수</td>
+<td>3</td>
+<td>3</td>
+</tr>
+</tbody></table>
+<p>&quot;달력은 몇 번 쓰였나?&quot;는 <code>size</code>(3), &quot;달력 사용자는 몇 명인가?&quot;는 <code>nunique</code>(3), &quot;머문 시간이 기록된 사용은 몇 번인가?&quot;는 <code>count</code>(2) 다. 셋을 섞어 쓰면 숫자가 조용히 틀린다.</p>
+<p>여러 값을 한 번에 구할 때는 <code>agg</code> 를 쓴다. 결과 칸에 이름을 붙이는 방식(named aggregation)이 읽기 좋다.</p>
+<pre><code class="language-python">use.groupby(&quot;tool&quot;).agg(
+    uses=(&quot;user&quot;, &quot;size&quot;),
+    users=(&quot;user&quot;, &quot;nunique&quot;),
+    avg_sec=(&quot;sec&quot;, &quot;mean&quot;),
+)
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>tool</th>
+<th>uses</th>
+<th>users</th>
+<th>avg_sec</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>달력</td>
+<td>3</td>
+<td>3</td>
+<td>55.0</td>
+</tr>
+<tr>
+<td>메모</td>
+<td>5</td>
+<td>3</td>
+<td>104.0</td>
+</tr>
+</tbody></table>
+<p><code>groupby([&quot;date&quot;, &quot;tool&quot;])</code> 처럼 칸 여러 개로 묶으면 조합마다 한 줄이 생긴다. 결과는 그룹 칸이 인덱스로 가므로, 다시 보통 칸으로 쓰려면 <code>reset_index()</code> 를 붙이거나 <code>groupby(..., as_index=False)</code> 로 묶는다.</p>
+<h2>그룹 값을 원래 행에 붙이기: transform</h2>
+<p><code>agg</code> 는 그룹마다 한 줄로 줄이지만, <code>transform</code> 은 그룹 결과를 <strong>원래 행 수 그대로</strong> 돌려준다. &quot;각 사용이 그 도구 평균보다 긴가?&quot;, &quot;각 사용이 그 사람 전체 시간의 몇 %인가?&quot; 같은 질문에 쓴다.</p>
+<pre><code class="language-python">use[&quot;tool_avg&quot;] = use.groupby(&quot;tool&quot;)[&quot;sec&quot;].transform(&quot;mean&quot;)
+use[&quot;share&quot;] = use[&quot;sec&quot;] / use.groupby(&quot;user&quot;)[&quot;sec&quot;].transform(&quot;sum&quot;)
+</code></pre>
+<p>첫 줄은 메모 행마다 104, 달력 행마다 55 를 붙인다. 둘째 줄에서 a 의 합은 450 이므로 0번 행(120초)의 share 는 약 0.267 이다.</p>
+<p>그룹 전체를 조건으로 거르려면 <code>filter</code> 를 쓴다. <code>use.groupby(&quot;user&quot;).filter(lambda d: len(d) &gt;= 3)</code> 은 기록이 3번 이상인 사용자(a)의 행만 남긴다.</p>
+<h2>피벗 표와 교차표</h2>
+<p>두 기준으로 묶은 결과는 길게 늘어놓기보다 <strong>가로·세로 표</strong>로 펼치면 읽기 쉽다.</p>
+<pre><code class="language-python">use.pivot_table(index=&quot;date&quot;, columns=&quot;tool&quot;, values=&quot;sec&quot;,
+                aggfunc=&quot;sum&quot;, fill_value=0)
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>date</th>
+<th>달력</th>
+<th>메모</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>10-01</td>
+<td>30</td>
+<td>180</td>
+</tr>
+<tr>
+<td>10-02</td>
+<td>80</td>
+<td>240</td>
+</tr>
+<tr>
+<td>10-03</td>
+<td>0</td>
+<td>100</td>
+</tr>
+</tbody></table>
+<ul>
+<li><code>index</code> 는 세로(행), <code>columns</code> 는 가로(칸), <code>values</code> 는 계산할 칸, <code>aggfunc</code> 는 계산 방법이다.</li>
+<li>조합이 없는 칸(10-03 의 달력)은 빈칸이 된다. <code>fill_value=0</code> 으로 0 을 넣을 수 있지만, &#39;기록 없음&#39;과 &#39;0&#39; 이 같은 뜻일 때만 그렇게 한다.</li>
+<li><code>margins=True</code> 를 주면 행·칸별 합계(All)가 붙는다.</li>
+</ul>
+<p>두 범주의 <strong>개수</strong>만 볼 때는 <code>pd.crosstab(use[&quot;user&quot;], use[&quot;tool&quot;])</code> 이 짧다. <code>normalize=&quot;index&quot;</code> 를 주면 행마다 비율로 바뀐다(a 는 달력 0.25, 메모 0.75).</p>
+<h2>평균의 평균을 조심한다</h2>
+<p>그룹마다 평균을 낸 뒤 그 평균들을 다시 평균 내면, 그룹 크기가 다를 때 전체 평균과 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>날</th>
+<th>사냥 시간</th>
+<th>경험치</th>
+<th>그날 시간당</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>토</td>
+<td>5시간</td>
+<td>1500</td>
+<td>300</td>
+</tr>
+<tr>
+<td>일</td>
+<td>1시간</td>
+<td>100</td>
+<td>100</td>
+</tr>
+</tbody></table>
+<p>시간당 경험치의 날별 평균의 평균은 (300 + 100) ÷ 2 = 200 이지만, 실제 전체는 1600 ÷ 6 ≈ 266.7 이다. 오래 사냥한 날이 더 큰 몫을 가져야 하기 때문이다. 비율 지표는 <strong>분자 합 ÷ 분모 합</strong>으로 다시 계산한다.</p>
+<pre><code class="language-python">day = hunt.groupby(&quot;day&quot;)[[&quot;exp&quot;, &quot;hours&quot;]].sum()
+overall = day[&quot;exp&quot;].sum() / day[&quot;hours&quot;].sum()     # 266.7
+</code></pre>
+<p>그룹별 결과를 낸 뒤에는 그룹 크기(<code>size</code>)를 함께 보여 준다. 기록이 2개뿐인 그룹의 평균이 가장 높다고 해서 그 그룹이 정말 좋은 것은 아닐 수 있다(08 의 표본 크기).</p>

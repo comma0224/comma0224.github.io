@@ -1,0 +1,74 @@
+<h2>파일 디스크립터</h2>
+<p>프로그램이 파일을 열면 커널은 그 파일에 대한 정보를 커널 안에 만들어 두고, 프로그램에게는 그것을 가리키는 작은 <strong>정수</strong> 하나를 돌려준다. 이것이 <strong>파일 디스크립터</strong>(file descriptor, fd)다. 프로그램은 이후 이 정수로 읽고 쓰고 닫는다. 0·1·2 는 표준 입력·출력·오류로 미리 열려 있으므로 처음 <code>open</code> 한 파일은 보통 3 을 받는다. 커널은 <strong>사용 가능한 가장 작은 번호</strong>를 준다.</p>
+<pre><code class="language-mermaid">graph LR
+  P[&quot;프로세스의 fd 표&lt;br/&gt;0 1 2 3 ...&quot;] --&gt; O[&quot;열린 파일 표(시스템 전체)&lt;br/&gt;오프셋·플래그&quot;] --&gt; I[&quot;아이노드(v-node)&lt;br/&gt;파일 실체&quot;]
+</code></pre>
+<p>세 단계로 나뉘어 있는 것이 핵심이다. 프로세스마다 fd 표가 있고, 그 항목은 시스템 전체가 공유하는 <strong>열린 파일 표</strong> 항목을 가리키며, 그 항목이 <strong>현재 오프셋</strong>(어디까지 읽었는지)과 열기 플래그를 가지고 다시 아이노드를 가리킨다. 같은 파일을 <code>open</code> 두 번 하면 열린 파일 표 항목이 둘 생겨 오프셋이 따로 움직인다. 반면 <code>dup</code> 이나 <code>fork</code> 로 fd 가 복제되면 <strong>같은 열린 파일 표 항목</strong>을 가리켜 오프셋을 공유한다.</p>
+<p>프로세스가 열 수 있는 fd 수에는 한계가 있다(<code>ulimit -n</code>, 흔히 1024). 닫지 않은 fd 가 쌓이면 <code>Too many open files</code> 오류로 서버가 멈춘다. 사용한 fd 는 반드시 <code>close</code> 하고, <code>/proc/PID/fd</code> 에서 어떤 파일이 열려 있는지 확인할 수 있다.</p>
+<h2>open · read · write · close</h2>
+<pre><code class="language-c">#include &lt;fcntl.h&gt;
+#include &lt;unistd.h&gt;
+
+int fd = open(&quot;data.txt&quot;, O_RDONLY);
+if (fd == -1) { perror(&quot;open&quot;); return 1; }
+
+char buf[4096];
+ssize_t n;
+while ((n = read(fd, buf, sizeof buf)) &gt; 0) {
+    if (write(STDOUT_FILENO, buf, n) != n) { /* 짧은 쓰기 처리 */ }
+}
+if (n == -1) perror(&quot;read&quot;);
+close(fd);
+</code></pre>
+<p><code>open</code> 의 두 번째 인자는 플래그를 비트 OR 로 묶는다. 접근 모드 <code>O_RDONLY</code>·<code>O_WRONLY</code>·<code>O_RDWR</code> 중 하나에 <code>O_CREAT</code>(없으면 만듦, 이때 세 번째 인자로 권한 <code>0644</code> 필요), <code>O_TRUNC</code>(기존 내용 비움), <code>O_APPEND</code>(항상 끝에 씀), <code>O_EXCL</code>(O_CREAT 와 함께, 이미 있으면 실패 — 잠금 파일에 씀), <code>O_NONBLOCK</code> 등을 더한다. 셸의 <code>&gt;</code> 는 <code>O_WRONLY|O_CREAT|O_TRUNC</code>, <code>&gt;&gt;</code> 는 <code>O_WRONLY|O_CREAT|O_APPEND</code> 에 해당한다.</p>
+<p><code>read(fd, buf, n)</code> 은 <strong>최대</strong> n 바이트를 읽어 실제로 읽은 바이트 수를 돌려준다. 요청보다 적게 돌아올 수 있고(파일 끝 근처, 파이프·소켓·터미널), <strong>0 은 파일 끝(EOF)</strong>, −1 은 오류다. 따라서 &quot;0 보다 크면 계속&quot; 하는 반복문이 표준 모양이다. <code>write</code> 도 요청보다 적게 쓸 수 있으므로 정확히 다 써야 하는 코드라면 남은 만큼 다시 써야 한다. 시스템 콜이 −1 을 돌려주면 전역 변수 <code>errno</code> 에 이유가 담기고 <code>perror</code>·<code>strerror</code> 로 사람이 읽을 문장으로 바꾼다. 시그널로 중단되면 <code>errno == EINTR</code> 이 되는데 이때는 그냥 다시 시도하면 된다.</p>
+<p><code>read</code> 가 요청 크기만큼 돌려주지 않는 것은 오류가 아니다. 특히 네트워크 소켓에서 &quot;한 번 <code>write</code> 한 것이 한 번 <code>read</code> 로 온다&quot;고 가정하는 것이 가장 흔한 버그다. 바이트 스트림에는 경계가 없으므로 길이를 앞에 붙이거나 구분자를 두고 모을 때까지 반복해 읽어야 한다.</p>
+<h2>오프셋과 lseek</h2>
+<p>열린 파일마다 <strong>현재 오프셋</strong>이 있어 <code>read</code>·<code>write</code> 는 그 위치에서 시작해 처리한 만큼 오프셋을 옮긴다. <code>lseek(fd, offset, whence)</code> 로 오프셋을 직접 옮긴다. <code>whence</code> 는 <code>SEEK_SET</code>(처음부터), <code>SEEK_CUR</code>(현재에서), <code>SEEK_END</code>(끝에서)다. <code>lseek(fd, 0, SEEK_END)</code> 의 반환값은 파일 크기가 된다.</p>
+<p><code>O_APPEND</code> 로 열면 <code>write</code> 마다 커널이 끝으로 옮긴 뒤 쓰는 것을 <strong>원자적으로</strong> 처리한다. 여러 프로세스가 같은 로그에 쓸 때 <code>lseek(SEEK_END)</code> 뒤 <code>write</code> 를 따로 하면 그 사이에 다른 프로세스가 써서 덮어쓸 수 있지만 <code>O_APPEND</code> 는 그런 틈이 없다. 파일 끝 너머로 <code>lseek</code> 하고 쓰면 사이가 0 으로 채워진 <strong>구멍</strong>이 생기는데, 디스크는 실제로 할당되지 않는 <strong>희소 파일</strong>(sparse file)이 된다.</p>
+<p>파이프·소켓·터미널은 오프셋 개념이 없어 <code>lseek</code> 가 <code>ESPIPE</code> 오류를 낸다.</p>
+<h2>버퍼링 — 시스템 콜과 표준 입출력의 차이</h2>
+<p><code>read</code>·<code>write</code> 는 호출마다 커널로 들어간다. 1 바이트씩 백만 번 쓰면 시스템 콜이 백만 번이라 매우 느리다. C 표준 라이브러리의 <code>fopen</code>·<code>fread</code>·<code>fprintf</code> 는 사용자 공간에 <strong>버퍼</strong>(보통 4~8KB)를 두어 모았다가 한 번에 <code>write</code> 한다.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>시스템 콜</th>
+<th>표준 입출력(stdio)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>함수</td>
+<td><code>open read write close</code></td>
+<td><code>fopen fread fwrite fprintf fclose</code></td>
+</tr>
+<tr>
+<td>핸들</td>
+<td><code>int fd</code></td>
+<td><code>FILE *</code></td>
+</tr>
+<tr>
+<td>버퍼</td>
+<td>없음 — 매번 커널 진입</td>
+<td>사용자 공간 버퍼</td>
+</tr>
+<tr>
+<td>적합</td>
+<td>소켓·파이프·장치, 정밀 제어</td>
+<td>일반 파일 텍스트 처리</td>
+</tr>
+</tbody></table>
+<p>stdio 버퍼 때문에 생기는 현상이 있다. <code>printf</code> 로 찍은 글이 터미널에서는 줄바꿈마다 나오지만(<strong>줄 버퍼링</strong>), 파일이나 파이프로 리다이렉션하면 버퍼가 찰 때까지(<strong>완전 버퍼링</strong>) 나오지 않는다. 프로그램이 죽으면 버퍼 내용이 사라져 &quot;로그가 중간에 끊긴&quot; 것처럼 보인다. <code>fflush(stdout)</code> 또는 <code>setvbuf</code> 로 조절하고, stderr 는 기본이 <strong>버퍼 없음</strong>이라 즉시 나온다. <code>fork</code> 전에 버퍼를 비우지 않으면 자식도 버퍼 복사본을 들고 가서 같은 글이 두 번 찍힌다.</p>
+<p>커널 쪽에도 버퍼가 있다. <code>write</code> 가 돌아왔다고 디스크에 기록된 것이 아니라 <strong>페이지 캐시</strong>에 들어간 것이며 커널이 나중에 디스크로 쓴다. 정전에도 남아야 하는 데이터는 <code>fsync(fd)</code> 로 디스크 기록을 기다려야 한다. 데이터베이스가 커밋마다 <code>fsync</code> 를 부르는 이유다.</p>
+<h2>파일 정보와 디렉터리</h2>
+<p><code>stat(path, &amp;st)</code> 는 아이노드 정보를 통째로 가져온다. <code>st_mode</code>(종류와 권한 — <code>S_ISDIR(st.st_mode)</code> 로 디렉터리인지 검사), <code>st_size</code>, <code>st_uid</code>, <code>st_mtime</code>(수정 시각), <code>st_nlink</code>(하드 링크 수), <code>st_ino</code> 가 들어 있다. <code>fstat</code> 는 fd 로, <code>lstat</code> 는 심볼릭 링크를 따라가지 않고 <strong>링크 자체</strong>의 정보를 준다. <code>ls -l</code> 이 하는 일이 바로 각 항목에 <code>lstat</code> 를 부르는 것이다.</p>
+<p>디렉터리는 <code>opendir</code>·<code>readdir</code>·<code>closedir</code> 로 항목을 하나씩 읽는다. <code>readdir</code> 는 <code>.</code> 과 <code>..</code> 도 돌려주므로 재귀 탐색에서 빼야 무한 반복을 피한다. 항목 순서는 정렬되어 있지 않다. 그 밖에 <code>mkdir</code>, <code>rmdir</code>, <code>unlink</code>(파일 삭제 = 디렉터리 항목 제거), <code>rename</code>(같은 파일 시스템 안에서 원자적 — 임시 파일에 다 쓰고 <code>rename</code> 으로 바꿔치기하면 중간 상태가 보이지 않는 안전한 저장 방법이 된다), <code>chmod</code>, <code>chown</code>, <code>link</code>, <code>symlink</code>, <code>readlink</code>, <code>truncate</code> 가 있다.</p>
+<h2>디스크립터 복제와 리다이렉션의 원리</h2>
+<p><code>dup(fd)</code> 는 같은 열린 파일을 가리키는 <strong>가장 작은 빈 번호</strong>의 fd 를 만들고, <code>dup2(old, new)</code> 는 new 번호가 이미 열려 있으면 닫고 old 의 복사본으로 만든다. 셸의 리다이렉션은 이것으로 구현된다.</p>
+<pre><code class="language-c">// 셸이 &quot;cmd &gt; out.txt&quot; 를 처리하는 방식 (자식 프로세스에서)
+int fd = open(&quot;out.txt&quot;, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+dup2(fd, STDOUT_FILENO);   // 1번이 out.txt 를 가리키게
+close(fd);                 // 3번은 더 필요 없음
+execvp(cmd, argv);         // 프로그램은 1번에 쓸 뿐, 어디로 가는지 모른다
+</code></pre>
+<p>프로그램은 자기 출력이 터미널로 가는지 파일로 가는지 몰라도 된다. 이것이 리다이렉션과 파이프가 <strong>모든 프로그램에 자동으로</strong> 적용되는 이유다. <code>2&gt;&amp;1</code> 은 정확히 <code>dup2(1, 2)</code> 다. 복제된 fd 들은 오프셋을 공유하므로 stdout 과 stderr 를 같은 파일로 보내도 서로 덮어쓰지 않고 이어 쓰인다.</p>

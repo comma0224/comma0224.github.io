@@ -1,0 +1,163 @@
+<h2>소켓은 연결의 손잡이</h2>
+<p><strong>소켓</strong>은 응용 프로그램이 운영체제의 TCP/UDP 구현을 쓰기 위해 받는 손잡이(파일 디스크립터)다. 프로그램은 바이트를 소켓에 쓰고 읽을 뿐이고, 세그먼트 나누기·재전송·흐름 제어·혼잡 제어는 모두 커널이 한다. 시스템 호출 하나하나의 사용법은 리눅스 과목에서 다루고, 여기서는 <strong>각 호출이 네트워크에서 어떤 일을 일으키는가</strong>를 본다.</p>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant SA as 서버 앱
+  participant SK as 서버 커널
+  participant CK as 클라이언트 커널
+  participant CA as 클라이언트 앱
+  SA-&gt;&gt;SK: socket, bind(:8080), listen(backlog)
+  CA-&gt;&gt;CK: socket, connect(서버:8080)
+  CK-&gt;&gt;SK: SYN
+  SK-&gt;&gt;CK: SYN+ACK
+  CK-&gt;&gt;SK: ACK
+  Note over SK: 연결 완료 큐에 들어감 (앱은 아직 모름)
+  SA-&gt;&gt;SK: accept() → 새 소켓
+  CA-&gt;&gt;CK: send(&quot;hello&quot;)
+  CK-&gt;&gt;SK: 데이터 세그먼트
+  SA-&gt;&gt;SK: recv() → &quot;hello&quot;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>호출</th>
+<th>네트워크에서 일어나는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>socket()</code></td>
+<td>아무것도 나가지 않는다. 커널 안에 빈 소켓 구조만 생긴다</td>
+</tr>
+<tr>
+<td><code>bind(addr, port)</code></td>
+<td>이 소켓이 쓸 로컬 주소·포트를 정한다. 패킷은 없다</td>
+</tr>
+<tr>
+<td><code>listen(backlog)</code></td>
+<td>소켓이 LISTEN 상태가 되어 SYN 을 받기 시작한다</td>
+</tr>
+<tr>
+<td><code>connect()</code></td>
+<td>클라이언트 커널이 SYN 을 보내 3-way handshake 를 한다. 끝나면 돌아온다</td>
+</tr>
+<tr>
+<td><code>accept()</code></td>
+<td>이미 핸드셰이크가 끝난 연결 하나를 큐에서 꺼내 <strong>새 소켓</strong>으로 준다</td>
+</tr>
+<tr>
+<td><code>send()</code>/<code>recv()</code></td>
+<td>커널 송신·수신 버퍼에 복사할 뿐, 실제 전송 시점은 커널이 정한다</td>
+</tr>
+<tr>
+<td><code>close()</code></td>
+<td>남은 데이터를 보내고 FIN 을 보낸다(4-way 종료 시작)</td>
+</tr>
+</tbody></table>
+<p>핵심은 <strong>핸드셰이크는 accept 가 아니라 커널이 한다</strong>는 점이다. 서버 앱이 바빠 accept 를 늦게 불러도 클라이언트의 connect 는 이미 성공해 있다. 듣기 소켓 하나는 계속 LISTEN 으로 남고, 연결마다 accept 가 돌려준 새 소켓이 생긴다. 이 소켓들은 모두 같은 로컬 포트(8080)를 쓰지만 <strong>4-튜플</strong>(상대 IP·포트가 다름)로 구분된다.</p>
+<h2>대기열과 연결 거부</h2>
+<p>커널은 듣기 소켓마다 두 대기열을 둔다. SYN 을 받고 SYN+ACK 를 보낸 뒤 마지막 ACK 를 기다리는 <strong>SYN 큐</strong>(반쯤 열린 연결), 그리고 핸드셰이크가 끝나 앱의 accept 를 기다리는 <strong>accept 큐</strong>다. <code>listen(backlog)</code> 의 backlog 는 리눅스에서 accept 큐의 크기다(시스템 상한 <code>net.core.somaxconn</code> 에 잘린다).</p>
+<p>앱이 accept 를 제때 못 불러 accept 큐가 가득 차면, 리눅스는 새 연결의 마지막 ACK 를 버린다. 클라이언트는 연결된 줄 알고 데이터를 보내지만 서버는 재전송을 기다리게 되어 <strong>간헐적인 수 초 지연</strong>으로 나타난다. <code>ss -lnt</code> 의 LISTEN 줄에서 <code>Recv-Q</code>(지금 쌓인 수)가 <code>Send-Q</code>(backlog)에 붙어 있으면 이 상황이다.</p>
+<p>연결이 실패하는 모양은 원인에 따라 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>클라이언트가 보는 것</th>
+<th>네트워크에서 일어난 일</th>
+<th>흔한 원인</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>즉시 <code>Connection refused</code> (ECONNREFUSED)</td>
+<td>SYN 에 <strong>RST</strong> 가 돌아옴</td>
+<td>그 포트에 듣는 프로그램이 없음</td>
+</tr>
+<tr>
+<td>오래 걸린 뒤 <code>Connection timed out</code></td>
+<td>SYN 에 아무 응답 없음, 재전송 끝에 포기</td>
+<td>방화벽이 조용히 버림, 호스트 꺼짐, 경로 없음</td>
+</tr>
+<tr>
+<td><code>No route to host</code> (EHOSTUNREACH)</td>
+<td>ICMP 도달 불가 수신</td>
+<td>라우팅 없음, 방화벽이 ICMP 로 거절</td>
+</tr>
+<tr>
+<td><code>Connection reset by peer</code> (ECONNRESET)</td>
+<td>연결 중에 RST 수신</td>
+<td>상대 프로세스 비정상 종료, 읽지 않은 데이터를 둔 채 close</td>
+</tr>
+</tbody></table>
+<h2>바이트 스트림과 메시지 경계</h2>
+<p>TCP 소켓은 <strong>바이트 스트림</strong>이다. <code>send(&quot;hello&quot;)</code>·<code>send(&quot;world&quot;)</code> 두 번이 상대에게 <code>recv</code> 한 번에 <code>&quot;helloworld&quot;</code> 로 붙어 올 수도 있고, <code>&quot;hel&quot;</code>·<code>&quot;loworld&quot;</code> 로 쪼개질 수도 있다. 커널은 쓰기 호출의 경계를 기억하지 않는다. 그래서 TCP 위의 프로토콜은 <strong>메시지의 끝을 스스로 표시</strong>해야 한다(프레이밍).</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>예</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>구분자</td>
+<td>줄바꿈으로 끝내기(SMTP, Redis 명령 줄), HTTP 헤더의 빈 줄</td>
+<td>본문에 구분자가 나오면 이스케이프 필요</td>
+</tr>
+<tr>
+<td>길이 접두</td>
+<td>앞 4바이트에 길이, 그만큼 읽기(HTTP/2 프레임, 많은 이진 프로토콜)</td>
+<td>길이 상한을 정하지 않으면 거대한 값으로 메모리 공격</td>
+</tr>
+<tr>
+<td>고정 길이</td>
+<td>모든 메시지 128바이트</td>
+<td>낭비가 크다</td>
+</tr>
+</tbody></table>
+<pre><code class="language-python">def recv_exact(sock, n):
+    buf = b&quot;&quot;
+    while len(buf) &lt; n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:                  # 0바이트 = 상대가 FIN 을 보냄
+            raise ConnectionError(&quot;closed&quot;)
+        buf += chunk
+    return buf
+
+length = int.from_bytes(recv_exact(sock, 4), &quot;big&quot;)
+body = recv_exact(sock, length)
+</code></pre>
+<p><code>recv</code> 가 <strong>0바이트를 돌려주면 상대가 FIN 을 보냈다</strong>(더 보낼 것이 없다)는 뜻이다. 오류가 아니라 정상 종료다. 쓰기도 마찬가지로, 논블로킹 소켓에서 <code>send</code> 는 버퍼에 들어간 만큼만 쓰고 그 바이트 수를 돌려주므로 나머지는 다시 보내야 한다(<strong>부분 쓰기</strong>). 반면 UDP 소켓은 <code>sendto</code> 한 번이 데이터그램 하나이고 <code>recvfrom</code> 한 번이 정확히 하나를 받는다. 경계는 지켜지지만 버퍼보다 큰 데이터그램은 잘린다.</p>
+<h2>블로킹·논블로킹과 다중화</h2>
+<p>기본 소켓은 <strong>블로킹</strong>이다. <code>recv</code> 는 데이터가 올 때까지, <code>accept</code> 는 연결이 올 때까지 스레드를 멈춘다. 연결마다 스레드를 하나씩 두면 코드는 단순하지만, 연결 1만 개면 스레드 1만 개의 메모리와 문맥 전환 비용이 든다.</p>
+<p><strong>논블로킹</strong> 소켓은 당장 할 수 없으면 기다리지 않고 <code>EAGAIN</code> 을 돌려준다. 그러면 &quot;어느 소켓이 지금 읽을 수 있는가&quot; 를 한 번에 물어볼 방법이 필요하다. 이것이 <strong>I/O 다중화</strong>다.</p>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>동작</th>
+<th>규모</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>select</code></td>
+<td>감시할 fd 집합을 매번 넘기고 커널이 전부 훑음</td>
+<td>fd 수 상한(보통 1024), O(n)</td>
+</tr>
+<tr>
+<td><code>poll</code></td>
+<td>배열로 넘겨 상한은 없지만 매번 전부 훑음</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td><code>epoll</code>(리눅스)·<code>kqueue</code>(BSD)</td>
+<td>관심 목록을 커널에 등록해 두고 준비된 것만 돌려받음</td>
+<td>준비된 수에 비례</td>
+</tr>
+</tbody></table>
+<p>nginx·Node.js·Netty 같은 서버는 <strong>이벤트 루프</strong> 하나가 epoll 로 수천 연결을 돌보며, 준비된 소켓만 처리한다. Java 의 가상 스레드나 Go 의 고루틴은 겉으로는 블로킹 코드처럼 쓰지만 런타임이 내부에서 이 방식으로 바꿔 준다.</p>
+<h2>종료·옵션·시간 제한</h2>
+<ul>
+<li><strong>close 와 shutdown</strong>: <code>close</code> 는 이 프로세스의 손잡이를 놓는다. <code>shutdown(SHUT_WR)</code> 은 &quot;나는 다 보냈다&quot; 는 FIN 만 보내고 읽기는 계속한다(half-close). 요청을 다 보낸 뒤 응답을 끝까지 받아야 하는 프로토콜에서 쓴다. 받지 않은 데이터가 수신 버퍼에 남은 채 <code>close</code> 하면 리눅스는 FIN 대신 <strong>RST</strong> 를 보내 상대가 응답 일부를 잃을 수 있다.</li>
+<li><strong>TIME_WAIT 와 SO_REUSEADDR</strong>: 먼저 닫은 쪽은 TIME_WAIT 로 잠시 남는다. 서버를 재시작했을 때 <code>bind: Address already in use</code> 가 나는 것은 옛 연결이 그 포트에 TIME_WAIT 로 남아 있기 때문이며, 서버는 <strong><code>SO_REUSEADDR</code></strong> 를 켜고 bind 해서 이를 피한다. 여러 프로세스가 같은 포트에서 듣고 커널이 연결을 나눠 주게 하는 것은 <code>SO_REUSEPORT</code> 다.</li>
+<li><strong>TCP_NODELAY</strong>: Nagle 알고리즘을 끈다. 작은 쓰기를 모으지 않고 바로 보내므로 게임·대화형 프로토콜의 지연이 준다. 대신 작은 패킷이 많아진다.</li>
+<li><strong>시간 제한</strong>: <code>connect</code>·<code>recv</code> 에 시간 제한이 없으면 상대가 조용히 사라졌을 때 영원히 기다린다. 응용 수준 타임아웃을 두고, 오래 쉬는 연결은 <strong>keep-alive</strong>(TCP 옵션이나 응용 핑)로 살아 있는지 확인한다. NAT·방화벽은 쉬는 연결을 몇 분 만에 잊으므로 그보다 짧은 간격이 필요하다.</li>
+<li><strong>버퍼 크기</strong>: <code>SO_RCVBUF</code>·<code>SO_SNDBUF</code> 는 커널 버퍼 크기다. 수신 버퍼는 광고하는 윈도의 상한이 되므로, RTT 가 긴 경로에서 처리량을 내려면 대역폭×지연 곱만큼 커야 한다(리눅스는 대개 자동 조절).</li>
+</ul>

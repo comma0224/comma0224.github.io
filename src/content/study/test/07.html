@@ -1,0 +1,150 @@
+<h2>단위 테스트가 못 잡는 것</h2>
+<p>예시 서비스 백엔드의 단위 테스트는 <code>JdbcTemplate</code> 을 목으로 바꾸거나 보낸 SQL 글자만 기록하는 가짜(<code>FakeJdbc</code>)를 넣는다. 빠르고 가볍지만 <strong>SQL 이 실제로 도는지는 모른다.</strong> 칸 이름 오타, MariaDB 문법, 인덱스·유일 제약, 트랜잭션 잠금, Flyway 마이그레이션과 코드의 어긋남은 진짜 DB 를 붙여야 드러난다.</p>
+<table>
+<thead>
+<tr>
+<th>확인하고 싶은 것</th>
+<th>단위 테스트(목·가짜)</th>
+<th>통합 테스트(진짜 DB)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>분기·계산</td>
+<td>잘 잡음</td>
+<td>느리게 잡음</td>
+</tr>
+<tr>
+<td>보낸 SQL 의 순서·종류</td>
+<td>글자로 확인 가능</td>
+<td></td>
+</tr>
+<tr>
+<td>SQL 문법·칸 이름</td>
+<td>못 잡음</td>
+<td>잡음</td>
+</tr>
+<tr>
+<td><code>UNIQUE</code>·FK·<code>ON DELETE CASCADE</code></td>
+<td>못 잡음</td>
+<td>잡음</td>
+</tr>
+<tr>
+<td><code>INSERT IGNORE</code>·<code>ON DUPLICATE KEY</code> 결과</td>
+<td>못 잡음</td>
+<td>잡음</td>
+</tr>
+<tr>
+<td>마이그레이션 적용 후 스키마</td>
+<td>못 잡음</td>
+<td>잡음</td>
+</tr>
+</tbody></table>
+<p>통합 테스트는 느리고 준비가 많으므로 <strong>DB 와 맞닿는 저장소(Repository)·쿼리</strong> 처럼 단위 테스트가 못 보는 곳에 집중한다. 층 나누기의 원리는 swe 과목 &#39;테스트 전략&#39; 에서 다뤘다.</p>
+<h2>Spring 테스트의 범위</h2>
+<p>Spring Boot 는 애플리케이션을 얼마나 띄울지 고르는 애너테이션을 준다. 글 쓴 때(2026) Spring Boot 4 는 이 기능들을 <code>spring-boot-starter-webmvc-test</code>·<code>…-data-jpa-test</code> 처럼 기능별 테스트 묶음으로 나눠 두었다(예시 서비스 <code>build.gradle</code> 의 <code>testImplementation</code> 들).</p>
+<table>
+<thead>
+<tr>
+<th>애너테이션</th>
+<th>띄우는 것</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>@SpringBootTest</code></td>
+<td>애플리케이션 전체</td>
+<td>여러 층을 함께, 실제 HTTP 까지(<code>webEnvironment = RANDOM_PORT</code>)</td>
+</tr>
+<tr>
+<td><code>@WebMvcTest(NoteController.class)</code></td>
+<td>웹 층(컨트롤러·필터·JSON 변환)만</td>
+<td>요청·응답 모양, 상태 코드, 입력 검증</td>
+</tr>
+<tr>
+<td><code>@DataJpaTest</code></td>
+<td>JPA·DataSource 만</td>
+<td>엔티티 매핑·쿼리</td>
+</tr>
+<tr>
+<td><code>@JdbcTest</code></td>
+<td>DataSource·JdbcTemplate 만</td>
+<td>JdbcTemplate 저장소</td>
+</tr>
+</tbody></table>
+<p><code>@WebMvcTest</code> 는 서비스 빈을 만들지 않으므로 컨트롤러가 기대는 서비스는 <code>@MockitoBean</code> 으로 가짜를 넣는다(예전 <code>@MockBean</code> 은 Boot 3.4 에서 지원 중단 표시, Boot 4 에서 빠졌다).</p>
+<pre><code class="language-java">@WebMvcTest(NoteController.class)
+class NoteControllerTest {
+    @Autowired MockMvc mvc;
+    @MockitoBean NoteService notes;
+
+    @Test
+    void 제목이_비면_400() throws Exception {
+        mvc.perform(post(&quot;/me/notes&quot;).contentType(APPLICATION_JSON).content(&quot;{\&quot;title\&quot;:\&quot;\&quot;}&quot;))
+           .andExpect(status().isBadRequest());
+    }
+}
+</code></pre>
+<p>Spring 은 같은 설정의 테스트끼리 <strong>애플리케이션 컨텍스트를 캐시</strong>해 다시 쓴다. 테스트 클래스마다 <code>@MockitoBean</code> 조합이나 <code>@TestPropertySource</code> 가 다르면 설정이 달라져 컨텍스트를 새로 띄우고, 테스트가 눈에 띄게 느려진다. 비슷한 테스트는 같은 기반 클래스·설정을 나눠 쓰게 한다.</p>
+<h2>진짜 DB 를 붙이는 방법 — Testcontainers</h2>
+<p>테스트용 DB 로 메모리 DB(H2)를 쓰면 빠르지만, <strong>운영과 다른 엔진</strong>이라 MariaDB 전용 문법(<code>INSERT IGNORE</code>, <code>ON DUPLICATE KEY UPDATE</code>, <code>JSON_</code> 함수)이나 정렬 규칙(대소문자 구분 없는 비교) 차이에서 거짓 통과·거짓 실패가 나온다. <strong>Testcontainers</strong> 는 테스트가 시작할 때 Docker 로 운영과 같은 이미지(<code>mariadb:11.4</code>)를 띄우고 끝나면 지운다.</p>
+<pre><code class="language-java">@SpringBootTest
+@Testcontainers
+class NoteRepositoryIT {
+    @Container
+    @ServiceConnection                       // 접속 정보를 Spring 에 자동으로 넘긴다
+    static MariaDBContainer&lt;?&gt; db = new MariaDBContainer&lt;&gt;(&quot;mariadb:11.4&quot;);
+
+    @Autowired NoteRepository notes;
+
+    @Test
+    void 같은_회원의_같은_client_id_는_한_줄만() {
+        notes.save(1, &quot;c-1&quot;, &quot;a&quot;);
+        notes.save(1, &quot;c-1&quot;, &quot;b&quot;);
+        assertThat(notes.countByMember(1)).isEqualTo(1);
+    }
+}
+</code></pre>
+<p>컨텍스트가 뜰 때 Flyway 가 마이그레이션을 이 빈 DB 에 처음부터 적용하므로, <strong>마이그레이션 파일 자체도 함께 확인된다</strong>. <code>ddl-auto=validate</code> 를 쓰면 엔티티와 스키마가 어긋날 때 여기서 바로 실패한다.</p>
+<p>컨테이너를 <code>static</code> 으로 두면 클래스 안 테스트들이 하나를 나눠 쓴다. 메모리가 작은 PC 에서는 테스트 클래스마다 컨테이너를 새로 띄우지 말고, 한 기반 클래스에서 한 번만 띄워 모든 통합 테스트가 나눠 쓰게 하는 편이 좋다. 운영 DB 나 개발 DB 에 테스트를 붙이는 것은 절대 하지 않는다 — 테스트가 데이터를 지우고 만든다.</p>
+<h2>테스트끼리 데이터 나누기</h2>
+<p>통합 테스트의 가장 흔한 불안정 원인은 <strong>앞 테스트가 남긴 데이터</strong>다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>어떻게</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>테스트 트랜잭션 롤백</td>
+<td>테스트에 <code>@Transactional</code> — 끝나면 되돌림</td>
+<td>아래 함정</td>
+</tr>
+<tr>
+<td>지우고 시작</td>
+<td><code>@BeforeEach</code> 에서 관련 표를 <code>DELETE</code>/<code>TRUNCATE</code></td>
+<td>FK 순서, 느려질 수 있음</td>
+</tr>
+<tr>
+<td>겹치지 않는 값</td>
+<td>테스트마다 새 회원 id·이메일(무작위 접미사)</td>
+<td>전체 개수 확인은 못 함</td>
+</tr>
+</tbody></table>
+<p><code>@DataJpaTest</code>·<code>@JdbcTest</code> 는 기본으로 테스트마다 트랜잭션을 걸고 끝나면 롤백한다. 편하지만 함정이 있다.</p>
+<ul>
+<li><strong>다른 스레드는 그 트랜잭션 밖이다.</strong> <code>@SpringBootTest(webEnvironment = RANDOM_PORT)</code> 로 실제 HTTP 를 보내면 요청은 서버 스레드에서 따로 커밋되어 롤백되지 않는다. 가상 스레드로 넘긴 작업도 마찬가지다.</li>
+<li><strong>커밋 때 일어나는 일을 못 본다.</strong> 커밋 뒤에 도는 코드(<code>afterCommit</code> 에서 파일 지우기 등)는 롤백되는 테스트에서 영영 돌지 않는다.</li>
+<li><strong>운영과 경계가 다르다.</strong> 테스트 전체가 한 트랜잭션이라, 운영에서는 따로 커밋되는 두 호출이 테스트에서는 같은 트랜잭션에서 돌아 동시성·잠금 버그가 가려진다.</li>
+<li>JPA 는 <code>flush</code> 전까지 SQL 을 미뤄 두므로, 롤백되는 테스트에서는 제약 위반이 끝까지 드러나지 않을 수 있다. 확인 전에 <code>flush()</code> 한다.</li>
+</ul>
+<h2>무엇을 통합 테스트로</h2>
+<p>전부를 통합 테스트로 쓰면 느리고 무겁다. 예시 서비스 같은 규모라면 다음 정도가 값어치가 크다.</p>
+<ol>
+<li><strong>원자적 UPDATE·UNIQUE 로 지키는 규칙</strong> — &quot;잔액이 모자라면 차감하지 않는다(<code>cash &gt;= price</code>)&quot;, &quot;같은 사유로 보상은 한 번(UNIQUE)&quot;.</li>
+<li><strong>FK 연쇄</strong> — 회원을 지우면 메모·일정이 함께 지워지는가(<code>ON DELETE CASCADE</code>).</li>
+<li><strong>MariaDB 전용 SQL</strong> — <code>INSERT IGNORE</code>·<code>ON DUPLICATE KEY UPDATE</code>·<code>FOR UPDATE</code> 를 쓰는 저장소.</li>
+<li><strong>새 마이그레이션</strong> — 빈 DB 에 처음부터 적용되는가.</li>
+</ol>
+<p>계산·분기는 여전히 단위 테스트로 두고, 통합 테스트는 &quot;DB 가 정말 이렇게 해 주는가&quot; 만 묻는다.</p>

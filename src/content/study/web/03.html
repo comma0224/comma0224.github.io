@@ -1,0 +1,88 @@
+<h2>값과 참조, 같음 비교</h2>
+<p>JavaScript 의 값은 <strong>원시값</strong>(숫자·문자열·불리언·null·undefined·bigint·symbol)과 <strong>객체</strong>(객체·배열·함수)로 나뉜다. 원시값은 변수에 값 자체가 들어가고, 객체는 변수에 <strong>참조</strong>(어디에 있는지)가 들어간다. 그래서 객체를 다른 변수에 대입하면 같은 것을 함께 가리킨다.</p>
+<pre><code class="language-ts">const a = { tags: [&#39;x&#39;] };
+const b = a;            // 같은 객체를 가리킴
+const c = { ...a };     // 겉만 복사(얕은 복사) — c.tags 는 a.tags 와 같은 배열
+c.tags.push(&#39;y&#39;);       // a.tags 도 [&#39;x&#39;,&#39;y&#39;] 가 된다
+const d = structuredClone(a); // 깊은 복사
+</code></pre>
+<p>React 가 &quot;state 를 직접 고치지 말고 새 객체를 만들라&quot; 고 하는 이유도 여기 있다. 같은 참조면 바뀌지 않은 것으로 보기 때문이다(06).</p>
+<p>비교는 <code>===</code>(형 변환 없이 같음)만 쓴다. <code>==</code> 는 <code>0 == &#39;&#39;</code>·<code>null == undefined</code> 처럼 형을 바꿔 비교해 의도와 다른 결과가 난다. 객체끼리 <code>===</code> 는 내용이 아니라 <strong>같은 참조인지</strong>를 본다(<code>{} === {}</code> 는 false).</p>
+<p>조건문에서 거짓으로 취급되는 값(falsy)은 <code>false</code>·<code>0</code>·<code>&#39;&#39;</code>·<code>null</code>·<code>undefined</code>·<code>NaN</code> 이다. 그래서 <code>count || 10</code> 은 count 가 0 일 때도 10 이 된다. &quot;없을 때만 기본값&quot; 은 <code>??</code>(null·undefined 일 때만)를 쓴다. 깊은 속성은 <code>user?.profile?.name</code> 처럼 <strong>옵셔널 체이닝</strong>으로 안전하게 읽는다.</p>
+<h2>함수와 클로저, this</h2>
+<p>함수는 자기가 <strong>만들어진 곳의 변수</strong>를 기억한다. 이것을 <strong>클로저</strong>라 한다. 디바운스(마지막 입력 뒤 잠시 기다렸다 한 번만 실행)는 클로저로 타이머를 기억하는 대표 예다.</p>
+<pre><code class="language-ts">function debounce&lt;T extends unknown[]&gt;(fn: (...a: T) =&gt; void, ms: number) {
+  let timer: ReturnType&lt;typeof setTimeout&gt; | undefined;   // 클로저가 기억하는 변수
+  return (...args: T) =&gt; {
+    clearTimeout(timer);
+    timer = setTimeout(() =&gt; fn(...args), ms);
+  };
+}
+const search = debounce((q: string) =&gt; fetch(`/api/search?q=${encodeURIComponent(q)}`), 300);
+</code></pre>
+<p><code>this</code> 는 함수가 <strong>어떻게 불렸는지</strong>로 정해진다. <code>obj.method()</code> 면 obj, 함수만 떼어 <code>const f = obj.method; f()</code> 로 부르면 undefined(엄격 모드)다. 화살표 함수는 자기 this 가 없고 바깥 this 를 그대로 쓴다. React 함수 컴포넌트에서는 this 를 거의 쓰지 않으므로, 이 규칙은 콜백으로 메서드를 넘길 때 정도만 신경 쓰면 된다.</p>
+<p><code>var</code> 는 함수 단위로 범위가 잡히고 선언 전에 써도 undefined 가 되는 등 함정이 많아, 요즘은 <code>const</code>(다시 대입 안 함)를 기본으로, 필요할 때만 <code>let</code> 을 쓴다.</p>
+<h2>이벤트 루프</h2>
+<p>JS 는 한 스레드에서 돈다. 타이머·네트워크 응답 같은 일은 브라우저가 따로 기다렸다가, 끝나면 <strong>할 일 줄(큐)</strong> 에 콜백을 넣는다. 이벤트 루프는 지금 실행 중인 코드(콜 스택)가 비면 줄에서 하나씩 꺼내 실행한다.</p>
+<pre><code class="language-mermaid">graph LR
+  S[&quot;콜 스택(지금 실행)&quot;] --&gt;|비면| M[&quot;마이크로태스크 큐 전부&lt;br/&gt;(Promise then, await 뒤)&quot;]
+  M --&gt; R[&quot;필요하면 렌더링&quot;]
+  R --&gt; T[&quot;태스크 큐에서 하나&lt;br/&gt;(setTimeout, 클릭, 메시지)&quot;]
+  T --&gt; S
+</code></pre>
+<pre><code class="language-ts">console.log(&#39;1&#39;);
+setTimeout(() =&gt; console.log(&#39;2&#39;), 0);
+Promise.resolve().then(() =&gt; console.log(&#39;3&#39;));
+console.log(&#39;4&#39;);
+// 출력: 1 4 3 2 — 마이크로태스크(3)가 태스크(2)보다 먼저
+</code></pre>
+<p><code>setTimeout(fn, 0)</code> 은 &quot;지금 당장&quot; 이 아니라 &quot;지금 코드와 마이크로태스크가 끝난 뒤 다음 차례&quot; 다. 그리고 마이크로태스크를 끝없이 만들면 렌더링 차례가 오지 않아 화면이 굳는다.</p>
+<h2>Promise 와 async/await</h2>
+<p><code>fetch</code> 처럼 시간이 걸리는 일은 <strong>Promise</strong>(나중에 값이나 오류가 채워질 약속)를 돌려준다. <code>async/await</code> 는 이것을 위에서 아래로 읽히게 쓰는 문법이다.</p>
+<pre><code class="language-ts">async function loadProfile(id: number) {
+  const res = await fetch(`/api/members/${id}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);   // 404·500 이어도 fetch 는 실패로 끝나지 않는다
+  return (await res.json()) as Profile;
+}
+</code></pre>
+<p>실무에서 자주 틀리는 세 가지가 있다.</p>
+<table>
+<thead>
+<tr>
+<th>실수</th>
+<th>결과</th>
+<th>바르게</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>fetch</code> 의 <code>res.ok</code> 를 안 봄</td>
+<td>404·500 응답 본문을 정상 데이터로 씀</td>
+<td>상태 확인 후 throw — fetch 는 네트워크 오류일 때만 거부된다</td>
+</tr>
+<tr>
+<td><code>arr.forEach(async x =&gt; await save(x))</code></td>
+<td>forEach 가 기다리지 않아 다 끝나기 전에 다음 줄 실행</td>
+<td><code>for...of</code> 안에서 await(차례대로) 또는 <code>Promise.all</code>(동시에)</td>
+</tr>
+<tr>
+<td>서로 무관한 요청을 <code>await</code> 하나씩</td>
+<td>시간이 합만큼 걸림</td>
+<td><code>const [a, b] = await Promise.all([pa, pb])</code></td>
+</tr>
+</tbody></table>
+<p><code>Promise.all</code> 은 하나라도 실패하면 바로 실패한다. 일부 실패를 허용하려면 <code>Promise.allSettled</code> 로 각각의 결과를 받는다. <code>await</code> 하지 않은 Promise 의 오류는 try/catch 로 잡히지 않고 &quot;처리되지 않은 거부&quot; 로 콘솔에만 남는다.</p>
+<p>오래 걸리는 요청은 <code>AbortController</code> 로 취소할 수 있다. 검색어가 바뀌면 이전 요청을 취소해야 늦게 도착한 옛 결과가 새 결과를 덮어쓰지 않는다.</p>
+<pre><code class="language-ts">const ctrl = new AbortController();
+fetch(url, { signal: ctrl.signal });
+ctrl.abort();                         // fetch 가 AbortError 로 거부된다
+fetch(url, { signal: AbortSignal.timeout(5000) });   // 5초 넘으면 자동 취소
+</code></pre>
+<h2>배열 다루기와 모듈</h2>
+<p>데이터 가공은 원본을 바꾸지 않는 메서드로 잇는 것이 읽기 쉽다.</p>
+<pre><code class="language-ts">const total = orders
+  .filter(o =&gt; o.status === &#39;PAID&#39;)     // 고르기
+  .map(o =&gt; o.price * o.qty)            // 바꾸기
+  .reduce((sum, v) =&gt; sum + v, 0);      // 하나로 모으기(시작값 0 을 꼭)
+</code></pre>
+<p><code>sort</code> 는 원본을 바꾸고, 기본은 <strong>문자열 순</strong>이라 <code>[10, 9, 1].sort()</code> 가 <code>[1, 10, 9]</code> 가 된다. 숫자는 <code>sort((a, b) =&gt; a - b)</code> 로, 원본을 지키려면 <code>toSorted</code> 를 쓴다. 소수 계산은 <code>0.1 + 0.2 !== 0.3</code> 처럼 오차가 있으므로 돈은 정수(원·센트 단위)로 다룬다.</p>
+<p>파일 사이 코드는 <strong>ES 모듈</strong>(<code>export</code>·<code>import</code>)로 나눈다. 모듈은 처음 불러올 때 한 번만 실행되고 결과가 공유된다. 번들러는 쓰지 않는 export 를 빼는데(트리 셰이킹), <code>import * as</code> 나 부수 효과가 있는 모듈은 빼기 어렵다. 무거운 모듈은 <code>await import(&#39;./heavy&#39;)</code> 로 필요할 때 불러 첫 화면 번들을 줄인다(15 성능).</p>

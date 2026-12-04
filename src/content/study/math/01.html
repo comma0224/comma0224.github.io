@@ -1,0 +1,178 @@
+<h2>명제란 무엇인가</h2>
+<p>명제(proposition)는 <strong>참인지 거짓인지 하나로 정해지는 문장</strong>이다. &quot;7은 소수다&quot;는 참인 명제이고, &quot;2 + 2 = 5&quot;는 거짓인 명제다. 반면 &quot;이 음식은 맛있다&quot;처럼 사람마다 판단이 다른 문장이나 &quot;x &gt; 3&quot;처럼 x 가 정해지지 않아 참·거짓이 결정되지 않는 문장은 명제가 아니다. 변수를 포함해 값이 들어와야 참·거짓이 정해지는 문장은 <strong>명제 함수</strong>(술어, predicate)라고 따로 부른다.</p>
+<p>프로그래밍에서 <code>if</code> 조건식은 결국 참·거짓 하나로 평가되는 명제다. 이산수학의 논리는 조건식을 정확히 쓰고, 복잡한 조건을 단순하게 바꾸고, 코드가 틀렸음을 논리적으로 보이는 기초가 된다.</p>
+<h2>논리 연산자와 진리표</h2>
+<p>명제를 결합하는 기본 연산은 다섯 가지다. p, q 가 명제일 때 결과를 모든 경우에 대해 적은 표가 <strong>진리표</strong>다.</p>
+<table>
+<thead>
+<tr>
+<th>p</th>
+<th>q</th>
+<th>¬p (부정)</th>
+<th>p ∧ q (논리곱)</th>
+<th>p ∨ q (논리합)</th>
+<th>p → q (조건)</th>
+<th>p ↔ q (쌍조건)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>T</td>
+<td>T</td>
+<td>F</td>
+<td>T</td>
+<td>T</td>
+<td>T</td>
+<td>T</td>
+</tr>
+<tr>
+<td>T</td>
+<td>F</td>
+<td>F</td>
+<td>F</td>
+<td>T</td>
+<td>F</td>
+<td>F</td>
+</tr>
+<tr>
+<td>F</td>
+<td>T</td>
+<td>T</td>
+<td>F</td>
+<td>T</td>
+<td>T</td>
+<td>F</td>
+</tr>
+<tr>
+<td>F</td>
+<td>F</td>
+<td>T</td>
+<td>F</td>
+<td>F</td>
+<td>T</td>
+<td>T</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>논리곱</strong> ∧ 는 둘 다 참일 때만 참 — 코드의 <code>&amp;&amp;</code></li>
+<li><strong>논리합</strong> ∨ 는 둘 다 거짓일 때만 거짓 — 코드의 <code>||</code>. 일상어의 &quot;또는&quot;과 달리 둘 다 참이어도 참이다(포함적 or). 둘 중 하나만 참일 때 참인 것은 <strong>배타적 논리합</strong> ⊕(XOR)로 따로 쓴다</li>
+<li><strong>조건</strong> p → q 는 &quot;p 이면 q&quot;다. 가장 헷갈리는 점은 <strong>p 가 거짓이면 q 와 무관하게 참</strong>이라는 것이다. &quot;비가 오면 우산을 쓴다&quot;는 약속은 비가 안 온 날 우산을 쓰든 말든 어긴 것이 아니다. 거짓이 되는 경우는 오직 p 참·q 거짓 한 가지다</li>
+<li><strong>쌍조건</strong> p ↔ q 는 둘의 진리값이 같을 때 참이다. (p → q) ∧ (q → p) 와 같다</li>
+</ul>
+<p>진리표의 행 수는 명제 변수가 n 개면 2ⁿ 개다. 변수가 3개면 8행, 4개면 16행이다.</p>
+<h2>조건문의 역·이·대우</h2>
+<p>p → q 에서 자리를 바꾸거나 부정해 만든 세 명제는 이름이 있다.</p>
+<table>
+<thead>
+<tr>
+<th>이름</th>
+<th>식</th>
+<th>원래 명제와</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>역(converse)</td>
+<td>q → p</td>
+<td>진리값이 다를 수 있음</td>
+</tr>
+<tr>
+<td>이(inverse)</td>
+<td>¬p → ¬q</td>
+<td>진리값이 다를 수 있음</td>
+</tr>
+<tr>
+<td>대우(contrapositive)</td>
+<td>¬q → ¬p</td>
+<td><strong>항상 같음</strong></td>
+</tr>
+</tbody></table>
+<p>&quot;n 이 4의 배수이면 n 은 짝수다&quot;는 참이다. 그 역 &quot;짝수이면 4의 배수다&quot;는 6 에서 깨지므로 거짓이다. 대우 &quot;짝수가 아니면 4의 배수가 아니다&quot;는 원래 명제와 항상 같은 값이라 참이다. 역과 이는 서로 대우 관계라서 둘의 진리값은 같다.</p>
+<p>대우가 원래 명제와 동치라는 사실은 증명에서 많이 쓴다. &quot;n² 이 짝수이면 n 은 짝수다&quot;를 직접 보이기는 어렵지만, 대우 &quot;n 이 홀수이면 n² 은 홀수다&quot;는 n = 2k+1 을 제곱해 바로 보일 수 있다.</p>
+<h2>항진명제·모순명제·논리적 동치</h2>
+<p>모든 경우에 참인 식을 <strong>항진명제</strong>(tautology), 모든 경우에 거짓인 식을 <strong>모순명제</strong>(contradiction)라 한다. p ∨ ¬p 는 항진명제, p ∧ ¬p 는 모순명제다. 두 식의 진리표가 완전히 같으면 <strong>논리적 동치</strong>(≡)라 한다. p ≡ q 는 p ↔ q 가 항진명제라는 말과 같다.</p>
+<p>자주 쓰는 동치 법칙은 조건식을 단순화할 때 그대로 쓰인다.</p>
+<table>
+<thead>
+<tr>
+<th>법칙</th>
+<th>식</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>드모르간</td>
+<td>¬(p ∧ q) ≡ ¬p ∨ ¬q, ¬(p ∨ q) ≡ ¬p ∧ ¬q</td>
+</tr>
+<tr>
+<td>조건의 변형</td>
+<td>p → q ≡ ¬p ∨ q</td>
+</tr>
+<tr>
+<td>분배</td>
+<td>p ∧ (q ∨ r) ≡ (p ∧ q) ∨ (p ∧ r)</td>
+</tr>
+<tr>
+<td>흡수</td>
+<td>p ∨ (p ∧ q) ≡ p</td>
+</tr>
+<tr>
+<td>이중 부정</td>
+<td>¬¬p ≡ p</td>
+</tr>
+</tbody></table>
+<pre><code class="language-python">if not (is_admin and is_active):   # ¬(p ∧ q) — 드모르간 법칙으로 부정을 안으로 밀어 넣기
+    ...
+if (not is_admin) or (not is_active):   # ¬p ∨ ¬q — 같은 뜻
+    ...
+</code></pre>
+<p>p → q ≡ ¬p ∨ q 는 특히 중요하다. 조건문을 코드로 옮길 때 <code>if p and not q: 실패</code> 또는 <code>ok = (not p) or q</code> 로 쓰는 근거가 된다.</p>
+<h2>한정자: 모든 것과 어떤 것</h2>
+<p>명제 함수 P(x) 에 범위를 붙여 명제로 만드는 기호가 <strong>한정자</strong>(quantifier)다.</p>
+<ul>
+<li><strong>전칭 한정자</strong> ∀x P(x): 범위 안의 <strong>모든</strong> x 에 대해 P(x) 가 참이다</li>
+<li><strong>존재 한정자</strong> ∃x P(x): P(x) 가 참인 x 가 <strong>적어도 하나</strong> 있다</li>
+</ul>
+<p>둘의 부정은 서로 바뀐다. ¬∀x P(x) ≡ ∃x ¬P(x) (&quot;모두 참은 아니다&quot; = &quot;거짓인 것이 하나는 있다&quot;), ¬∃x P(x) ≡ ∀x ¬P(x). 이는 드모르간 법칙을 무한히 많은 항에 적용한 것으로 볼 수 있다.</p>
+<p>한정자가 겹치면 <strong>순서가 뜻을 바꾼다</strong>. ∀x ∃y (y &gt; x) 는 &quot;어떤 수든 그보다 큰 수가 있다&quot;로 참이지만, ∃y ∀x (y &gt; x) 는 &quot;모든 수보다 큰 수 하나가 있다&quot;로 거짓이다. 같은 종류의 한정자끼리(∀x ∀y)는 순서를 바꿔도 된다.</p>
+<pre><code class="language-python">all(x % 2 == 0 for x in nums)   # 모든 원소가 짝수인가
+any(x % 2 == 0 for x in nums)   # 짝수인 원소가 하나라도 있는가
+</code></pre>
+<p>빈 목록에서 <code>all()</code> 은 True, <code>any()</code> 는 False 다.</p>
+<p>빈 집합에서 ∀x P(x) 는 반례가 없으므로 참이다. 이를 <strong>공허한 참</strong>(vacuous truth)이라 하며, 조건문 p → q 에서 p 가 거짓이면 참인 것과 같은 원리다.</p>
+<h2>추론 규칙</h2>
+<p>전제들에서 결론을 끌어내는 올바른 틀을 <strong>추론 규칙</strong>이라 한다. 결론이 전제에서 반드시 따라 나오면 그 논증은 <strong>타당</strong>(valid)하다.</p>
+<table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>전제</th>
+<th>결론</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>긍정 논법(modus ponens)</td>
+<td>p → q, p</td>
+<td>q</td>
+</tr>
+<tr>
+<td>부정 논법(modus tollens)</td>
+<td>p → q, ¬q</td>
+<td>¬p</td>
+</tr>
+<tr>
+<td>가설적 삼단논법</td>
+<td>p → q, q → r</td>
+<td>p → r</td>
+</tr>
+<tr>
+<td>선언적 삼단논법</td>
+<td>p ∨ q, ¬p</td>
+<td>q</td>
+</tr>
+</tbody></table>
+<p>흔한 <strong>오류</strong>는 &quot;p → q 이고 q 이므로 p&quot;(후건 긍정의 오류)와 &quot;p → q 이고 ¬p 이므로 ¬q&quot;(전건 부정의 오류)다. &quot;비가 오면 땅이 젖는다. 땅이 젖었다. 그러므로 비가 왔다&quot;는 물을 뿌렸을 수도 있어 타당하지 않다. 이 둘은 각각 역과 이를 원래 명제로 착각한 것이다.</p>
+<pre><code class="language-mermaid">graph LR
+  P[&quot;p → q&quot;] --&gt; MP[&quot;p 가 참 ⇒ q 참 (긍정 논법)&quot;]
+  P --&gt; MT[&quot;q 가 거짓 ⇒ p 거짓 (부정 논법)&quot;]
+  P -. 오류 .-&gt; AC[&quot;q 가 참 ⇒ p 참? (후건 긍정)&quot;]
+  P -. 오류 .-&gt; DA[&quot;p 가 거짓 ⇒ q 거짓? (전건 부정)&quot;]
+</code></pre>
+<p>디버깅은 사실상 추론 규칙의 연속이다. &quot;이 함수가 호출되면 로그가 남는다. 로그가 없다. 그러므로 호출되지 않았다&quot;는 부정 논법으로 타당하다. 반면 &quot;로그가 있으니 이 함수가 호출된 것&quot;은 같은 로그를 남기는 다른 경로가 있을 수 있어 후건 긍정의 오류가 될 수 있다.</p>

@@ -1,0 +1,172 @@
+<h2>커버리지는 무엇을 세나</h2>
+<p><strong>커버리지</strong>(coverage)는 테스트를 돌리는 동안 본 코드의 어느 부분이 <strong>실행되었는지</strong> 센 비율이다. 자주 쓰는 기준은 넷이다.</p>
+<table>
+<thead>
+<tr>
+<th>기준</th>
+<th>세는 것</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>줄(line)</td>
+<td>한 번이라도 실행된 줄</td>
+<td>가장 흔히 보는 숫자</td>
+</tr>
+<tr>
+<td>문장(statement)</td>
+<td>실행된 문장</td>
+<td>한 줄에 문장이 여럿이면 줄과 다름</td>
+</tr>
+<tr>
+<td>가지(branch)</td>
+<td><code>if</code>·<code>?:</code>·<code>&amp;&amp;</code> 의 참·거짓 갈래 중 지나간 것</td>
+<td>줄보다 엄격</td>
+</tr>
+<tr>
+<td>함수(function)</td>
+<td>한 번이라도 불린 함수</td>
+<td>가장 느슨</td>
+</tr>
+</tbody></table>
+<p>예를 들어 다음 함수와 테스트를 보자.</p>
+<pre><code class="language-java">static int fee(int age, boolean member) {
+    int f = 10000;
+    if (age &lt; 13)
+        f = 5000;
+    if (member)
+        f -= 1000;
+    return f;
+}
+// 테스트: fee(20, true) == 9000
+</code></pre>
+<p>실행된 줄은 <code>f = 5000</code> 을 뺀 5줄이므로 줄 커버리지는 5/6(약 83%)다. 가지는 <code>if</code> 두 개의 참·거짓 4갈래 중 <code>age &lt; 13</code> 거짓·<code>member</code> 참 2갈래만 지났으니 2/4(50%)다. 같은 테스트도 기준에 따라 숫자가 크게 다르다.</p>
+<h2>도구</h2>
+<table>
+<thead>
+<tr>
+<th>쪽</th>
+<th>도구</th>
+<th>쓰는 법(대표 예)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Java</td>
+<td>JaCoCo</td>
+<td>Gradle 에 <code>jacoco</code> 플러그인, <code>./gradlew test jacocoTestReport</code> → <code>build/reports/jacoco/</code> HTML</td>
+</tr>
+<tr>
+<td>JS·TS</td>
+<td>Vitest + <code>@vitest/coverage-v8</code>(또는 istanbul)</td>
+<td><code>vitest run --coverage</code> → <code>coverage/</code> HTML</td>
+</tr>
+</tbody></table>
+<p>보고서는 파일마다 줄을 색으로 칠해 보여 준다(초록 실행, 빨강 미실행, 노랑 일부 가지만). 숫자보다 <strong>빨간 줄이 어디인가</strong>가 쓸모 있다. 예외 처리 줄, 드문 분기, 경계 조건이 빨갛다면 테스트가 놓친 곳이다.</p>
+<h2>커버리지 100% 의 함정</h2>
+<p>커버리지는 &quot;실행되었다&quot; 만 센다. <strong>확인했는지는 모른다.</strong></p>
+<pre><code class="language-java">@Test
+void 요금() {
+    fee(20, true);
+    fee(10, false);     // 줄 100%, 가지 100% — 그런데 확인이 하나도 없다
+}
+</code></pre>
+<p>이 테스트는 줄·가지 모두 100% 를 만들지만 <code>fee</code> 가 무엇을 돌려주든 통과한다. 반대로 확인을 넣어도 놓치는 것이 있다.</p>
+<ul>
+<li><strong>경계</strong>: <code>age &lt; 13</code> 을 <code>age &lt;= 13</code> 으로 잘못 써도, 20세와 10세만 넣은 테스트는 둘 다 통과한다. 13세를 넣어야 갈린다.</li>
+<li><strong>조합</strong>: 가지 100% 여도 &quot;13세 미만이면서 회원&quot; 같은 조합(경로)은 실행되지 않았을 수 있다.</li>
+<li><strong>없는 코드</strong>: 요구 사항에 있는데 아예 짜지 않은 분기는 커버리지에 잡히지 않는다. 없는 줄은 빨갛게 칠해지지도 않는다.</li>
+</ul>
+<p>그래서 커버리지는 <strong>낮을 때 쓸모 있는 신호</strong>다. 30% 라면 확실히 확인 안 된 곳이 많다. 90% 라고 해서 잘 확인되었다는 뜻은 아니다. 커버리지를 목표 숫자로 강제하면 확인 없는 테스트로 숫자만 채우는 일이 생긴다 — 측정값이 목표가 되면 좋은 측정값이 아니게 된다.</p>
+<h2>돌연변이 테스트 — 테스트를 테스트하기</h2>
+<p><strong>돌연변이 테스트</strong>(mutation testing)는 본 코드를 일부러 조금씩 망가뜨린(돌연변이) 판을 여러 개 만들고, 각 판에서 테스트를 돌린다.</p>
+<table>
+<thead>
+<tr>
+<th>돌연변이 예</th>
+<th>원래</th>
+<th>바꾼 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>경계</td>
+<td><code>age &lt; 13</code></td>
+<td><code>age &lt;= 13</code></td>
+</tr>
+<tr>
+<td>산술</td>
+<td><code>f -= 1000</code></td>
+<td><code>f += 1000</code></td>
+</tr>
+<tr>
+<td>조건 뒤집기</td>
+<td><code>if (member)</code></td>
+<td><code>if (!member)</code></td>
+</tr>
+<tr>
+<td>반환값</td>
+<td><code>return f;</code></td>
+<td><code>return 0;</code></td>
+</tr>
+</tbody></table>
+<p>테스트가 실패하면 그 돌연변이는 <strong>잡혔다</strong>(killed), 모두 통과하면 <strong>살아남았다</strong>(survived). 살아남은 돌연변이는 &quot;이 부분이 틀려도 테스트가 모른다&quot; 는 뜻이다. 잡힌 비율이 돌연변이 점수다. Java 는 PIT(pitest), JS·TS 는 Stryker 가 대표적이다. 모든 줄마다 테스트를 여러 번 돌리므로 <strong>매우 느리다</strong> — 전체에 늘 돌리기보다 돈·권한 계산처럼 중요한 모듈에 가끔 돌린다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  S[본 코드] --&gt; M1[&quot;돌연변이 1: 작다 → 작거나 같다&quot;]
+  S --&gt; M2[&quot;돌연변이 2: 빼기 → 더하기&quot;]
+  M1 --&gt; T1{테스트}
+  M2 --&gt; T2{테스트}
+  T1 -- 모두 통과 --&gt; A[살아남음: 13세 테스트가 없다]
+  T2 -- 실패 --&gt; K[잡힘]
+</code></pre>
+<h2>테스트 품질을 떨어뜨리는 냄새</h2>
+<table>
+<thead>
+<tr>
+<th>냄새</th>
+<th>모양</th>
+<th>문제</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>확인 없음</td>
+<td>부르기만 하고 끝</td>
+<td>커버리지만 올리고 아무것도 지키지 않음</td>
+</tr>
+<tr>
+<td>확인 룰렛</td>
+<td>이유 없는 확인 수십 줄, 메시지 없음</td>
+<td>실패해도 무엇이 깨졌는지 모름</td>
+</tr>
+<tr>
+<td>잠자는 테스트</td>
+<td><code>Thread.sleep</code>·<code>waitForTimeout</code></td>
+<td>느리고 불안정</td>
+</tr>
+<tr>
+<td>조건 있는 테스트</td>
+<td>테스트 안 <code>if</code>·<code>for</code></td>
+<td>확인을 건너뛰고 통과 가능</td>
+</tr>
+<tr>
+<td>미스터리 손님</td>
+<td>결과를 정하는 값이 도우미·파일에 숨음</td>
+<td>이유를 모름</td>
+</tr>
+<tr>
+<td>과한 명세</td>
+<td>내부 호출 순서까지 <code>verify</code></td>
+<td>리팩터링마다 깨짐</td>
+</tr>
+<tr>
+<td>꺼 둔 테스트</td>
+<td>이유 없는 <code>@Disabled</code>·<code>it.skip</code></td>
+<td>아무것도 지키지 않음</td>
+</tr>
+</tbody></table>
+<p>이 냄새들은 커버리지 숫자에는 보이지 않는다. 테스트 코드도 리뷰하고, 한 번씩 기대값을 바꿔 실패하는지 확인하는 습관이 숫자보다 낫다.</p>
+<h2>숫자를 쓰는 현실적인 방법</h2>
+<ul>
+<li>전체 목표 숫자보다 <strong>새로 바꾼 코드</strong>의 빨간 줄을 본다. 변경마다 &quot;새 분기에 테스트가 있나&quot; 만 확인해도 효과가 크다.</li>
+<li>생성된 코드, 설정 클래스, <code>main</code>, 값만 담는 record 는 보고서에서 빼 숫자가 의미 있게 한다.</li>
+<li>문턱값(예: &quot;가지 커버리지 60% 아래면 빌드 실패&quot;)을 둔다면 <strong>떨어지지 않게 막는</strong> 용도로, 지금 값 근처에 둔다. 높은 목표를 강제하면 확인 없는 테스트가 늘어난다.</li>
+<li>돈·권한·데이터 삭제 같은 위험한 곳은 커버리지 대신 경계값 테스트·돌연변이 테스트로 깊이 본다(swe 08 &#39;무엇을 테스트하나&#39;).</li>
+</ul>

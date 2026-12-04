@@ -1,0 +1,93 @@
+<h2>디자인 패턴이란</h2>
+<p>같은 종류의 설계 문제는 프로젝트가 달라도 반복해서 나타난다. &quot;객체를 만드는 과정이 복잡하다&quot;, &quot;객체의 상태가 바뀔 때 여러 곳에 알려야 한다&quot;, &quot;알고리즘을 실행 중에 바꿔 끼우고 싶다&quot; 같은 문제다. <strong>디자인 패턴</strong>은 이런 반복되는 문제에 대해 검증된 해법에 <strong>이름을 붙여</strong> 정리한 것이다. 1994년 네 저자(GoF)가 23개를 정리한 책이 출발점이다.</p>
+<p>패턴의 가치는 코드 자체보다 <strong>어휘</strong>에 있다. &quot;여기는 전략 패턴으로 가자&quot;는 한마디로 인터페이스 하나와 구현 여럿, 그리고 그것을 갈아 끼우는 구조를 팀원 모두가 떠올린다. 패턴은 크게 세 부류로 나뉜다.</p>
+<table>
+<thead>
+<tr>
+<th>부류</th>
+<th>다루는 문제</th>
+<th>대표 패턴</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>생성</td>
+<td>객체를 어떻게 만들 것인가</td>
+<td>싱글턴, 팩토리 메서드, 빌더</td>
+</tr>
+<tr>
+<td>구조</td>
+<td>객체들을 어떻게 조합할 것인가</td>
+<td>어댑터, 데코레이터, 프록시, 퍼사드</td>
+</tr>
+<tr>
+<td>행위</td>
+<td>객체들이 어떻게 협력하고 책임을 나눌 것인가</td>
+<td>전략, 옵저버, 템플릿 메서드, 커맨드</td>
+</tr>
+</tbody></table>
+<p>패턴 대부분은 앞 단원의 원칙(개방-폐쇄, 의존 역전, 합성 선호)을 특정 상황에 구체화한 것이다. 그래서 원칙을 이해하면 패턴은 외우는 것이 아니라 <strong>유도</strong>된다.</p>
+<h2>생성 패턴</h2>
+<p>**싱글턴(Singleton)**은 클래스의 인스턴스가 <strong>하나만</strong> 존재하게 하고 어디서나 그 하나에 접근하게 한다. 설정 객체, 로그 기록기, 커넥션 풀처럼 둘이 있으면 안 되는 것에 쓴다.</p>
+<pre><code class="language-java">public final class Config {
+    private static final Config INSTANCE = new Config();
+    private Config() { }                             // 밖에서 new 금지
+    public static Config get() { return INSTANCE; }
+}
+</code></pre>
+<p>편리하지만 가장 많이 <strong>남용</strong>되는 패턴이기도 하다. 싱글턴은 사실상 전역 변수라서 어디서든 접근·변경될 수 있고, 테스트에서 가짜로 바꿔 끼우기 어렵다. 요즘은 &quot;하나만 만든다&quot;는 결정을 클래스 안에 박지 않고 DI 컨테이너가 하나만 만들어 주입하는 쪽을 선호한다.</p>
+<p>**팩토리 메서드(Factory Method)**는 객체 생성을 메서드 뒤로 숨긴다. 호출하는 쪽은 <code>new ConcreteClass()</code> 대신 <code>create(type)</code> 을 부르고, 어떤 구체 클래스가 만들어지는지는 팩토리가 정한다. 구체 클래스 이름이 호출처에 퍼지지 않으므로 새 종류를 추가해도 팩토리만 고치면 된다. 엄밀히 말하면 아래처럼 정적 메서드 하나가 분기하는 형태는 <strong>단순(정적) 팩토리</strong>이고, GoF 의 팩토리 메서드는 부모 클래스의 생성 메서드를 자식 클래스가 재정의해 어떤 객체를 만들지 정하는 형태다. 실무에서는 둘을 묶어 팩토리라 부르는 일이 많다.</p>
+<pre><code class="language-java">interface Notifier { void send(String msg); }
+
+class NotifierFactory {
+    static Notifier create(String channel) {
+        return switch (channel) {
+            case &quot;email&quot; -&gt; new EmailNotifier();
+            case &quot;sms&quot;   -&gt; new SmsNotifier();
+            default -&gt; throw new IllegalArgumentException(channel);
+        };
+    }
+}
+</code></pre>
+<p>**빌더(Builder)**는 매개변수가 많고 일부가 선택적인 객체를 <strong>단계별로</strong> 만든다. 생성자에 인자 여덟 개를 순서대로 넣는 대신 이름 붙은 메서드를 연쇄 호출한다. 어느 값이 무엇인지 읽히고, 선택 항목은 생략할 수 있으며, 마지막 <code>build()</code> 에서 한꺼번에 검증해 불변 객체를 만들 수 있다.</p>
+<pre><code class="language-java">HttpRequest req = HttpRequest.builder()
+    .url(&quot;https://example.com&quot;)
+    .method(&quot;POST&quot;)
+    .timeout(3000)
+    .header(&quot;Accept&quot;, &quot;application/json&quot;)
+    .build();
+</code></pre>
+<h2>구조 패턴</h2>
+<p>**어댑터(Adapter)**는 인터페이스가 맞지 않는 두 코드를 <strong>중간에서 변환</strong>해 잇는다. 우리 코드가 <code>PaymentGateway</code> 인터페이스를 기대하는데 외부 라이브러리는 <code>pay(amount, currency)</code> 라는 다른 모양이라면, 외부 것을 감싸 우리 인터페이스로 바꿔 주는 클래스가 어댑터다. 외부 코드도, 우리 코드도 고치지 않는다.</p>
+<p>**데코레이터(Decorator)**는 객체를 <strong>같은 인터페이스의 다른 객체로 감싸</strong> 기능을 덧붙인다. 상속 대신 합성으로 기능을 조합하므로 조합이 자유롭다.</p>
+<pre><code class="language-java">Reader r = new BufferedReader(new InputStreamReader(new FileInputStream(&quot;a.txt&quot;)));
+</code></pre>
+<p>자바 입출력 스트림이 전형적 예다. 파일 읽기에 문자 변환을 덧씌우고 다시 버퍼링을 덧씌운다. 상속으로 했다면 <code>BufferedFileReader</code>, <code>BufferedSocketReader</code> 처럼 조합마다 클래스가 필요했을 것이다.</p>
+<p>**프록시(Proxy)**는 데코레이터와 모양이 같지만 목적이 다르다. 기능을 더하는 것이 아니라 <strong>접근을 제어</strong>한다. 실제 객체를 필요할 때까지 만들지 않거나(지연 로딩), 권한을 확인하거나, 원격 객체인 것을 감춘다. 스프링의 트랜잭션·캐시 처리가 프록시로 구현된다 — 메서드 호출을 가로채 앞뒤에 트랜잭션 시작·커밋을 끼워 넣는다.</p>
+<p>**퍼사드(Facade)**는 복잡한 하위 시스템 여러 개를 <strong>단순한 창구 하나</strong>로 감춘다. 주문 처리에 재고 확인·결제·배송 예약·메일 발송이 필요하다면 <code>OrderFacade.place(order)</code> 하나가 그 순서를 안다. 호출하는 쪽은 하위 시스템의 존재를 몰라도 된다.</p>
+<pre><code class="language-mermaid">graph LR
+  C[클라이언트] --&gt; F[OrderFacade.place]
+  F --&gt; I[재고]
+  F --&gt; P[결제]
+  F --&gt; D[배송]
+  F --&gt; M[메일]
+</code></pre>
+<h2>행위 패턴</h2>
+<p>**전략(Strategy)**은 알고리즘을 인터페이스로 뽑아 <strong>실행 중에 갈아 끼울</strong> 수 있게 한다. 앞 단원의 <code>DiscountPolicy</code> 가 그대로 전략 패턴이다. 정렬 기준을 <code>Comparator</code> 로 넘기는 것, 결제 수단을 <code>PaymentMethod</code> 구현으로 두는 것이 모두 전략이다. 개방-폐쇄 원칙의 가장 직접적인 구현이며, 함수를 값으로 넘길 수 있는 언어에서는 인터페이스 대신 람다 하나로 끝나기도 한다.</p>
+<p>**옵저버(Observer)**는 한 객체의 상태가 바뀌면 <strong>등록된 여러 객체에 자동으로 알린다</strong>. 알리는 쪽(주제)은 듣는 쪽(옵저버)이 누구인지 모르고, 그저 등록된 목록을 순회하며 <code>update()</code> 를 부른다. GUI 의 버튼 클릭 리스너, 이벤트 버스, 스프레드시트의 셀 참조 갱신이 모두 옵저버다. 주제와 옵저버가 느슨하게 결합되는 대신, 알림 순서와 성능을 예측하기 어렵고 등록 해제를 잊으면 메모리 누수가 된다.</p>
+<pre><code class="language-java">interface Listener { void onChanged(int value); }
+
+class Counter {
+    private final List&lt;Listener&gt; listeners = new ArrayList&lt;&gt;();
+    private int value;
+    void subscribe(Listener l) { listeners.add(l); }
+    void increment() {
+        value++;
+        for (Listener l : listeners) l.onChanged(value);   // 누가 듣는지 모른다
+    }
+}
+</code></pre>
+<p>**템플릿 메서드(Template Method)**는 처리 흐름의 뼈대를 부모에 두고 일부 단계만 자식이 채운다. 전략이 합성으로 알고리즘 전체를 바꾸는 반면, 템플릿 메서드는 상속으로 알고리즘의 <strong>일부 단계</strong>를 바꾼다. 흐름이 고정이고 변하는 단계가 적을 때 알맞다.</p>
+<p>**커맨드(Command)**는 요청 자체를 객체로 만든다. &quot;저장&quot;, &quot;삭제&quot;, &quot;글자 굵게&quot; 같은 동작을 <code>execute()</code> 를 가진 객체로 포장하면 요청을 큐에 넣거나, 기록해 두었다가 <strong>실행 취소(undo)</strong> 하거나, 매크로로 묶을 수 있다. 편집기의 되돌리기가 전형적이다.</p>
+<h2>패턴을 쓸 때와 쓰지 말 때</h2>
+<p>패턴은 문제가 <strong>먼저</strong> 있고 그 해법으로 오는 것이다. 패턴을 적용하려고 문제를 찾으면 간단한 코드가 인터페이스·팩토리·빌더로 뒤덮인다. 구현이 하나뿐인 전략, 필드 둘짜리 객체의 빌더, 모든 서비스의 싱글턴은 패턴의 이름만 빌린 복잡도다.</p>
+<p>반대로 패턴을 몰라서 같은 구조를 어설프게 다시 만드는 일도 흔하다. 타입별 <code>if</code> 가 반복되면 전략, 생성자 인자가 여섯 개를 넘으면 빌더, 상태 변화를 여기저기서 폴링하고 있다면 옵저버를 떠올릴 수 있어야 한다. 패턴은 <strong>알고 있되, 필요가 보일 때 꺼내 쓰는 것</strong>이다.</p>

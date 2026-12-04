@@ -1,0 +1,90 @@
+<h2>조건부 타입: 타입 수준의 if</h2>
+<p>04 목차의 유틸리티 타입은 두 가지 도구로 만들어진다. 그중 하나가 <strong>조건부 타입</strong>이다. 모양은 삼항 연산자와 같다.</p>
+<pre><code class="language-ts">type IsStr&lt;T&gt; = T extends string ? &#39;y&#39; : &#39;n&#39;;
+type A = IsStr&lt;&#39;a&#39;&gt;;         // &#39;y&#39;  — &#39;a&#39; 는 string 에 들어간다
+type B = IsStr&lt;number&gt;;      // &#39;n&#39;
+</code></pre>
+<p><code>T extends string</code> 은 &quot;T 를 string 에 넣을 수 있는가(부분집합인가)&quot; 라는 질문이다. 제네릭 제약의 <code>extends</code> 와 같은 뜻이지만, 여기서는 참·거짓에 따라 다른 타입을 고른다. 실무에서 직접 조건부 타입을 쓸 일은 라이브러리보다 적다. 그래도 라이브러리의 타입 오류 문구나 <code>.d.ts</code> 를 읽으려면 이 문법을 알아야 하고, 몇몇 반복 작업(응답 타입에서 값 꺼내기 등)에서는 크게 줄여 준다. 조건부 타입이 너무 깊어지면 타입 검사가 느려지고 오류 문구도 읽기 어려워지므로, 앱 코드에서는 짧게 쓰는 편이 좋다.</p>
+<h2>분배: 유니온은 하나씩 따로 계산된다</h2>
+<p>타입 매개변수 <code>T</code> 를 그대로 <code>extends</code> 왼쪽에 둔 조건부 타입에 유니온을 넣으면, 유니온의 <strong>각 경우마다 따로</strong> 계산한 뒤 결과를 다시 유니온으로 합친다. 이를 <strong>분배 조건부 타입</strong>이라 한다.</p>
+<pre><code class="language-ts">type C = IsStr&lt;string | number&gt;;   // IsStr&lt;string&gt; | IsStr&lt;number&gt; = &#39;y&#39; | &#39;n&#39;
+type ToArr&lt;T&gt; = T extends unknown ? T[] : never;
+type D = ToArr&lt;string | number&gt;;   // string[] | number[]   ((string | number)[] 가 아니다)
+type E = IsStr&lt;never&gt;;             // never — 빈 유니온은 계산할 경우가 없다
+type F = IsStr&lt;boolean&gt;;           // &#39;n&#39; — boolean 은 true | false 로 나뉘어 계산된다
+</code></pre>
+<p>분배가 <code>Exclude</code>·<code>Extract</code> 의 원리다. <code>Exclude&lt;U, X&gt; = U extends X ? never : U</code> 는 경우마다 X 에 들어가면 지우고(never 는 유니온에서 사라진다) 아니면 남긴다. 04 목차에서 판별 유니온에 <code>Omit</code> 을 경우마다 쓰려고 <code>S extends unknown ? Omit&lt;S, &#39;id&#39;&gt; : never</code> 를 쓴 것도 같은 원리다.</p>
+<p>분배를 원하지 않으면 양쪽을 대괄호로 감싼다.</p>
+<pre><code class="language-ts">type IsStr2&lt;T&gt; = [T] extends [string] ? &#39;y&#39; : &#39;n&#39;;
+type G = IsStr2&lt;string | number&gt;;  // &#39;n&#39; — 유니온 전체를 한 번에 본다
+</code></pre>
+<p><code>any</code> 를 넣으면 양쪽 결과의 유니온(<code>&#39;y&#39; | &#39;n&#39;</code>)이 나온다는 점도 기억해 둘 만하다. 분배는 <code>T</code> 가 <strong>맨몸으로</strong> 왼쪽에 있을 때만 일어난다.</p>
+<h2>infer: 모양에서 일부를 꺼낸다</h2>
+<p>조건부 타입의 <code>extends</code> 오른쪽에서 <code>infer</code> 로 이름을 붙이면, 맞아떨어진 부분을 꺼내 쓸 수 있다.</p>
+<pre><code class="language-ts">type ElemOf&lt;T&gt; = T extends (infer U)[] ? U : never;
+type H = ElemOf&lt;string[]&gt;;                      // string
+type Ret&lt;T&gt; = T extends (...a: any[]) =&gt; infer R ? R : never;   // ReturnType 의 원리
+type Un&lt;T&gt; = T extends Promise&lt;infer U&gt; ? Un&lt;U&gt; : T;            // Awaited 의 단순판(재귀)
+type I = Un&lt;Promise&lt;Promise&lt;string&gt;&gt;&gt;;           // string
+type IdOf&lt;T&gt; = T extends { id: infer K } ? K : &#39;none&#39;;
+</code></pre>
+<p>모양이 맞지 않으면 거짓 쪽으로 가므로 <code>ElemOf&lt;number&gt;</code> 는 <code>never</code> 다. <code>infer</code> 는 패턴 매칭이라고 생각하면 쉽다. 템플릿 리터럴과 함께 쓰면 문자열도 쪼갤 수 있다.</p>
+<pre><code class="language-ts">type Split&lt;S&gt; = S extends `${infer H}/${infer R}` ? [H, ...Split&lt;R&gt;] : [S];
+type J = Split&lt;&#39;a/b/c&#39;&gt;;    // [&#39;a&#39;, &#39;b&#39;, &#39;c&#39;]
+</code></pre>
+<h2>매핑 타입: 키마다 같은 변환</h2>
+<p>다른 도구는 <strong>매핑 타입</strong>이다. <code>keyof T</code> 의 키마다 새 속성을 만든다.</p>
+<pre><code class="language-ts">type Nullable&lt;T&gt; = { [K in keyof T]: T[K] | null };
+type Mutable&lt;T&gt;  = { -readonly [K in keyof T]: T[K] };   // readonly 떼기
+type Req&lt;T&gt;      = { [K in keyof T]-?: T[K] };           // ? 떼기 = Required
+type Flags       = { [K in &#39;a&#39; | &#39;b&#39;]: boolean };        // { a: boolean; b: boolean }
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>수식어</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>?</code> / <code>+?</code></td>
+<td>선택으로 (Partial)</td>
+</tr>
+<tr>
+<td><code>-?</code></td>
+<td>필수로 (Required)</td>
+</tr>
+<tr>
+<td><code>readonly</code> / <code>+readonly</code></td>
+<td>읽기 전용으로 (Readonly)</td>
+</tr>
+<tr>
+<td><code>-readonly</code></td>
+<td>읽기 전용 떼기</td>
+</tr>
+</tbody></table>
+<p><code>as</code> 를 붙이면 <strong>키 이름을 바꾸거나 거를</strong> 수 있다(키 다시 매기기). 결과 키가 <code>never</code> 면 그 속성은 빠진다.</p>
+<pre><code class="language-ts">type Getters&lt;T&gt; = { [K in keyof T as `get${Capitalize&lt;string &amp; K&gt;}`]: () =&gt; T[K] };
+type K1 = Getters&lt;{ id: number; nick: string }&gt;;   // { getId: () =&gt; number; getNick: () =&gt; string }
+
+type OnlyStr&lt;T&gt; = { [K in keyof T as T[K] extends string ? K : never]: T[K] };
+type K2 = OnlyStr&lt;{ id: number; nick: string }&gt;;   // { nick: string }
+</code></pre>
+<p><code>string &amp; K</code> 는 키가 <code>number</code>·<code>symbol</code> 일 수도 있어 <code>Capitalize</code> 에 넣기 전에 문자열만 남기는 장치다.</p>
+<h2>템플릿 리터럴 타입과 재귀</h2>
+<p>문자열 리터럴 타입을 이어 붙이는 <strong>템플릿 리터럴 타입</strong>은 유니온을 넣으면 모든 조합을 만든다.</p>
+<pre><code class="language-ts">type Ev = `on${Capitalize&lt;&#39;click&#39; | &#39;key&#39;&gt;}`;   // &#39;onClick&#39; | &#39;onKey&#39;
+type Cross = `${&#39;a&#39; | &#39;b&#39;}-${&#39;x&#39; | &#39;y&#39;}`;       // 4가지 조합
+type Path = `/api/${&#39;members&#39; | &#39;posts&#39;}/${number}`;
+const ok: Path = &#39;/api/members/3&#39;;
+const no: Path = &#39;/api/members/abc&#39;;            // 오류
+</code></pre>
+<p>조합 수는 곱으로 늘어나므로 큰 유니온끼리 곱하면 타입 검사가 느려지거나 &quot;표현이 너무 복잡하다&quot; 는 오류가 난다.</p>
+<p>타입은 자기 자신을 부를 수도 있다. 04 목차에서 본 얕은 <code>Partial</code> 을 깊게 만든 예는 다음과 같다.</p>
+<pre><code class="language-ts">type DeepPartial&lt;T&gt; = { [K in keyof T]?: T[K] extends object ? DeepPartial&lt;T[K]&gt; : T[K] };
+</code></pre>
+<pre><code class="language-mermaid">flowchart TD
+  A[&quot;DeepPartial: { a: { b: number } }&quot;] --&gt; B[&quot;a?: DeepPartial: { b: number }&quot;]
+  B --&gt; C[&quot;b?: number&quot;]
+</code></pre>
+<p>재귀 타입은 강력하지만 앱 코드에서 남발하면 편집기가 느려지고 오류가 읽기 어려워진다. &quot;같은 것을 세 번 손으로 쓰고 있다&quot; 싶을 때 꺼내는 도구로 두면 충분하다.</p>

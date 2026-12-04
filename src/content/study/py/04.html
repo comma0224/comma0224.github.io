@@ -1,0 +1,127 @@
+<h2>리스트 만들기와 꺼내기</h2>
+<p><strong>리스트</strong>(<code>list</code>)는 순서가 있고 <strong>바뀌는</strong> 값의 모음이다. 대괄호로 만들고, 서로 다른 타입을 섞어 담을 수도 있다. 인덱싱·슬라이싱 규칙은 3목차의 문자열과 똑같다.</p>
+<pre><code class="language-python">files = [&quot;a.png&quot;, &quot;b.jpg&quot;, &quot;c.png&quot;]
+files[0]          # &#39;a.png&#39;
+files[-1]         # &#39;c.png&#39;
+files[:2]         # [&#39;a.png&#39;, &#39;b.jpg&#39;] — 새 리스트
+len(files)        # 3
+&quot;b.jpg&quot; in files  # True
+</code></pre>
+<p>문자열과 달리 리스트는 제자리에서 바꿀 수 있다. <code>files[0] = &quot;z.png&quot;</code> 는 원소를 바꾸고, 슬라이스에 대입하면 여러 원소를 한 번에 바꾼다(<code>l[1:2] = [9, 9]</code> 는 한 개를 두 개로 바꾼다).</p>
+<table>
+<thead>
+<tr>
+<th>동작</th>
+<th>메서드</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>끝에 하나 추가</td>
+<td><code>l.append(x)</code></td>
+<td>x 가 리스트면 리스트째 하나로 들어간다</td>
+</tr>
+<tr>
+<td>끝에 여러 개 추가</td>
+<td><code>l.extend(목록)</code></td>
+<td>목록의 원소를 하나씩 붙인다</td>
+</tr>
+<tr>
+<td>원하는 자리에 넣기</td>
+<td><code>l.insert(i, x)</code></td>
+<td>뒤 원소가 밀린다(앞쪽 삽입은 느리다)</td>
+</tr>
+<tr>
+<td>끝에서 꺼내기</td>
+<td><code>l.pop()</code></td>
+<td>꺼낸 값을 돌려준다</td>
+</tr>
+<tr>
+<td>자리로 꺼내기</td>
+<td><code>l.pop(0)</code></td>
+<td>앞에서 꺼내기는 느리다</td>
+</tr>
+<tr>
+<td>값으로 지우기</td>
+<td><code>l.remove(x)</code></td>
+<td>처음 나온 것 하나만, 없으면 ValueError</td>
+</tr>
+<tr>
+<td>자리로 지우기</td>
+<td><code>del l[i]</code></td>
+<td>값을 돌려주지 않는다</td>
+</tr>
+<tr>
+<td>위치 찾기</td>
+<td><code>l.index(x)</code></td>
+<td>없으면 ValueError</td>
+</tr>
+</tbody></table>
+<p><code>append([3])</code> 과 <code>extend([3])</code> 의 차이가 자주 헷갈린다. <code>[1, 2].append([3])</code> 은 <code>[1, 2, [3]]</code>, <code>extend</code> 는 <code>[1, 2, 3]</code> 이다. <code>extend(&quot;ab&quot;)</code> 는 문자열을 글자 순서열로 보고 <code>&#39;a&#39;</code>, <code>&#39;b&#39;</code> 를 따로 붙인다. 앞에서 자주 꺼내는 대기열이 필요하면 <code>collections.deque</code> 가 알맞다(자료구조의 일반 원리는 ds 과목).</p>
+<h2>정렬과 모아 계산하기</h2>
+<p>정렬 방법은 둘이다. <code>l.sort()</code> 는 <strong>리스트 자체를 바꾸고 None 을 돌려준다</strong>. <code>sorted(l)</code> 은 원래 것은 두고 <strong>정렬된 새 리스트를 돌려준다</strong>. 그래서 <code>files = files.sort()</code> 라고 쓰면 files 가 None 이 되는 사고가 난다.</p>
+<pre><code class="language-python">sizes = [300, 120, 4500]
+sizes.sort()                          # sizes 가 [120, 300, 4500] 로 바뀜
+top = sorted(sizes, reverse=True)     # 새 리스트 [4500, 300, 120]
+
+names = [&quot;b.png&quot;, &quot;A.png&quot;, &quot;c.png&quot;]
+sorted(names)                         # [&#39;A.png&#39;, &#39;b.png&#39;, &#39;c.png&#39;] — 대문자가 먼저
+sorted(names, key=str.lower)          # 대소문자 무시 정렬
+
+logs = [(&quot;db&quot;, 3), (&quot;web&quot;, 10), (&quot;api&quot;, 7)]
+sorted(logs, key=lambda t: t[1], reverse=True)   # 개수가 많은 순
+</code></pre>
+<p><code>key</code> 에는 &quot;각 원소에서 비교할 값을 꺼내는 함수&quot;를 넘긴다. 문자열 비교는 글자 코드 순이라 대문자가 소문자보다 앞에 오고, <code>&quot;10&quot; &lt; &quot;9&quot;</code> 가 참이다. 숫자가 든 파일 이름을 숫자 크기대로 정렬하려면 key 에서 숫자를 꺼내 int 로 바꿔야 한다. 정렬은 <strong>안정적</strong>이라 비교값이 같은 원소는 원래 순서를 지킨다.</p>
+<p>모아서 계산하는 내장 함수도 있다. <code>sum</code>·<code>min</code>·<code>max</code>·<code>len</code> 은 숫자 리스트에, <code>any</code>(하나라도 참이면 참)·<code>all</code>(모두 참이면 참)은 조건 검사에 쓴다. <code>all([])</code> 은 참이고 <code>any([])</code> 는 거짓이다. <code>max(files, key=os.path.getsize)</code> 처럼 min·max 에도 key 를 줄 수 있다.</p>
+<h2>반복과 리스트 컴프리헨션</h2>
+<p>리스트를 돌 때 번호가 필요하면 <code>range(len(l))</code> 대신 <code>enumerate</code> 를, 두 리스트를 나란히 돌 때는 <code>zip</code> 을 쓴다.</p>
+<pre><code class="language-python">for i, name in enumerate(files, start=1):
+    print(f&quot;{i}. {name}&quot;)
+
+for name, size in zip(names, sizes):   # 짧은 쪽에서 멈춘다
+    print(name, size)
+</code></pre>
+<p>새 리스트를 만드는 반복은 <strong>리스트 컴프리헨션</strong>으로 한 줄에 쓸 수 있다. <code>[식 for 변수 in 목록 if 조건]</code> 꼴이다.</p>
+<pre><code class="language-python">pngs = [f for f in files if f.endswith(&quot;.png&quot;)]
+squares = [x * x for x in range(5)]       # [0, 1, 4, 9, 16]
+upper = [n.upper() for n in names]
+</code></pre>
+<p>읽기 쉬운 범위에서만 쓴다. 조건과 반복이 여러 겹이 되면 보통 for 문이 낫다. 결과 리스트가 필요 없고 부수 효과만 있다면(예: 출력) 컴프리헨션이 아니라 for 문을 쓴다.</p>
+<p>반복하면서 같은 리스트에서 원소를 지우면 원소를 건너뛴다. 지울 때마다 뒤 원소가 앞으로 당겨지는데 반복 위치는 그대로 다음으로 가기 때문이다.</p>
+<pre><code class="language-python">nums = [2, 4, 6, 7]
+for n in nums:
+    if n % 2 == 0:
+        nums.remove(n)
+print(nums)          # [4, 7] — 4 를 건너뜀
+nums = [n for n in [2, 4, 6, 7] if n % 2 != 0]   # [7] — 새 리스트로 거른다
+</code></pre>
+<h2>복사의 함정</h2>
+<p>리스트 대입은 복사가 아니라 이름을 하나 더 붙이는 것이다(2목차). 복사본이 필요하면 <code>l.copy()</code>·<code>l[:]</code>·<code>list(l)</code> 을 쓴다. 이 셋은 <strong>얕은 복사</strong>라 바깥 리스트만 새로 만들고 안쪽 객체는 공유한다.</p>
+<pre><code class="language-python">grid = [[0] * 3] * 3      # 같은 안쪽 리스트를 세 번 가리킴
+grid[0][0] = 1
+print(grid)               # [[1, 0, 0], [1, 0, 0], [1, 0, 0]]
+
+grid = [[0] * 3 for _ in range(3)]   # 줄마다 새 리스트
+</code></pre>
+<p><code>[[0] * 3] * 3</code> 은 2차원 표를 만들 때 가장 흔한 실수다. <code>*</code> 는 안쪽 리스트를 복사하지 않고 같은 객체를 세 번 넣는다. 컴프리헨션으로 줄마다 새로 만들어야 한다. 안쪽까지 통째로 복사해야 하면 <code>copy.deepcopy</code> 를 쓴다(얕은·깊은 복사의 일반 개념은 lang 과목).</p>
+<pre><code class="language-mermaid">flowchart LR
+  G[&quot;grid&quot;] --&gt; R1[&quot;0번 칸&quot;]
+  G --&gt; R2[&quot;1번 칸&quot;]
+  G --&gt; R3[&quot;2번 칸&quot;]
+  R1 --&gt; L[&quot;같은 리스트 [0, 0, 0]&quot;]
+  R2 --&gt; L
+  R3 --&gt; L
+</code></pre>
+<h2>튜플</h2>
+<p><strong>튜플</strong>(<code>tuple</code>)은 순서가 있지만 <strong>안 바뀌는</strong> 모음이다. 소괄호로 쓰지만 실제로 튜플을 만드는 것은 쉼표다. 그래서 원소가 하나인 튜플은 <code>(1,)</code> 처럼 쉼표가 필요하고, <code>(1)</code> 은 그냥 정수 1 이다.</p>
+<pre><code class="language-python">point = (3, 4)
+x, y = point              # 풀기(unpacking)
+size = 1920, 1080         # 괄호 없어도 튜플
+one = (&quot;only&quot;,)
+
+def min_max(nums):
+    return min(nums), max(nums)    # 사실은 튜플 하나를 돌려준다
+lo, hi = min_max([3, 9, 1])
+</code></pre>
+<p>튜플은 &quot;개수와 자리의 뜻이 정해진 묶음&quot;(좌표, 너비·높이, 함수의 여러 반환값)에, 리스트는 &quot;같은 종류가 몇 개든 늘고 줄어드는 모음&quot;에 쓴다. 튜플은 안 바뀌므로 딕셔너리 키나 집합 원소가 될 수 있고, 실수로 바뀔 걱정이 없다. 다만 튜플 안에 리스트가 들어 있으면 그 리스트 자체는 바뀔 수 있다. 튜플이 지키는 것은 &quot;어떤 객체를 가리키는가&quot;까지다.</p>
+<p>풀기에 <code>*</code> 를 쓰면 남는 원소를 모을 수 있다. <code>first, *rest = [1, 2, 3]</code> 이면 rest 는 <code>[2, 3]</code> 이다. 자리마다 이름을 붙이고 싶으면 <code>collections.namedtuple</code> 이나 10목차의 <code>dataclass</code> 를 쓴다.</p>

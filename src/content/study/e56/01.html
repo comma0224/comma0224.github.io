@@ -1,0 +1,160 @@
+<h2>약수 — 나누어떨어지게 하는 수</h2>
+<p>사탕 12개를 친구들에게 남김없이 똑같이 나누어 주려고 한다. 2명, 3명, 4명에게는 똑같이 나눌 수 있지만 5명에게는 2개가 남는다. 이처럼 어떤 수를 <strong>나누어떨어지게 하는 수</strong>를 그 수의 <strong>약수</strong>라고 한다.</p>
+<table>
+<thead>
+<tr>
+<th>나누는 수</th>
+<th>1</th>
+<th>2</th>
+<th>3</th>
+<th>4</th>
+<th>5</th>
+<th>6</th>
+<th>7</th>
+<th>8</th>
+<th>9</th>
+<th>10</th>
+<th>11</th>
+<th>12</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>12 ÷ 수</td>
+<td>12</td>
+<td>6</td>
+<td>4</td>
+<td>3</td>
+<td>2…2</td>
+<td>2</td>
+<td>1…5</td>
+<td>1…4</td>
+<td>1…3</td>
+<td>1…2</td>
+<td>1…1</td>
+<td>1</td>
+</tr>
+</tbody></table>
+<p>나머지가 없는 칸만 고르면 12의 약수는 1, 2, 3, 4, 6, 12 이다. 약수를 빠짐없이 찾을 때는 <strong>곱해서 그 수가 되는 짝</strong>을 작은 수부터 찾으면 편하다.</p>
+<div class="math-block"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">12</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">12</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">6</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">3</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">4</span></span></span></span></span></div><p>짝을 찾다가 같은 짝이 거꾸로 나오기 시작하면(4 × 3) 멈춘다. 짝의 앞쪽 수(1, 2, 3)와 뒤쪽 수(12, 6, 4)를 모으면 약수가 모두 나온다.</p>
+<p><svg width="360" height="112" viewBox="0 0 360 112" xmlns="http://www.w3.org/2000/svg"><g stroke="currentColor" stroke-width="1.5" fill="currentColor" fill-opacity="0.2"><rect x="12" y="12" width="16" height="16"/><rect x="30" y="12" width="16" height="16"/><rect x="48" y="12" width="16" height="16"/><rect x="66" y="12" width="16" height="16"/><rect x="84" y="12" width="16" height="16"/><rect x="102" y="12" width="16" height="16"/><rect x="12" y="30" width="16" height="16"/><rect x="30" y="30" width="16" height="16"/><rect x="48" y="30" width="16" height="16"/><rect x="66" y="30" width="16" height="16"/><rect x="84" y="30" width="16" height="16"/><rect x="102" y="30" width="16" height="16"/><rect x="190" y="12" width="16" height="16"/><rect x="208" y="12" width="16" height="16"/><rect x="226" y="12" width="16" height="16"/><rect x="244" y="12" width="16" height="16"/><rect x="190" y="30" width="16" height="16"/><rect x="208" y="30" width="16" height="16"/><rect x="226" y="30" width="16" height="16"/><rect x="244" y="30" width="16" height="16"/><rect x="190" y="48" width="16" height="16"/><rect x="208" y="48" width="16" height="16"/><rect x="226" y="48" width="16" height="16"/><rect x="244" y="48" width="16" height="16"/></g><g fill="currentColor" font-size="13" text-anchor="middle"><text x="65" y="90">2줄 × 6개 = 12</text><text x="225" y="90">3줄 × 4개 = 12</text><text x="180" y="108">직사각형으로 늘어놓을 수 있는 줄 수 = 약수</text></g></svg></p>
+<p>모든 수의 약수에는 <strong>1과 자기 자신</strong>이 들어 있다. 1 은 어떤 수든 나누어떨어지게 하고, 자기 자신으로 나누면 몫이 1 이기 때문이다. 약수 중 가장 큰 수는 자기 자신이고 가장 작은 수는 1 이다. 7 처럼 약수가 1 과 자기 자신 둘뿐인 수도 있다. 이런 수는 중학교에서 소수(素數)라는 이름으로 다시 배운다.</p>
+<h2>배수 — 몇 배 한 수</h2>
+<p>어떤 수를 1배, 2배, 3배, … 한 수를 그 수의 <strong>배수</strong>라고 한다. 4 의 배수는 4, 8, 12, 16, 20, … 으로 끝없이 이어진다. 배수 중 가장 작은 것은 자기 자신이고, 가장 큰 배수는 없다.</p>
+<table>
+<thead>
+<tr>
+<th>몇 배</th>
+<th>1배</th>
+<th>2배</th>
+<th>3배</th>
+<th>4배</th>
+<th>5배</th>
+<th>…</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>6의 배수</td>
+<td>6</td>
+<td>12</td>
+<td>18</td>
+<td>24</td>
+<td>30</td>
+<td>…</td>
+</tr>
+</tbody></table>
+<p>어떤 수가 4 의 배수인지 확인하려면 4 로 나누어 보면 된다. 나누어떨어지면 배수이다. 자주 쓰는 빠른 확인법은 다음과 같다.</p>
+<ul>
+<li>2 의 배수: 일의 자리 숫자가 0, 2, 4, 6, 8</li>
+<li>5 의 배수: 일의 자리 숫자가 0 또는 5</li>
+<li>3 의 배수: 각 자리 숫자의 합이 3 의 배수(예: 312 → 3 + 1 + 2 = 6)</li>
+<li>9 의 배수: 각 자리 숫자의 합이 9 의 배수(예: 729 → 7 + 2 + 9 = 18)</li>
+</ul>
+<h2>약수와 배수의 관계</h2>
+<p><span><span class="katex"><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">12</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">3</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">4</span></span></span></span></span> 라는 곱셈식 하나에서 두 가지를 동시에 읽을 수 있다.</p>
+<ul>
+<li>3 과 4 는 12 의 <strong>약수</strong>이다.</li>
+<li>12 는 3 의 <strong>배수</strong>이고, 4 의 <strong>배수</strong>이다.</li>
+</ul>
+<p>즉 &quot;■ 는 ▲ 의 약수이다&quot;와 &quot;▲ 는 ■ 의 배수이다&quot;는 같은 관계를 반대쪽에서 말한 것이다. 예를 들어 6 이 18 의 약수이면, 18 은 6 의 배수이다. 이 관계를 거꾸로 말할 때 둘을 바꾸어 쓰는 실수가 많으므로 &quot;큰 쪽이 배수, 작은 쪽이 약수&quot;라고 기억하면 좋다(같은 수끼리는 서로 약수이자 배수이다).</p>
+<h2>공약수와 최대공약수</h2>
+<p>12 와 18 의 약수를 나란히 쓰면 겹치는 수가 보인다.</p>
+<table>
+<thead>
+<tr>
+<th>수</th>
+<th>약수</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>12</td>
+<td><strong>1</strong>, <strong>2</strong>, <strong>3</strong>, 4, <strong>6</strong>, 12</td>
+</tr>
+<tr>
+<td>18</td>
+<td><strong>1</strong>, <strong>2</strong>, <strong>3</strong>, <strong>6</strong>, 9, 18</td>
+</tr>
+</tbody></table>
+<p>두 수의 약수 중 공통인 1, 2, 3, 6 을 <strong>공약수</strong>, 그중 가장 큰 6 을 <strong>최대공약수</strong>라고 한다. 공약수는 모두 최대공약수의 약수이다(6 의 약수가 1, 2, 3, 6). 그래서 최대공약수만 구하면 공약수는 저절로 나온다.</p>
+<p>최대공약수는 두 수를 <strong>공약수로 계속 나누는 방법</strong>으로도 구한다.</p>
+<pre><code class="language-text">2 ) 12  18
+3 )  6   9
+     2   3   ← 더 나눌 공약수가 1 뿐이면 멈춤
+최대공약수 = 2 × 3 = 6
+</code></pre>
+<p>왼쪽에 나눈 수들을 모두 곱한 것이 최대공약수이다.</p>
+<h2>공배수와 최소공배수</h2>
+<p>4 와 6 의 배수를 나란히 쓰면 겹치는 수가 있다.</p>
+<table>
+<thead>
+<tr>
+<th>수</th>
+<th>배수</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>4</td>
+<td>4, 8, <strong>12</strong>, 16, 20, <strong>24</strong>, 28, 32, <strong>36</strong>, …</td>
+</tr>
+<tr>
+<td>6</td>
+<td>6, <strong>12</strong>, 18, <strong>24</strong>, 30, <strong>36</strong>, …</td>
+</tr>
+</tbody></table>
+<p>공통인 12, 24, 36, … 을 <strong>공배수</strong>, 그중 가장 작은 12 를 <strong>최소공배수</strong>라고 한다. 공배수는 끝없이 있어서 &#39;가장 큰 공배수&#39;는 없다. 공배수는 모두 최소공배수의 배수(12, 24, 36, …)이다.</p>
+<p>나누는 방법으로 구할 때는 왼쪽의 나눈 수와 <strong>아래에 남은 수까지 모두</strong> 곱한다.</p>
+<pre><code class="language-text">2 ) 4  6
+    2  3
+최소공배수 = 2 × 2 × 3 = 12
+</code></pre>
+<h2>문장제에서 어느 것을 쓸까</h2>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>쓰는 것</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>여러 물건을 남김없이 <strong>똑같이 나누어</strong> 가장 많은 사람에게</td>
+<td>최대공약수</td>
+<td>연필 12자루와 지우개 18개 → 최대 6명</td>
+</tr>
+<tr>
+<td>가장 큰 정사각형으로 빈틈없이 자르기</td>
+<td>최대공약수</td>
+<td>가로 12 cm, 세로 18 cm → 한 변 6 cm</td>
+</tr>
+<tr>
+<td>두 일이 <strong>다시 동시에</strong> 일어나는 때</td>
+<td>최소공배수</td>
+<td>4분, 6분마다 출발 → 12분 뒤 같이 출발</td>
+</tr>
+<tr>
+<td>가장 작은 정사각형을 타일로 채워 만들기</td>
+<td>최소공배수</td>
+<td>가로 4 cm, 세로 6 cm 타일 → 한 변 12 cm</td>
+</tr>
+</tbody></table>
+<p>자주 하는 실수는 두 가지이다. 첫째, 최소공배수를 나눗셈으로 구할 때 아래에 남은 수를 곱하지 않아 최대공약수를 답으로 쓰는 것. 둘째, &quot;나누어 준다&quot;는 말만 보고 무조건 최대공약수를 쓰는 것이다. 사람 수처럼 &#39;같이 나누는 크기&#39;를 묻는지, &#39;다시 만나는 때&#39;를 묻는지 먼저 따져야 한다.</p>
+<p>곱해서 이루어지는 수를 더 작은 수들의 곱으로 끝까지 쪼개는 소인수분해와 거듭제곱 표기는 중학교 1학년(m1)에서 다룬다.</p>

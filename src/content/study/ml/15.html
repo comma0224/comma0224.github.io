@@ -1,0 +1,114 @@
+<h2>학습 형식과 배포 형식</h2>
+<p>파이토치로 학습한 결과는 보통 <code>state_dict</code>(층 이름 → 가중치 텐서)로 저장한다. 이 파일만으로는 모델을 돌릴 수 없다. 어떤 층이 어떤 순서로 이어지는지는 <strong>파이썬 코드</strong>(<code>nn.Module</code> 클래스)에 있기 때문이다. 서버에 파이토치와 그 코드를 그대로 두면 되지만, 브라우저나 다른 언어 환경에서는 그럴 수 없다. 그래서 <strong>계산 그래프와 가중치를 함께 담은 교환 형식</strong>으로 내보낸다.</p>
+<p><strong>ONNX</strong> 는 신경망을 담는 표준 교환 형식이다. 합성곱·행렬 곱·활성화 같은 연산들의 그래프와 가중치가 한 파일에 들어 있어, 파이토치 없이도 여러 실행기(<strong>런타임</strong>)가 읽어 돌린다. ONNX Runtime 은 서버(파이썬·C#·자바)와 브라우저(onnxruntime-web) 모두에서 쓸 수 있다.</p>
+<pre><code class="language-python">model.eval()                                   # 드롭아웃·배치 정규화를 추론 동작으로
+dummy = torch.randn(1, 3, 32, 32)              # 입력 모양 견본
+torch.onnx.export(model, dummy, &quot;buff.onnx&quot;,
+                  input_names=[&quot;x&quot;], output_names=[&quot;logits&quot;],
+                  dynamic_axes={&quot;x&quot;: {0: &quot;batch&quot;}, &quot;logits&quot;: {0: &quot;batch&quot;}},  # 배치 크기는 자유롭게
+                  opset_version=17)
+</code></pre>
+<p>내보내기는 견본 입력을 실제로 흘려 보며 연산을 기록한다. 그래서 <code>eval()</code> 을 빼먹으면 드롭아웃이 켜진 채 기록되고, 입력값에 따라 갈리는 <code>if</code> 문은 견본이 지난 한쪽 길만 남는다. 배치 크기처럼 바뀔 수 있는 축은 <strong>동적 축</strong>으로 표시해야 다른 크기도 받는다. <strong>opset</strong> 은 ONNX 연산 목록의 버전으로, 너무 새 연산을 쓰면 실행하려는 런타임이 지원하지 않을 수 있다.</p>
+<p>내보낸 뒤에는 반드시 <strong>출력을 비교</strong>한다. 같은 입력 몇십 개를 파이토치 모델과 ONNX 모델에 넣어 로짓 차이가 작은 허용 오차(예 1e-4) 안인지, 예측 범주가 모두 같은지 확인한다. 변환 과정의 작은 차이가 운영에서 소리 없이 정확도를 떨어뜨리는 일을 막는다.</p>
+<h2>브라우저에서 돌리기</h2>
+<p>모델을 사용자의 브라우저에서 돌리면 서버 비용이 들지 않고, 화면 그림을 서버로 보내지 않아 개인 정보와 네트워크 지연 걱정이 없다. 대신 사용자 기기의 성능에 기대야 한다.</p>
+<table>
+<thead>
+<tr>
+<th>실행 장치</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>WebGPU</td>
+<td>브라우저에서 GPU 를 쓴다. 큰 모델도 빠르지만 지원하지 않는 기기·브라우저가 있다</td>
+</tr>
+<tr>
+<td>WASM</td>
+<td>CPU 에서 컴파일된 코드로 돈다. 거의 모든 브라우저에서 동작, 작은 모델이면 충분히 빠르다</td>
+</tr>
+<tr>
+<td>WebGL</td>
+<td>WebGPU 이전의 GPU 경로. 지원 연산이 제한적이다</td>
+</tr>
+</tbody></table>
+<p>실무에서는 <strong>WebGPU 를 먼저 시도하고, 안 되면 WASM 으로 내려가는</strong> 방식이 흔하다. 같은 모델도 기기마다 속도가 열 배 넘게 차이 날 수 있으므로 판정 주기를 기기 성능에 맞춰 조절할 여지를 둔다.</p>
+<p>추론을 화면 그리기와 같은 스레드(메인 스레드)에서 돌리면, 계산하는 동안 버튼·스크롤이 멈춘다. 그래서 <strong>웹 워커</strong>에서 모델을 돌리고 메인 스레드와는 메시지로 입력·결과만 주고받는다. 그림 데이터는 복사 대신 소유권을 넘기는 방식(transferable)으로 보내면 큰 배열도 빠르다.</p>
+<pre><code class="language-js">// worker.js — 화면과 분리된 스레드
+import * as ort from &quot;onnxruntime-web&quot;;
+const session = await ort.InferenceSession.create(&quot;/models/buff.3f9a.onnx&quot;,
+  { executionProviders: [&quot;webgpu&quot;, &quot;wasm&quot;] });       // 되는 쪽부터
+onmessage = async (e) =&gt; {
+  const x = new ort.Tensor(&quot;float32&quot;, e.data.pixels, [1, 3, 32, 32]);
+  const { logits } = await session.run({ x });
+  postMessage(Array.from(logits.data));
+};
+</code></pre>
+<p>모델 파일 크기도 중요하다. 사용자가 처음 열 때 내려받아야 하므로 수십 MB 면 첫 화면이 늦어진다. 파일 이름에 내용 해시를 넣고 오래 캐시하게 하면 두 번째부터는 내려받지 않는다.</p>
+<h2>서버에서 돌리기</h2>
+<p>모델이 크거나(음성 합성·변환), GPU 가 꼭 필요하거나, 여러 사용자가 같은 결과를 공유한다면 서버에서 돌린다. 파이썬 생태계를 그대로 쓰기 위해 <strong>FastAPI</strong> 같은 파이썬 웹 서버로 감싸는 경우가 많다.</p>
+<pre><code class="language-python">from fastapi import FastAPI
+app = FastAPI()
+model = load_model(&quot;voice.pth&quot;).eval().cuda()   # 서버 시작 때 한 번만 올린다
+
+@app.post(&quot;/tts&quot;)
+def tts(req: Req):
+    with torch.no_grad():
+        return synthesize(model, req.text)
+</code></pre>
+<p>서버 추론의 원칙은 다음과 같다.</p>
+<ul>
+<li><strong>모델은 시작할 때 한 번 올린다.</strong> 요청마다 파일을 읽어 올리면 몇 초씩 걸리고 메모리가 출렁인다.</li>
+<li><strong>추론은 <code>eval()</code> + <code>no_grad()</code></strong> 로 한다. 중간값 보관을 끄면 메모리가 크게 준다.</li>
+<li><strong>동시 요청을 제한한다.</strong> GPU 메모리는 요청 수만큼 늘어나므로 한도를 넘으면 서버 전체가 죽는다. 요청을 줄 세우고(큐), 동시에 처리하는 수를 정하고, 오래 걸리는 요청에는 시간 제한을 둔다.</li>
+<li><strong>첫 요청이 느린 것</strong>에 대비해 시작 직후 가짜 입력으로 한 번 돌려 둔다(워밍업). GPU 초기화·커널 준비가 첫 실행에 몰리기 때문이다.</li>
+<li><strong>같은 입력의 결과를 캐시</strong>한다. 같은 문장의 음성 합성을 매번 다시 하지 않는다.</li>
+</ul>
+<p>여러 요청을 묶어 한 번에 계산하는 <strong>배치 추론</strong>은 GPU 를 꽉 채워 <strong>처리량</strong>(초당 처리 수)을 높이지만, 묶음이 찰 때까지 기다리므로 요청 하나의 <strong>지연</strong>(응답 시간)은 늘어난다. 실시간 응답이 중요한 서비스는 지연을, 대량 일괄 작업은 처리량을 우선한다.</p>
+<h2>양자화와 맞바꿈</h2>
+<p><strong>양자화</strong>는 가중치(와 계산)를 더 적은 비트로 표현하는 것이다. fp32(4바이트)를 fp16(2바이트)으로 바꾸면 크기가 절반, int8(1바이트)이면 4분의 1이 된다. 파일이 작아져 내려받기·메모리가 줄고, 정수 연산을 잘하는 장치에서는 빨라진다.</p>
+<table>
+<thead>
+<tr>
+<th>형식</th>
+<th>크기(fp32 대비)</th>
+<th>정확도 영향</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>fp32</td>
+<td>1</td>
+<td>기준</td>
+<td>학습 기본</td>
+</tr>
+<tr>
+<td>fp16 / bf16</td>
+<td>1/2</td>
+<td>거의 없음</td>
+<td>GPU·WebGPU 에서 흔함</td>
+</tr>
+<tr>
+<td>int8</td>
+<td>1/4</td>
+<td>조금, 모델에 따라 큼</td>
+<td>값 범위를 정하는 보정 데이터가 필요</td>
+</tr>
+</tbody></table>
+<p>int8 은 실수 범위를 256 단계로 잘라 쓰므로, 각 층 값이 어느 범위에 있는지 알아야 한다. 대표적인 입력 몇백 개를 흘려 범위를 재는 <strong>보정</strong>(calibration)을 거친다. 양자화 뒤에는 반드시 같은 검증 세트로 정확도를 다시 재야 한다. 평균 정확도는 그대로인데 특정 드문 범주만 크게 떨어지는 경우가 있어 범주별로도 본다.</p>
+<p>배포 결정은 결국 세 가지의 맞바꿈이다.</p>
+<pre><code class="language-mermaid">graph TD
+  A[정확도] --- B[지연·속도]
+  B --- C[메모리·파일 크기]
+  C --- A
+</code></pre>
+<p>더 큰 모델은 정확하지만 느리고 무겁다. 양자화·작은 구조는 빠르고 가볍지만 정확도를 조금 내준다. &quot;1초에 2번, 사용자 노트북에서, 정확도 99% 이상&quot; 처럼 <strong>요구 조건을 먼저 숫자로 정하고</strong> 그 안에서 가장 정확한 조합을 고른다.</p>
+<h2>모델 버전 바꿔 끼우기</h2>
+<p>새 모델을 학습했으면 운영 모델을 바꿔야 한다. 이때 생기는 문제는 모델 자체보다 <strong>교체 방식</strong>에서 오는 경우가 많다.</p>
+<ul>
+<li><strong>전처리를 같이 묶는다.</strong> 입력 크기·정규화 평균·채널 순서·범주 목록(번호 → 이름)은 모델과 한 몸이다. 모델만 바꾸고 범주 목록을 그대로 두면, 범주가 하나 추가된 새 모델의 3번이 옛 목록의 3번과 다른 버프를 가리킨다. 모델 파일과 함께 이 설정을 한 <strong>목록 파일</strong>(manifest)에 적어 같이 배포한다.</li>
+<li><strong>이름에 버전(해시)을 넣는다.</strong> <code>buff.onnx</code> 를 덮어쓰면 브라우저 캐시가 옛 파일을 계속 주거나, 일부 사용자는 새 모델 + 옛 설정을 받는 어긋남이 생긴다. <code>buff.3f9a.onnx</code> 처럼 내용마다 다른 이름으로 올리고, manifest 가 지금 쓸 파일을 가리키게 하면 manifest 하나만 바꿔 <strong>한 번에</strong> 교체된다.</li>
+<li><strong>되돌릴 수 있게 둔다.</strong> 이전 모델 파일을 지우지 않고 남겨 두면, 문제가 생겼을 때 manifest 를 이전 값으로 돌리는 것만으로 복구된다.</li>
+<li><strong>조금씩 내보낸다.</strong> 새 모델을 일부 사용자에게만 먼저 쓰거나(카나리), 옛 모델과 나란히 돌려 결과만 기록하고 비교한 뒤(그림자 배포) 전체로 바꾼다. 운영 데이터에서 두 모델이 다르게 판정한 사례는 사람이 검토할 좋은 후보이기도 하다.</li>
+</ul>
+<p>학습이 끝났다고 일이 끝난 것이 아니다. 내보내기 → 출력 비교 → 양자화와 재검증 → 버전 묶어 배포 → 지켜보기 → 필요하면 되돌리기까지가 모델 하나의 일생이다.</p>

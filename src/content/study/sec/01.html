@@ -1,0 +1,113 @@
+<h2>보안이 지키는 세 가지 — CIA</h2>
+<p>정보보안은 &quot;나쁜 사람을 막는 일&quot;이 아니라 <strong>정보의 세 가지 성질을 지키는 일</strong>로 정의한다. 이 셋을 머리글자로 CIA 삼요소라 부른다.</p>
+<table>
+<thead>
+<tr>
+<th>성질</th>
+<th>뜻</th>
+<th>깨졌을 때</th>
+<th>지키는 수단</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>기밀성(Confidentiality)</td>
+<td>허락된 사람만 읽을 수 있다</td>
+<td>정보 유출, 도청</td>
+<td>암호화, 접근 제어</td>
+</tr>
+<tr>
+<td>무결성(Integrity)</td>
+<td>허락 없이 바뀌지 않는다</td>
+<td>데이터 변조, 위조</td>
+<td>해시, 전자 서명, 검증</td>
+</tr>
+<tr>
+<td>가용성(Availability)</td>
+<td>필요할 때 쓸 수 있다</td>
+<td>서비스 중단(DoS), 장애</td>
+<td>이중화, 백업, 트래픽 제한</td>
+</tr>
+</tbody></table>
+<p>세 가지는 서로 당긴다. 모든 파일을 암호화하고 접근을 까다롭게 하면 기밀성은 오르지만 가용성은 떨어진다. 보안 설계는 어느 하나를 극대화하는 것이 아니라 <strong>업무에 맞게 균형을 잡는 일</strong>이다. 은행 잔액 데이터는 무결성이 가장 중요하고, 뉴스 사이트는 가용성이, 의료 기록은 기밀성이 앞선다.</p>
+<p>CIA 에 더해 흔히 두 가지를 덧붙인다. <strong>인증(Authenticity)</strong> 은 상대가 주장하는 그 사람·그 출처가 맞는지, <strong>부인 방지(Non-repudiation)</strong> 는 어떤 행위를 한 사람이 나중에 &quot;내가 안 했다&quot;고 발뺌하지 못하게 하는 성질이다. 부인 방지는 전자 서명으로 구현한다.</p>
+<h2>위협·취약점·위험</h2>
+<p>보안에서 자주 섞어 쓰지만 뜻이 다른 세 단어가 있다.</p>
+<ul>
+<li><strong>취약점(Vulnerability)</strong>: 시스템에 있는 약점. 패치 안 된 소프트웨어, 기본 비밀번호, 입력 검증 누락</li>
+<li><strong>위협(Threat)</strong>: 그 약점을 이용해 해를 끼칠 수 있는 원인. 공격자, 악성코드, 실수하는 직원, 자연재해</li>
+<li><strong>위험(Risk)</strong>: 위협이 취약점을 실제로 건드려 손해가 날 <strong>가능성 × 피해 크기</strong></li>
+</ul>
+<p>위협만 있고 취약점이 없으면 위험은 없다. 반대로 취약점이 있어도 그것을 노릴 위협이 없으면 위험은 낮다. 그래서 위험 관리는 &quot;모든 취약점을 없앤다&quot;가 아니라 <strong>위험이 큰 것부터 줄인다</strong>로 접근한다. 위험을 다루는 방법은 네 가지다 — 줄이기(대책 적용), 피하기(그 기능을 안 함), 옮기기(보험·외주), 받아들이기(비용 대비 손해가 작으면 그대로 둠).</p>
+<pre><code class="language-mermaid">graph LR
+  T[위협] --&gt;|이용| V[취약점]
+  V --&gt;|노출| A[자산]
+  T --&gt; R[위험 = 가능성 × 피해]
+  V --&gt; R
+  A --&gt; R
+</code></pre>
+<h2>공격의 모양</h2>
+<p>공격을 분류하는 가장 기본적인 축은 <strong>수동 공격과 능동 공격</strong>이다. 수동 공격은 데이터를 가로채 엿보기만 하고(도청, 트래픽 분석) 흔적이 남지 않아 <strong>탐지가 어렵고 예방</strong>이 중요하다. 능동 공격은 데이터를 바꾸거나 끼어든다(변조, 위장, 재전송, 서비스 거부). 흔적이 남으므로 <strong>탐지와 복구</strong>가 가능하다.</p>
+<p>자주 등장하는 공격 유형은 다음과 같다.</p>
+<ul>
+<li><strong>스니핑(Sniffing)</strong>: 네트워크를 지나는 패킷을 몰래 읽는다 — 기밀성 공격</li>
+<li><strong>스푸핑(Spoofing)</strong>: 다른 사람·다른 주소인 척한다(IP·ARP·DNS·이메일 스푸핑) — 인증 공격</li>
+<li><strong>중간자 공격(MITM)</strong>: 두 당사자 사이에 끼어들어 양쪽을 속이며 중계한다</li>
+<li><strong>재전송 공격(Replay)</strong>: 정상 메시지를 녹음했다가 나중에 다시 보낸다. 메시지가 암호화되어 있어도 성립한다 — 타임스탬프·일회용 값(nonce)으로 막는다</li>
+<li><strong>서비스 거부(DoS/DDoS)</strong>: 자원을 고갈시켜 못 쓰게 한다 — 가용성 공격</li>
+<li><strong>사회공학(Social Engineering)</strong>: 기술이 아니라 사람을 속인다. 피싱, 전화 사칭, 어깨너머 훔쳐보기</li>
+</ul>
+<p>공격자의 단계를 설명하는 틀로 <strong>사이버 킬 체인</strong>이 있다. 정찰 → 무기화 → 전달 → 익스플로잇 → 설치 → 명령·제어(C2) → 목표 달성 순이며, 어느 단계에서든 끊으면 공격이 실패한다는 것이 핵심이다. 이미 정상 이용자처럼 들어와 있는 공격자(APT, 지능형 지속 위협)는 오래 숨어 조금씩 움직이기 때문에, 들어오는 길목만 막는 것으로는 부족하고 내부 움직임도 봐야 한다.</p>
+<h2>보안 설계 원칙</h2>
+<p>좋은 보안은 특정 제품이 아니라 몇 가지 원칙에서 나온다.</p>
+<ul>
+<li><strong>최소 권한(Least Privilege)</strong>: 일에 꼭 필요한 권한만 준다. 침해당해도 피해가 그 권한 안에 갇힌다</li>
+<li><strong>심층 방어(Defense in Depth)</strong>: 한 겹에 기대지 않고 여러 겹을 둔다. 방화벽이 뚫려도 서버 인증이, 그것도 뚫려도 데이터 암호화가 막는다</li>
+<li><strong>공격 표면 최소화</strong>: 열린 포트, 켜진 기능, 노출된 API 를 줄인다. 안 쓰는 것은 끈다</li>
+<li><strong>안전한 실패(Fail-safe default)</strong>: 판단할 수 없으면 거부한다. 권한 목록을 못 읽었으면 &quot;모두 허용&quot;이 아니라 &quot;모두 거부&quot;</li>
+<li><strong>직무 분리(Separation of Duties)</strong>: 한 사람이 처음부터 끝까지 할 수 없게 나눈다. 결제를 올리는 사람과 승인하는 사람을 다르게</li>
+<li><strong>케르크호프스 원칙(Kerckhoffs&#39;s principle)</strong>: 암호 시스템은 <strong>키만 비밀</strong>이고 알고리즘은 공개되어도 안전해야 한다. 알고리즘을 숨기는 데 기대는 것을 &quot;모호함에 의한 보안&quot;이라 부르며 신뢰하지 않는다</li>
+<li><strong>제로 트러스트(Zero Trust)</strong>: 내부망에 있다는 이유로 믿지 않는다. 모든 요청을 매번 확인한다</li>
+</ul>
+<pre><code class="language-python">def can_edit(user, doc):  # 안전한 실패의 예 — 권한 조회가 실패하면 거부한다
+    try:
+        perms = load_permissions(user)
+    except PermissionStoreError:
+        return False          # 모르면 거부. True 로 두면 장애가 곧 권한 상승이 된다
+    return doc.id in perms.editable
+</code></pre>
+<h2>위협 모델링과 보안 통제</h2>
+<p>무엇을 막을지 정하지 않고 보안 기능을 쌓으면 비용만 들고 구멍은 남는다. <strong>위협 모델링</strong>은 설계 단계에서 &quot;누가, 무엇을, 어떻게 노릴까&quot;를 체계적으로 적는 활동이다. 널리 쓰는 분류가 <strong>STRIDE</strong> 다 — 위장(Spoofing), 변조(Tampering), 부인(Repudiation), 정보 노출(Information Disclosure), 서비스 거부(Denial of Service), 권한 상승(Elevation of Privilege). 각 위협은 CIA·인증·부인 방지·권한 중 하나와 짝을 이룬다.</p>
+<p>대책(보안 통제)은 역할에 따라 나눈다.</p>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>목적</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>예방(Preventive)</td>
+<td>사고가 나지 않게</td>
+<td>접근 제어, 암호화, 입력 검증</td>
+</tr>
+<tr>
+<td>탐지(Detective)</td>
+<td>났다면 빨리 알게</td>
+<td>로그 감사, 침입 탐지(IDS), 무결성 검사</td>
+</tr>
+<tr>
+<td>교정(Corrective)</td>
+<td>피해를 되돌리게</td>
+<td>백업 복원, 패치, 계정 잠금</td>
+</tr>
+<tr>
+<td>억제(Deterrent)</td>
+<td>시도할 마음을 꺾게</td>
+<td>경고문, CCTV, 감사 기록 고지</td>
+</tr>
+</tbody></table>
+<p>구현 수단으로도 나눈다. 기술적 통제(방화벽·암호화), 관리적 통제(정책·교육·절차), 물리적 통제(출입 통제·잠금장치). 가장 비싼 방화벽도 직원이 비밀번호를 포스트잇에 붙여 두면 소용없다는 점에서, 세 가지가 함께 가야 한다.</p>
+<h2>인증·인가·감사 — AAA</h2>
+<p>사용자가 시스템을 쓰는 과정은 세 단계로 나뉜다. <strong>인증(Authentication)</strong> 은 &quot;너는 누구냐&quot;를 확인하는 것이고, <strong>인가(Authorization)</strong> 는 &quot;확인된 네가 이 일을 해도 되느냐&quot;를 정하는 것이며, <strong>감사(Accounting/Auditing)</strong> 는 &quot;누가 언제 무엇을 했는지&quot; 남기는 것이다. 로그인은 인증, 관리자 메뉴 접근 거부는 인가, 접근 로그는 감사다.</p>
+<p>인증 요소는 세 갈래다 — 아는 것(비밀번호·PIN), 가진 것(휴대폰·OTP 기기·보안 카드), 자신인 것(지문·얼굴). 서로 다른 갈래 둘 이상을 함께 쓰면 <strong>다중 인증(MFA)</strong> 이다. 비밀번호 두 개는 같은 갈래라 MFA 가 아니다. 인증은 성공했는데 인가를 빼먹는 실수가 웹 취약점의 큰 몫을 차지하므로, &quot;로그인했다&quot;와 &quot;이 자원에 권한이 있다&quot;는 늘 따로 확인해야 한다.</p>

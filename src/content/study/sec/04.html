@@ -1,0 +1,135 @@
+<h2>인증 상태를 어떻게 이어 가는가</h2>
+<p>HTTP 는 요청마다 기억이 없다. 한 번 로그인한 사용자를 다음 요청에서도 알아보려면 <strong>&quot;로그인했다&quot;는 증거를 어딘가에 담아 매 요청에 실어 보내야</strong> 한다. 이 증거를 다루는 방식이 크게 둘이다.</p>
+<p><strong>세션 방식</strong>은 서버가 로그인 상태를 자기 쪽(메모리·Redis·DB)에 저장하고, 브라우저에는 그 저장소를 가리키는 <strong>무작위 세션 ID</strong> 만 쿠키로 준다. ID 자체에는 아무 정보가 없다. 서버가 상태를 쥐고 있으니 <strong>즉시 무효화</strong>(강제 로그아웃·비밀번호 변경 시 전부 끊기)가 쉽지만, 요청마다 저장소를 조회해야 하고 서버가 여러 대면 세션 저장소를 공유해야 한다.</p>
+<p><strong>토큰 방식</strong>은 로그인 성공 때 서버가 사용자 정보와 만료 시각을 담아 <strong>서명한 토큰</strong>을 주고, 이후 요청은 그 토큰을 붙여 보낸다. 서버는 서명만 확인하면 되므로 저장소 조회가 없고 서버가 늘어나도 공유할 것이 없다(무상태). 대신 <strong>한 번 발급한 토큰은 만료 전까지 회수할 수 없다</strong> — 서명이 유효하니 서버는 &quot;이 토큰이 취소됐는지&quot; 알 길이 없다.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>세션</th>
+<th>토큰(JWT)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>상태 위치</td>
+<td>서버</td>
+<td>클라이언트(토큰 안)</td>
+</tr>
+<tr>
+<td>요청마다</td>
+<td>저장소 조회</td>
+<td>서명 검증만</td>
+</tr>
+<tr>
+<td>즉시 무효화</td>
+<td>쉬움</td>
+<td>어려움(블랙리스트나 짧은 만료)</td>
+</tr>
+<tr>
+<td>여러 서버·서비스</td>
+<td>저장소 공유 필요</td>
+<td>공개 키만 있으면 어디서든 검증</td>
+</tr>
+</tbody></table>
+<p>실무에서는 둘을 섞는다. <strong>짧게 사는 액세스 토큰</strong>(분 단위)으로 일반 요청을 처리하고, <strong>길게 사는 리프레시 토큰</strong>은 서버 DB 에 기록해 두었다가 액세스 토큰을 갱신할 때만 확인한다. 정지·탈퇴·비밀번호 변경은 갱신 시점에 걸러지므로 &quot;몇 분 안에는 끊긴다&quot;는 타협을 얻는다.</p>
+<h2>세션 ID 와 쿠키 안전하게 다루기</h2>
+<p>세션 ID 는 사실상 비밀번호다. 그것을 가진 사람이 그 사용자다. 그래서 세 가지를 지킨다.</p>
+<ul>
+<li><strong>예측 불가능</strong>: CSPRNG 로 충분히 긴(128비트 이상) 값을 만든다. 순번·시각 기반 ID 는 추측된다</li>
+<li><strong>로그인 직후 재발급</strong>: 로그인 전에 쓰던 세션 ID 를 그대로 쓰면, 공격자가 미리 심어 둔 ID 로 피해자가 로그인하는 <strong>세션 고정(Session Fixation)</strong> 공격이 된다. 인증 성공 시 새 ID 로 바꾼다</li>
+<li><strong>쿠키 속성</strong>: <code>HttpOnly</code>(스크립트가 못 읽어 XSS 로 탈취 방지) · <code>Secure</code>(HTTPS 로만 전송) · <code>SameSite=Lax</code> 또는 <code>Strict</code>(다른 사이트에서 시작된 요청에는 안 실림 → CSRF 완화) · 만료 시각</li>
+</ul>
+<pre><code class="language-text">Set-Cookie: sid=9f2c…e71a; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600
+</code></pre>
+<p>세션 <strong>하이재킹</strong>은 유효한 세션 ID 를 훔쳐 쓰는 것이다. 경로는 XSS 로 쿠키 읽기, HTTP 평문 도청, URL 에 세션 ID 노출(리퍼러·로그·공유된 링크로 샘). 그래서 세션 ID 는 <strong>URL 에 넣지 않는다</strong>. 유휴 시간 만료(일정 시간 요청이 없으면 끊기)와 절대 만료(아무리 활발해도 n 시간 뒤 재로그인)를 함께 두면 훔친 세션의 수명이 제한된다.</p>
+<h2>JWT — 서명된 토큰의 모양과 함정</h2>
+<p>JWT(JSON Web Token)는 <code>헤더.페이로드.서명</code> 세 부분을 Base64URL 로 이어 붙인 문자열이다. 헤더에는 알고리즘, 페이로드에는 클레임(사용자 ID <code>sub</code>, 만료 <code>exp</code>, 발급자 <code>iss</code>, 대상 <code>aud</code>…), 서명은 앞 두 부분을 키로 서명한 값이다.</p>
+<pre><code class="language-json">{ &quot;alg&quot;: &quot;HS256&quot;, &quot;typ&quot;: &quot;JWT&quot; }
+{ &quot;sub&quot;: &quot;42&quot;, &quot;role&quot;: &quot;member&quot;, &quot;iat&quot;: 1760000000, &quot;exp&quot;: 1760000600 }
+</code></pre>
+<p>반드시 알아야 할 점은 <strong>페이로드는 암호화가 아니라 인코딩</strong>이라는 것이다. 누구나 Base64 를 풀어 내용을 읽을 수 있다. 서명은 <strong>위조를 막을 뿐 내용을 숨기지 않는다</strong>. 비밀번호·개인정보를 넣으면 안 된다.</p>
+<p>JWT 의 역사적 취약점은 대부분 <strong>검증 쪽의 실수</strong>였다.</p>
+<ul>
+<li><code>alg: none</code> 허용: 공격자가 헤더를 <code>none</code> 으로 바꾸고 서명을 비우면 검증 없이 통과하는 라이브러리가 있었다. 서버는 <strong>허용 알고리즘을 고정</strong>하고 토큰의 헤더를 믿지 않는다</li>
+<li><strong>알고리즘 혼동</strong>: 서버는 RS256(비대칭) 공개 키로 검증하는데, 공격자가 <code>alg: HS256</code> 으로 바꾸고 <strong>공개 키를 HMAC 비밀 키로 써서</strong> 서명하면, 라이브러리가 헤더대로 HMAC 검증을 해 통과한다. 역시 알고리즘 고정이 답이다</li>
+<li>만료·발급자·대상 미검증: <code>exp</code> 를 안 보면 영원한 토큰, <code>aud</code> 를 안 보면 다른 서비스용 토큰을 가져다 쓸 수 있다</li>
+<li>약한 HMAC 비밀 키: 짧은 비밀은 오프라인 전수 조사로 복원된다. 256비트 이상 무작위</li>
+</ul>
+<p>서명 알고리즘 선택도 설계 문제다. <strong>HS256(HMAC)</strong> 은 발급자와 검증자가 같은 비밀을 가져야 하므로 검증하는 서비스가 많아지면 비밀이 퍼진다. <strong>RS256·ES256(비대칭)</strong> 은 발급 서버만 개인 키를 갖고 검증자들은 공개 키만 받으면 되어 마이크로서비스·외부 검증에 알맞다.</p>
+<h2>OAuth 2.0 과 OpenID Connect</h2>
+<p>&quot;구글 계정으로 로그인&quot;, &quot;이 앱이 내 캘린더에 접근하도록 허용&quot; 같은 흐름은 <strong>비밀번호를 제3자 앱에 넘기지 않고</strong> 권한을 위임하는 문제다. 이를 푸는 표준이 OAuth 2.0 이다.</p>
+<pre><code class="language-mermaid">sequenceDiagram
+  participant U as 사용자(브라우저)
+  participant C as 클라이언트 앱
+  participant A as 인가 서버
+  participant R as 자원 서버(API)
+  U-&gt;&gt;C: 로그인/연결 시작
+  C-&gt;&gt;A: 인가 요청(client_id, redirect_uri, scope, state, code_challenge)
+  A-&gt;&gt;U: 로그인·동의 화면
+  U-&gt;&gt;A: 동의
+  A-&gt;&gt;C: redirect_uri 로 인가 코드 전달(state 포함)
+  C-&gt;&gt;A: 코드 + client_secret(또는 code_verifier) 로 토큰 요청
+  A-&gt;&gt;C: 액세스 토큰(+리프레시 토큰)
+  C-&gt;&gt;R: 액세스 토큰으로 API 호출
+</code></pre>
+<p>이것이 <strong>인가 코드 흐름</strong>이다. 브라우저를 거치는 앞부분에는 토큰이 아니라 <strong>일회용 코드</strong>만 노출되고, 토큰은 클라이언트 서버와 인가 서버 사이의 뒷채널에서 교환된다. 두 가지 보조 장치가 중요하다.</p>
+<ul>
+<li><strong>state</strong>: 클라이언트가 만든 무작위 값으로, 돌아온 응답이 자기가 시작한 요청의 응답인지 확인한다(OAuth 흐름에서의 CSRF 방지)</li>
+<li><strong>PKCE</strong>: 클라이언트가 비밀(<code>code_verifier</code>)을 만들어 그 해시(<code>code_challenge</code>)를 인가 요청에 보내고, 토큰 교환 때 원본을 보낸다. 중간에 코드를 가로채도 verifier 가 없으면 토큰을 못 받는다. 비밀을 보관할 수 없는 모바일·SPA 에 필수이며, 지금은 모든 클라이언트에 권장된다</li>
+</ul>
+<p>예전의 <strong>암시적 흐름</strong>(토큰을 URL 조각으로 바로 전달)은 토큰이 브라우저 기록·리퍼러에 남아 폐기됐다.</p>
+<p>OAuth 2.0 은 <strong>인가(권한 위임)</strong> 표준이지 <strong>인증</strong> 표준이 아니다. 액세스 토큰은 &quot;이 앱이 캘린더를 읽어도 된다&quot;를 뜻할 뿐 &quot;사용자가 누구인가&quot;를 보증하지 않는다. 사용자 신원까지 표준화한 것이 그 위에 얹힌 <strong>OpenID Connect(OIDC)</strong> 이며, 서명된 <strong>ID 토큰</strong>(JWT)으로 &quot;이 사람은 누구이고 언제 어떻게 인증됐다&quot;를 전달한다. &quot;소셜 로그인&quot;은 OIDC 다.</p>
+<h2>권한 모델 — 누가 무엇을 할 수 있는가</h2>
+<p>인증 뒤의 인가는 <strong>모델</strong>을 정해 두어야 일관되게 구현된다.</p>
+<ul>
+<li><strong>RBAC(역할 기반)</strong>: 사용자에게 역할(member·staff·admin)을 주고 권한은 역할에 붙인다. 단순하고 감사가 쉬워 대부분의 서비스가 기본으로 쓴다. 역할이 수십 개로 폭발하거나 &quot;자기 글만 수정&quot; 같은 소유 조건을 표현하기 어렵다는 한계가 있다</li>
+<li><strong>ABAC(속성 기반)</strong>: 사용자 속성·자원 속성·환경(시각·IP)을 규칙으로 평가한다. &quot;작성자 == 요청자 이고 상태 == 초안 이면 수정 가능&quot;처럼 세밀하지만 규칙이 흩어지면 추적이 어렵다</li>
+<li><strong>ACL(접근 제어 목록)</strong>: 자원마다 &quot;누가 무엇을&quot; 목록을 둔다. 파일 시스템·클라우드 버킷이 이 방식이다</li>
+<li><strong>DAC/MAC</strong>: 소유자가 권한을 주는 임의적 접근 제어(DAC, 일반 OS) 와 보안 등급 라벨로 시스템이 강제하는 강제적 접근 제어(MAC, 군·SELinux)</li>
+</ul>
+<p>실무에서 가장 흔한 조합은 <strong>RBAC 로 큰 틀을 잡고 소유권 검사를 덧붙이는 것</strong>이다. &quot;STAFF 이상만 관리 API&quot; 는 RBAC 이고, &quot;글 수정은 작성자 또는 관리자&quot; 는 소유권 조건이다. 두 검사를 <strong>서버에서, 모든 경로에서</strong> 해야 한다. 화면에서 버튼을 숨기는 것은 인가가 아니다 — 주소를 직접 치면 그만이다.</p>
+<pre><code class="language-java">// 소유권 검사를 빼먹은 전형적인 실수 — 로그인만 확인하고 남의 글을 지운다
+@DeleteMapping(&quot;/me/posts/{id}&quot;)
+void delete(LoginMember me, @PathVariable long id) {
+    posts.deleteById(id);                       // 누구 글인지 안 본다
+}
+
+// 바른 모양 — 조회 조건에 소유자를 넣어 남의 것은 아예 보이지 않게
+void delete(LoginMember me, @PathVariable long id) {
+    Post p = posts.findByIdAndMemberId(id, me.id()).orElseThrow(NotFound::new);
+    posts.delete(p);
+}
+</code></pre>
+<h2>다중 인증과 SSO</h2>
+<p>비밀번호 하나에 기대는 인증은 유출·재사용·피싱에 약하다. <strong>MFA</strong> 는 서로 다른 갈래의 요소를 겹친다. 방식마다 강도가 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>동작</th>
+<th>약점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>SMS 코드</td>
+<td>문자로 일회용 코드</td>
+<td>SIM 스와핑, 통신망 가로채기, 피싱 사이트에 입력</td>
+</tr>
+<tr>
+<td>TOTP(앱)</td>
+<td>비밀 시드 + 현재 시각으로 30초마다 코드</td>
+<td>피싱 사이트가 실시간 중계하면 뚫림</td>
+</tr>
+<tr>
+<td>푸시 승인</td>
+<td>기기에 &quot;승인?&quot; 알림</td>
+<td>반복 알림에 지쳐 누르는 &#39;MFA 피로&#39; 공격</td>
+</tr>
+<tr>
+<td>FIDO2/WebAuthn(패스키)</td>
+<td>기기 개인 키로 <strong>사이트 출처를 포함해</strong> 서명</td>
+<td>피싱 사이트에서는 서명이 맞지 않아 원천 차단</td>
+</tr>
+</tbody></table>
+<p>TOTP 는 서버와 앱이 같은 비밀 시드를 갖고 <code>HMAC(시드, 현재 시각/30초)</code> 에서 6자리를 뽑는다. 시드가 핵심 비밀이므로 QR 로 등록할 때 외에는 노출하지 않는다. 피싱 내성이 있는 것은 <strong>출처(origin)가 서명에 묶이는 WebAuthn</strong> 뿐이다.</p>
+<p><strong>SSO(통합 인증)</strong> 는 한 번 로그인하면 여러 서비스를 쓰는 구조로, 기업에서는 SAML, 웹·모바일에서는 OIDC 로 구현한다. 편리하고 계정 관리가 한 곳으로 모이지만, <strong>그 한 곳이 뚫리면 전부 뚫린다</strong>. 그래서 SSO 의 IdP(신원 제공자)에는 가장 강한 MFA 와 감시를 둔다.</p>

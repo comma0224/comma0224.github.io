@@ -1,0 +1,151 @@
+<h2>질문이 그래프 종류를 정한다</h2>
+<p>그래프는 숫자 표를 눈으로 빠르게 읽게 해 주는 도구다. 어떤 그래프를 쓸지는 데이터 모양보다 <strong>무엇을 보여 주고 싶은지</strong>로 정한다.</p>
+<table>
+<thead>
+<tr>
+<th>보여 주고 싶은 것</th>
+<th>알맞은 그래프</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>항목끼리 크기 비교</td>
+<td>막대</td>
+<td>도구별 사용자 수</td>
+</tr>
+<tr>
+<td>시간에 따른 변화</td>
+<td>선</td>
+<td>날마다 접속자 수</td>
+</tr>
+<tr>
+<td>값이 어떻게 퍼져 있나(분포)</td>
+<td>히스토그램, 상자 그림</td>
+<td>하루 사냥 시간 분포</td>
+</tr>
+<tr>
+<td>두 숫자의 관계</td>
+<td>산점도</td>
+<td>사냥 시간과 경험치</td>
+</tr>
+<tr>
+<td>전체 중 몫(구성)</td>
+<td>누적 막대, 범주가 적으면 원</td>
+<td>지출 항목별 비중</td>
+</tr>
+<tr>
+<td>정확한 숫자 몇 개</td>
+<td>그래프 대신 표</td>
+<td>이번 달 합계 3개</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>막대</strong>는 길이로 비교하므로 범주가 많으면 가로 막대로 돌리고 값 크기 순으로 정렬한다.</li>
+<li><strong>선</strong>은 점들이 이어져 있다는 뜻이므로 순서가 있는 값(시간)에만 쓴다. 도구 이름처럼 순서 없는 범주를 선으로 이으면 없는 추세가 보인다.</li>
+<li><strong>히스토그램</strong>은 값 구간마다 개수를 막대로 그린다. 구간 폭(bins)에 따라 모양이 달라 보이므로 몇 가지로 바꿔 본다.</li>
+<li><strong>상자 그림</strong>은 중앙값·Q1·Q3·이상치 후보를 한 번에 보여 주어 여러 그룹의 분포를 나란히 비교하기 좋다(08 의 IQR 과 같은 규칙).</li>
+<li><strong>산점도</strong>는 상관계수 하나로는 안 보이는 곡선 관계, 이상치, 덩어리를 보여 준다(08).</li>
+</ul>
+<p>pandas 에서는 간단히 그려 볼 수 있다.</p>
+<pre><code class="language-python">daily.plot(kind=&quot;line&quot;)                          # 날짜 인덱스 Series → 선
+by_tool.sort_values().plot(kind=&quot;barh&quot;)          # 정렬한 가로 막대
+hunt[&quot;minutes&quot;].plot(kind=&quot;hist&quot;, bins=10)       # 히스토그램
+hunt.plot(kind=&quot;scatter&quot;, x=&quot;hours&quot;, y=&quot;exp&quot;)    # 산점도
+hunt.boxplot(column=&quot;exp&quot;, by=&quot;map&quot;)             # 맵별 상자 그림
+</code></pre>
+<h2>막대의 축은 0 에서 시작한다</h2>
+<p>막대 그래프는 <strong>막대 길이</strong>로 값을 비교한다. 그래서 세로축이 0 이 아닌 곳에서 시작하면 차이가 실제보다 훨씬 커 보인다.</p>
+<svg viewBox="0 0 360 180" width="360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="같은 두 값 100과 105를 축 0 시작과 축 95 시작으로 그린 비교">
+  <text x="20" y="16" font-size="12" fill="currentColor">축 0 부터 (정직)</text>
+  <line x1="30" y1="150" x2="160" y2="150" stroke="currentColor"/>
+  <line x1="30" y1="30" x2="30" y2="150" stroke="currentColor"/>
+  <rect x="50" y="50" width="35" height="100" fill="currentColor" fill-opacity="0.25" stroke="currentColor"/>
+  <rect x="105" y="45" width="35" height="105" fill="currentColor" fill-opacity="0.25" stroke="currentColor"/>
+  <text x="56" y="168" font-size="11" fill="currentColor">100</text>
+  <text x="111" y="168" font-size="11" fill="currentColor">105</text>
+  <text x="200" y="16" font-size="12" fill="currentColor">축 95 부터 (과장)</text>
+  <line x1="210" y1="150" x2="340" y2="150" stroke="currentColor"/>
+  <line x1="210" y1="30" x2="210" y2="150" stroke="currentColor"/>
+  <rect x="230" y="90" width="35" height="60" fill="currentColor" fill-opacity="0.25" stroke="currentColor"/>
+  <rect x="285" y="30" width="35" height="120" fill="currentColor" fill-opacity="0.25" stroke="currentColor"/>
+  <text x="236" y="168" font-size="11" fill="currentColor">100</text>
+  <text x="291" y="168" font-size="11" fill="currentColor">105</text>
+</svg><p>두 값은 5% 차이지만 오른쪽 그림에서는 보이는 길이가 5 와 10 이라 막대가 2배 길어 보인다. 선 그래프는 길이가 아니라 <strong>위치와 기울기</strong>로 읽으므로 0 에서 시작하지 않아도 된다. 체온이나 레벨처럼 작은 변화가 중요한 값은 오히려 확대해서 보는 것이 맞다. 다만 축 숫자를 분명히 적는다.</p>
+<h2>잘못된 그래프 찾기</h2>
+<table>
+<thead>
+<tr>
+<th>잘못</th>
+<th>왜 문제인가</th>
+<th>고치기</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>막대 축이 0 이 아님</td>
+<td>차이가 과장됨</td>
+<td>0 부터, 차이를 강조하려면 차이 자체를 그림</td>
+</tr>
+<tr>
+<td>3D 원·막대</td>
+<td>앞쪽 조각이 커 보이고 값을 읽기 어려움</td>
+<td>평면으로</td>
+</tr>
+<tr>
+<td>조각 10개 넘는 원</td>
+<td>비슷한 각도는 구별 못 함</td>
+<td>정렬한 가로 막대</td>
+</tr>
+<tr>
+<td>순서 없는 범주를 선으로 이음</td>
+<td>없는 추세가 보임</td>
+<td>막대</td>
+</tr>
+<tr>
+<td>빈 날을 빼고 그린 선</td>
+<td>감소가 감춰짐</td>
+<td>빈 날을 0 으로 채움(07)</td>
+</tr>
+<tr>
+<td>정렬 안 된 막대</td>
+<td>순위가 한눈에 안 보임</td>
+<td>값 크기 순 정렬</td>
+</tr>
+<tr>
+<td>왼·오른쪽 축이 다른 이중 축</td>
+<td>축 범위를 바꾸면 아무 관계나 만들어 보임</td>
+<td>그래프 둘로 나눔</td>
+</tr>
+<tr>
+<td>크기를 그림 면적으로</td>
+<td>길이 2배 아이콘은 면적 4배라 과장</td>
+<td>막대 길이로</td>
+</tr>
+<tr>
+<td>색이 너무 많음</td>
+<td>무엇을 보라는지 모름</td>
+<td>강조할 것 하나만 색, 나머지 회색</td>
+</tr>
+<tr>
+<td>그룹 크기가 다른 합계 비교</td>
+<td>큰 그룹이 당연히 큼</td>
+<td>비율·1인당 값으로</td>
+</tr>
+</tbody></table>
+<p><strong>누적 막대</strong>는 맨 아래 조각과 전체 합만 비교하기 쉽다. 중간 조각들은 시작점이 제각각이라 크기를 비교하기 어렵다. 조각 하나를 비교하는 것이 목적이면 따로 나란히 그린다.</p>
+<p>로그 축은 10, 100, 1000 처럼 크기가 크게 다른 값을 함께 볼 때 유용하지만, 보는 사람이 모르면 차이를 작게 읽는다. 로그 축을 쓰면 축 이름에 밝힌다.</p>
+<h2>읽히는 그래프 만들기</h2>
+<pre><code class="language-mermaid">flowchart LR
+  A[질문] --&gt; B[그래프 종류]
+  B --&gt; C[정렬 · 축 0 · 빈 값 확인]
+  C --&gt; D[강조 색 하나]
+  D --&gt; E[제목에 결론]
+</code></pre>
+<ul>
+<li><strong>제목에 결론을 쓴다</strong>: &quot;도구별 사용자 수&quot;보다 &quot;메모장 사용자가 4주 연속 줄었다&quot;가 읽는 사람의 시간을 아낀다.</li>
+<li><strong>축 이름과 단위</strong>: &quot;시간(분)&quot;, &quot;지출(천 원)&quot;. 단위가 없으면 1000배 차이도 모른다.</li>
+<li><strong>강조할 것만 색</strong>: 보여 주려는 막대 하나만 진한 색, 나머지는 옅은 회색으로 두면 눈이 바로 간다.</li>
+<li><strong>범례 대신 직접 이름표</strong>: 선 끝에 이름을 바로 적으면 범례와 선을 오가며 맞출 필요가 없다.</li>
+<li><strong>그래프 하나에 메시지 하나</strong>: 여러 메시지를 한 장에 넣으면 아무것도 전달되지 않는다.</li>
+<li><strong>같은 비교는 같은 축</strong>: 두 그래프를 나란히 놓을 때 세로축 범위가 다르면 크기를 잘못 비교한다.</li>
+</ul>
+<p>그래프는 보는 사람이 <strong>5초 안에</strong> 무엇을 말하는지 알 수 있어야 한다. 그리고 나서 표나 숫자로 자세한 값을 확인하게 한다(12).</p>

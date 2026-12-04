@@ -1,0 +1,135 @@
+<h2>리눅스는 무엇으로 이루어져 있는가</h2>
+<p>리눅스라고 부르는 것은 엄밀히 말하면 <strong>커널</strong>(kernel) 하나다. 커널은 하드웨어를 직접 다루며 프로세스·메모리·파일·장치·네트워크를 관리하는 핵심 프로그램이다. 우리가 터미널에서 치는 <code>ls</code>, <code>cp</code>, <code>bash</code> 같은 명령은 커널이 아니라 커널 위에서 도는 <strong>사용자 공간 프로그램</strong>이고, 대부분 GNU 프로젝트의 도구들이다. 이 커널과 도구, 패키지 관리자, 기본 설정을 한데 묶어 설치 가능하게 만든 것이 <strong>배포판</strong>(distribution)이다. Ubuntu·Debian·Fedora·RHEL·Arch 가 그 예이며, 배포판이 달라도 커널과 핵심 도구는 거의 같아서 명령어 사용법이 호환된다.</p>
+<pre><code class="language-mermaid">graph TB
+  U[&quot;사용자 프로그램 (ls, bash, 웹 서버, 내 코드)&quot;] --&gt; L[&quot;C 라이브러리 (glibc) — 시스템 콜 포장&quot;]
+  L --&gt; K[&quot;커널 — 프로세스·메모리·VFS·네트워크·드라이버&quot;]
+  K --&gt; H[&quot;하드웨어 — CPU·메모리·디스크·NIC&quot;]
+</code></pre>
+<p>프로그램은 하드웨어를 직접 만지지 못하고 <strong>시스템 콜</strong>(system call)로 커널에 부탁한다. 파일을 여는 <code>open</code>, 읽는 <code>read</code>, 프로세스를 만드는 <code>fork</code> 가 모두 시스템 콜이다. C 라이브러리(glibc)는 이 시스템 콜을 함수처럼 포장해 주고, <code>printf</code> 처럼 버퍼링 같은 편의 기능을 얹어 준다. 시스템 콜이 일어나면 CPU 는 <strong>사용자 모드</strong>에서 <strong>커널 모드</strong>로 전환되는데, 이 전환에는 비용이 들기 때문에 프로그램은 시스템 콜 횟수를 줄이려 버퍼를 쓴다.</p>
+<h2>셸은 무엇을 하는가</h2>
+<p><strong>셸</strong>(shell)은 사용자가 친 글자를 읽어 명령으로 해석하고 프로그램을 실행해 주는 프로그램이다. 커널을 감싸는 껍데기라는 뜻으로 이런 이름이 붙었다. 리눅스의 기본 셸은 보통 <strong>bash</strong> 이고, zsh·fish·dash 같은 다른 셸도 있다. 셸 자체도 그저 하나의 사용자 프로그램이라 <code>bash</code> 라고 치면 셸 안에서 또 다른 셸이 뜬다.</p>
+<p>사용자가 <code>ls -l /tmp</code> 를 치면 셸은 대략 다음 순서로 일한다.</p>
+<ol>
+<li>한 줄을 읽어 공백 기준으로 <strong>단어</strong>로 쪼갠다: <code>ls</code>, <code>-l</code>, <code>/tmp</code></li>
+<li>변수(<code>$HOME</code>)·와일드카드(<code>*.txt</code>)·따옴표를 <strong>확장</strong>한다</li>
+<li>첫 단어가 <strong>내장 명령</strong>(builtin)인지 본다 — <code>cd</code>, <code>echo</code>, <code>export</code>, <code>alias</code> 등은 셸이 직접 처리한다</li>
+<li>내장이 아니면 <code>PATH</code> 환경 변수에 적힌 디렉터리들을 차례로 뒤져 실행 파일을 찾는다</li>
+<li>자식 프로세스를 만들어(<code>fork</code>) 그 프로그램으로 바꿔 치고(<code>exec</code>) 끝나기를 기다린다(<code>wait</code>)</li>
+</ol>
+<p><code>cd</code> 가 내장 명령인 이유가 여기 있다. 현재 디렉터리는 프로세스마다 따로 있는 속성인데, 만약 <code>cd</code> 가 별도 프로그램이라면 자식 프로세스의 디렉터리만 바뀌고 끝나 버려 셸 자신은 그대로이기 때문이다. 어떤 명령이 내장인지 외부 프로그램인지는 <code>type cd</code>, <code>type ls</code> 로 확인한다.</p>
+<h2>명령의 모양과 도움말</h2>
+<p>리눅스 명령은 대체로 <code>명령 [옵션] [인자]</code> 꼴이다. 옵션은 한 글자 짧은 형태(<code>-l</code>)와 긴 형태(<code>--long</code>)가 있고 짧은 것은 <code>-la</code> 처럼 붙여 쓸 수 있다. 명령마다 옵션 의미가 다르므로 외우기보다 찾는 법을 아는 것이 중요하다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>명령 --help</code></td>
+<td>짧은 요약. 대부분의 GNU 도구가 지원</td>
+</tr>
+<tr>
+<td><code>man 명령</code></td>
+<td>매뉴얼 페이지. <code>man 2 open</code> 처럼 절(section) 번호를 붙이면 시스템 콜(2)·라이브러리 함수(3) 문서를 본다</td>
+</tr>
+<tr>
+<td><code>type 명령</code></td>
+<td>내장인지, 별칭인지, 어느 경로의 프로그램인지</td>
+</tr>
+<tr>
+<td><code>which 명령</code></td>
+<td>PATH 에서 찾은 실행 파일 위치</td>
+</tr>
+</tbody></table>
+<p>man 의 절 번호는 자주 헷갈린다. 1 은 일반 명령, 2 는 시스템 콜, 3 은 C 라이브러리 함수, 5 는 파일 형식(<code>man 5 passwd</code>), 8 은 관리자 명령이다. <code>man open</code> 이라고만 치면 1절부터 찾으므로 시스템 콜 문서를 보려면 <code>man 2 open</code> 이라고 적어야 한다.</p>
+<h2>표준 스트림·리다이렉션·파이프</h2>
+<p>모든 프로세스는 시작할 때 세 개의 열린 파일을 받는다. <strong>표준 입력</strong>(stdin, 파일 디스크립터 0), <strong>표준 출력</strong>(stdout, 1), <strong>표준 오류</strong>(stderr, 2)다. 기본으로는 모두 터미널에 연결되어 있지만 셸이 실행 전에 다른 곳으로 바꿔 끼울 수 있다. 이것이 <strong>리다이렉션</strong>이다.</p>
+<pre><code class="language-bash">ls /etc &gt; list.txt        # stdout 을 파일로 (덮어쓰기)
+ls /etc &gt;&gt; list.txt       # 이어 쓰기
+ls /없는폴더 2&gt; err.txt    # stderr 만 파일로
+make &gt; build.log 2&gt;&amp;1     # stdout 과 stderr 를 모두 같은 파일로
+sort &lt; data.txt           # 파일을 stdin 으로
+</code></pre>
+<p><code>2&gt;&amp;1</code> 은 &quot;2번을 1번이 지금 가리키는 곳으로 복사하라&quot;는 뜻이라 순서가 중요하다. <code>make 2&gt;&amp;1 &gt; build.log</code> 라고 쓰면 stderr 는 아직 터미널을 가리키던 1번을 복사하므로 터미널로 가고 stdout 만 파일로 간다.</p>
+<p><strong>파이프</strong>(<code>|</code>)는 왼쪽 명령의 stdout 을 오른쪽 명령의 stdin 으로 잇는다. 작은 도구를 이어 붙여 큰 일을 하는 유닉스 철학의 핵심이다.</p>
+<pre><code class="language-bash">ps aux | grep nginx | wc -l     # nginx 가 들어간 프로세스 줄 수
+cat access.log | sort | uniq -c | sort -rn | head
+</code></pre>
+<p>파이프는 stdout 만 넘긴다. stderr 까지 넘기려면 <code>2&gt;&amp;1 |</code> 또는 <code>|&amp;</code> 를 쓴다. 파이프로 이어진 명령들은 <strong>동시에</strong> 실행되며 왼쪽이 쓴 만큼 오른쪽이 읽는다. 그래서 수 GB 로그를 <code>cat | grep</code> 해도 메모리에 다 올리지 않는다.</p>
+<h2>변수·환경 변수·따옴표</h2>
+<p>셸 변수는 <code>NAME=value</code> 처럼 <strong>등호 양옆에 공백 없이</strong> 만들고 <code>$NAME</code> 으로 읽는다. 이렇게 만든 변수는 현재 셸 안에서만 보인다. 자식 프로세스에게도 물려주려면 <code>export NAME</code> 으로 <strong>환경 변수</strong>로 올려야 한다. <code>PATH</code>, <code>HOME</code>, <code>LANG</code> 이 대표적인 환경 변수이고, <code>env</code> 나 <code>printenv</code> 로 전체를 볼 수 있다.</p>
+<p>따옴표는 확장을 어디까지 할지 정한다.</p>
+<table>
+<thead>
+<tr>
+<th>표기</th>
+<th>변수 확장</th>
+<th>와일드카드</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>없음</td>
+<td>됨</td>
+<td>됨</td>
+<td><code>echo $HOME *.txt</code></td>
+</tr>
+<tr>
+<td><code>&quot;...&quot;</code> 큰따옴표</td>
+<td>됨</td>
+<td>안 됨</td>
+<td><code>echo &quot;$HOME *.txt&quot;</code> → <code>/home/me *.txt</code></td>
+</tr>
+<tr>
+<td><code>&#39;...&#39;</code> 작은따옴표</td>
+<td>안 됨</td>
+<td>안 됨</td>
+<td><code>echo &#39;$HOME&#39;</code> → <code>$HOME</code></td>
+</tr>
+</tbody></table>
+<p>변수 값에 공백이 들어 있을 때 <code>&quot;$FILE&quot;</code> 처럼 큰따옴표로 감싸지 않으면 셸이 공백에서 단어를 쪼개 엉뚱한 인자가 되어 버린다. 변수를 쓸 때 큰따옴표로 감싸는 습관이 셸 스크립트 버그의 상당수를 막는다. 명령의 출력을 값으로 쓰려면 <code>$(명령)</code> (옛 표기는 백틱)을 쓴다.</p>
+<h2>파일 시스템 배치</h2>
+<p>리눅스는 드라이브 문자가 없고 모든 것이 루트 <code>/</code> 아래 하나의 트리로 보인다. 다른 디스크나 USB 는 어떤 디렉터리에 <strong>마운트</strong>되어 그 아래로 보인다. 주요 디렉터리의 역할은 FHS(Filesystem Hierarchy Standard)로 정해져 있다.</p>
+<table>
+<thead>
+<tr>
+<th>경로</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/bin</code>, <code>/usr/bin</code></td>
+<td>일반 명령 실행 파일</td>
+</tr>
+<tr>
+<td><code>/sbin</code>, <code>/usr/sbin</code></td>
+<td>관리자용 명령</td>
+</tr>
+<tr>
+<td><code>/etc</code></td>
+<td>시스템 설정 파일 (텍스트)</td>
+</tr>
+<tr>
+<td><code>/home</code></td>
+<td>사용자 홈 디렉터리</td>
+</tr>
+<tr>
+<td><code>/var</code></td>
+<td>자주 바뀌는 데이터 — 로그(<code>/var/log</code>), 캐시, 스풀</td>
+</tr>
+<tr>
+<td><code>/tmp</code></td>
+<td>임시 파일, 재부팅 때 지워질 수 있음</td>
+</tr>
+<tr>
+<td><code>/proc</code>, <code>/sys</code></td>
+<td>커널이 만들어 보여 주는 가상 파일 — 프로세스·하드웨어 정보</td>
+</tr>
+<tr>
+<td><code>/dev</code></td>
+<td>장치 파일 — <code>/dev/sda</code>, <code>/dev/null</code>, <code>/dev/tty</code></td>
+</tr>
+</tbody></table>
+<p><code>/proc</code> 과 <code>/sys</code> 는 디스크에 실제로 있는 파일이 아니라 커널이 읽을 때마다 만들어 주는 내용이다. <code>cat /proc/cpuinfo</code> 로 CPU 정보를 보고, <code>/proc/1234/</code> 아래에서 PID 1234 프로세스의 상태를 읽을 수 있다. &quot;모든 것은 파일이다&quot;라는 유닉스 설계 덕분에 장치든 커널 정보든 같은 <code>open</code>·<code>read</code> 로 다룰 수 있다.</p>

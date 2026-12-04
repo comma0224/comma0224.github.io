@@ -1,0 +1,85 @@
+<h2>SELECT 문의 뼈대</h2>
+<p>SQL 조회의 기본 꼴은 다음과 같다. 적는 순서와 <strong>실행되는 순서</strong>가 다르다는 점이 SQL 을 이해하는 첫 열쇠다.</p>
+<pre><code class="language-sql">SELECT   name, age          -- 5. 어떤 열을 보여 줄지
+FROM     members            -- 1. 어느 테이블에서
+WHERE    age &gt;= 20          -- 2. 어떤 행을 고를지
+GROUP BY city               -- 3. 어떻게 묶을지
+HAVING   COUNT(*) &gt; 1       -- 4. 묶음 중 어떤 것을 남길지
+ORDER BY age DESC           -- 6. 어떤 순서로
+LIMIT    10;                -- 7. 몇 개만
+</code></pre>
+<p>실행은 FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT 순이다. 이 순서를 알면 &quot;WHERE 에서는 SELECT 의 별칭을 못 쓰는데 ORDER BY 에서는 쓸 수 있다&quot;는 규칙이 자연스럽게 이해된다. WHERE 가 실행될 때는 아직 SELECT 가 별칭을 만들기 전이기 때문이다.</p>
+<p><code>SELECT *</code> 는 모든 열을 가져온다. 탐색할 때는 편하지만 응용 코드에서는 피한다. 열이 추가되면 네트워크로 오가는 양이 늘고, 열 순서에 의존한 코드가 깨지며, 인덱스만으로 답할 수 있는 질의도 테이블 본문을 읽게 된다.</p>
+<h2>WHERE 조건 작성</h2>
+<table>
+<thead>
+<tr>
+<th>연산</th>
+<th>예</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>비교</td>
+<td><code>age &gt;= 20</code>, <code>name &lt;&gt; &#39;kim&#39;</code></td>
+<td><code>&lt;&gt;</code> 또는 <code>!=</code> 가 같지 않음</td>
+</tr>
+<tr>
+<td>범위</td>
+<td><code>age BETWEEN 20 AND 29</code></td>
+<td>양 끝 포함</td>
+</tr>
+<tr>
+<td>목록</td>
+<td><code>city IN (&#39;서울&#39;, &#39;부산&#39;)</code></td>
+<td>OR 여러 개와 같다</td>
+</tr>
+<tr>
+<td>패턴</td>
+<td><code>name LIKE &#39;김%&#39;</code></td>
+<td><code>%</code> 는 0글자 이상, <code>_</code> 는 정확히 1글자</td>
+</tr>
+<tr>
+<td>NULL</td>
+<td><code>phone IS NULL</code></td>
+<td><code>= NULL</code> 은 항상 알 수 없음</td>
+</tr>
+<tr>
+<td>논리</td>
+<td><code>a AND b OR c</code></td>
+<td>AND 가 OR 보다 먼저 묶인다 — 괄호로 뜻을 분명히</td>
+</tr>
+</tbody></table>
+<p>LIKE 패턴에서 <code>&#39;김%&#39;</code> 처럼 앞이 고정되면 인덱스를 탈 수 있지만 <code>&#39;%김%&#39;</code> 처럼 앞에 와일드카드가 오면 모든 행을 읽어야 한다. 조건을 쓸 때 &quot;이 조건이 인덱스로 좁혀질 수 있는가&quot;를 함께 생각하는 습관이 성능의 출발점이다.</p>
+<h2>NULL 과 3값 논리</h2>
+<p>NULL 은 &quot;값이 없다&quot; 또는 &quot;모른다&quot;는 표시이지 0 이나 빈 문자열이 아니다. 그래서 NULL 이 들어간 비교의 결과는 참도 거짓도 아닌 <strong>알 수 없음(UNKNOWN)</strong> 이 되고, WHERE 는 참인 행만 통과시키므로 UNKNOWN 인 행은 걸러진다.</p>
+<pre><code class="language-sql">SELECT * FROM members WHERE phone = NULL;     -- 아무 행도 안 나온다
+SELECT * FROM members WHERE phone IS NULL;    -- 전화번호가 없는 행
+SELECT * FROM members WHERE phone &lt;&gt; &#39;010&#39;;   -- phone 이 NULL 인 행은 빠진다
+</code></pre>
+<p>마지막 예가 함정이다. &quot;010 이 아닌 회원&quot;을 세려 했는데 전화번호를 안 적은 회원이 통째로 빠진다. NULL 을 포함하려면 <code>OR phone IS NULL</code> 을 덧붙여야 한다. 집계에서도 <code>COUNT(*)</code> 는 NULL 행을 세지만 <code>COUNT(phone)</code> 은 NULL 을 빼고 세며, <code>AVG</code> 도 NULL 을 분모에서 뺀다. 빈 값 대신 다른 값을 보여 주려면 <code>COALESCE(phone, &#39;없음&#39;)</code> 을 쓴다. 이 함수는 인자 중 첫 NULL 아닌 값을 돌려준다.</p>
+<pre><code class="language-mermaid">graph LR
+  A[&quot;TRUE AND UNKNOWN&quot;] --&gt; B[UNKNOWN]
+  C[&quot;FALSE AND UNKNOWN&quot;] --&gt; D[FALSE]
+  E[&quot;TRUE OR UNKNOWN&quot;] --&gt; F[TRUE]
+  G[&quot;NOT UNKNOWN&quot;] --&gt; H[UNKNOWN]
+</code></pre>
+<h2>정렬·중복 제거·페이지 나누기</h2>
+<p><code>ORDER BY</code> 없이는 결과 순서가 보장되지 않는다. 어제 같은 순서로 나왔어도 인덱스가 바뀌거나 데이터가 늘면 순서가 달라진다. 정렬 기준은 여러 열을 둘 수 있고(<code>ORDER BY city, age DESC</code>), 앞 열이 같을 때만 다음 열을 본다. NULL 이 앞에 오는지 뒤에 오는지는 DBMS 마다 다르므로 필요하면 <code>NULLS FIRST/LAST</code> 나 <code>ORDER BY phone IS NULL, phone</code> 처럼 명시한다.</p>
+<p><code>DISTINCT</code> 는 결과에서 같은 행을 하나로 합친다. 열이 여럿이면 <strong>열 조합</strong> 전체가 같을 때만 중복이다. <code>SELECT DISTINCT city, age</code> 는 도시가 같아도 나이가 다르면 따로 나온다. DISTINCT 는 정렬이나 해시로 전체 결과를 한 번 모아야 하므로 비용이 든다. 조인 때문에 행이 늘어난 것을 DISTINCT 로 덮는 것은 원인을 가리는 일이다.</p>
+<p>페이지 나누기는 <code>LIMIT n OFFSET m</code> 이 간단하지만, OFFSET 이 커질수록 앞의 m 행을 읽고 버리므로 뒤 페이지일수록 느려진다. 큰 목록은 마지막으로 본 값보다 큰 것을 가져오는 <strong>키셋 페이지 방식</strong>(<code>WHERE id &gt; ? ORDER BY id LIMIT 20</code>)이 일정한 속도를 낸다.</p>
+<h2>식과 함수</h2>
+<p>SELECT 목록에는 열 이름뿐 아니라 식을 쓸 수 있다. <code>price * quantity AS total</code> 처럼 <strong>별칭</strong>을 붙이면 결과 열 이름이 된다. 자주 쓰는 함수는 다음 범주로 묶인다.</p>
+<ul>
+<li>문자열: <code>CONCAT</code>, <code>SUBSTRING</code>, <code>UPPER</code>/<code>LOWER</code>, <code>TRIM</code>, <code>LENGTH</code></li>
+<li>숫자: <code>ROUND</code>, <code>FLOOR</code>, <code>ABS</code>, <code>MOD</code></li>
+<li>날짜: <code>NOW()</code>, <code>DATE_ADD</code>, <code>DATEDIFF</code>, <code>EXTRACT(YEAR FROM d)</code></li>
+<li>조건: <code>CASE WHEN 조건 THEN 값 ... ELSE 값 END</code>, <code>COALESCE</code>, <code>NULLIF(a, b)</code>(둘이 같으면 NULL)</li>
+</ul>
+<pre><code class="language-sql">SELECT name,
+       CASE WHEN age &lt; 20 THEN &#39;미성년&#39;
+            WHEN age &lt; 65 THEN &#39;성인&#39;
+            ELSE &#39;노년&#39; END AS grade
+FROM members;
+</code></pre>
+<p>함수를 <strong>열에 씌운 조건</strong>은 인덱스를 쓰지 못한다. <code>WHERE YEAR(created_at) = 2026</code> 은 모든 행의 연도를 계산해야 하지만, <code>WHERE created_at &gt;= &#39;2026-01-01&#39; AND created_at &lt; &#39;2027-01-01&#39;</code> 은 범위 탐색이 된다. 같은 결과를 내는 두 문장의 비용이 수천 배 다를 수 있다는 점이 SQL 이 선언적 언어임에도 &quot;어떻게 쓰느냐&quot;가 중요한 이유다.</p>

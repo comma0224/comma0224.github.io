@@ -1,0 +1,102 @@
+<h2>컴포넌트의 props 는 함수의 매개변수다</h2>
+<p>React 함수 컴포넌트는 props 객체 하나를 받는 함수다. 그래서 props 타입을 적는 방법도 일반 함수와 같다. React 자체(상태·효과·렌더링)는 web 과목 &#39;React 컴포넌트와 상태&#39;·&#39;Next.js 렌더링&#39; 에서 다뤘고, 여기서는 타입만 본다. 예시는 예시 서비스처럼 Next.js App Router 와 React 19 의 타입을 기준으로 한다(글 쓴 때 기준).</p>
+<pre><code class="language-tsx">import type { ReactNode } from &#39;react&#39;;
+
+type CardProps = { title: string; children?: ReactNode };
+
+function Card({ title, children }: CardProps) {
+  return &lt;section&gt;&lt;h2&gt;{title}&lt;/h2&gt;{children}&lt;/section&gt;;
+}
+
+&lt;Card /&gt;;                        // 오류: title 이 빠졌다
+&lt;Card title=&quot;공지&quot; extra /&gt;;     // 오류: extra 는 CardProps 에 없다
+&lt;Card title=&quot;공지&quot; key=&quot;n1&quot;&gt;…&lt;/Card&gt;;   // key 는 React 가 쓰는 특별한 속성이라 props 에 없어도 된다
+</code></pre>
+<p>JSX 속성은 객체 리터럴과 같아서 01 목차의 <strong>초과 속성 검사</strong>가 그대로 적용된다. 반환 타입은 대개 적지 않는다. 컴포넌트는 JSX 뿐 아니라 문자열·숫자·<code>null</code>·<code>undefined</code> 도 돌려줄 수 있다(모두 <code>ReactNode</code> 에 들어간다). 예전 코드에서 많이 보이는 <code>React.FC&lt;Props&gt;</code> 는 반드시 필요하지 않으며, 요즘은 위처럼 매개변수에 바로 적는 방식을 많이 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>타입</th>
+<th>담을 수 있는 것</th>
+<th>쓰는 곳</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ReactNode</code></td>
+<td>JSX·문자열·숫자·null·undefined·배열</td>
+<td><code>children</code> 같은 &#39;그릴 수 있는 모든 것&#39;</td>
+</tr>
+<tr>
+<td><code>ReactElement</code></td>
+<td>JSX 요소 하나</td>
+<td>반드시 요소 하나만 받을 때</td>
+</tr>
+<tr>
+<td><code>string</code></td>
+<td>문자열</td>
+<td>제목·라벨처럼 글자만 받을 때</td>
+</tr>
+</tbody></table>
+<p>JSX 안에 일반 객체(<code>{{ a: 1 }}</code>)를 넣으면 ReactNode 가 아니라는 오류가 난다. 실행해도 React 가 객체를 그리지 못하므로 미리 잡아 주는 셈이다.</p>
+<h2>이벤트와 기본 요소 props</h2>
+<p>이벤트 처리기를 JSX 안에 바로 쓰면 매개변수 타입이 <strong>문맥으로 추론</strong>된다. <code>&lt;input onChange={(e) =&gt; …} /&gt;</code> 의 <code>e</code> 는 <code>ChangeEvent&lt;HTMLInputElement&gt;</code> 다. 처리기를 따로 함수로 빼면 문맥이 사라지므로 타입을 적어야 한다.</p>
+<pre><code class="language-tsx">function onNick(e: React.ChangeEvent&lt;HTMLInputElement&gt;) {
+  setNick(e.target.value);
+}
+</code></pre>
+<p>공통 버튼처럼 기본 요소를 감싸는 컴포넌트는 <code>ComponentProps&lt;&#39;button&#39;&gt;</code> 으로 기본 속성을 모두 물려받고 자기 속성만 더한다.</p>
+<pre><code class="language-tsx">type ButtonProps = ComponentProps&lt;&#39;button&#39;&gt; &amp; { tone?: &#39;primary&#39; | &#39;ghost&#39; };
+function Button({ tone = &#39;primary&#39;, ...rest }: ButtonProps) {
+  return &lt;button data-tone={tone} {...rest} /&gt;;
+}
+&lt;Button type=&quot;submit&quot; onClick={save} tone=&quot;danger&quot; /&gt;;   // 오류: &#39;danger&#39; 는 없는 값
+</code></pre>
+<h2>훅의 타입</h2>
+<p><code>useState</code> 는 초깃값으로 상태 타입을 추론한다. 초깃값만으로 나중에 들어올 값을 알 수 없을 때 함정이 생긴다.</p>
+<pre><code class="language-tsx">const [n, setN] = useState(0);          // number
+setN(&#39;1&#39;);                               // 오류
+const [me, setMe] = useState(null);      // null 로 굳는다 → setMe({ id: 1 }) 오류
+const [list, setList] = useState([]);    // never[] 로 굳는다 → setList([1]) 오류
+const [member, setMember] = useState&lt;Member | null&gt;(null);   // 직접 적는다
+member.nickname;                         // 오류: possibly null — 확인 후 쓴다
+</code></pre>
+<p>DOM 요소를 가리키는 <code>useRef</code> 는 <code>useRef&lt;HTMLInputElement&gt;(null)</code> 로 쓰고, 결과는 <code>RefObject&lt;HTMLInputElement | null&gt;</code> 이다. 그려지기 전에는 비어 있으므로 <code>ref.current?.focus()</code> 처럼 확인하고 쓴다. 값을 담아 두는 용도의 <code>useRef(0)</code> 은 <code>current</code> 를 바꿀 수 있다.</p>
+<p><code>useReducer</code> 의 액션은 02 목차의 판별 유니온으로 적으면 좋다. <code>dispatch({ type: &#39;set&#39; })</code> 처럼 필요한 칸을 빠뜨리면 바로 오류가 난다.</p>
+<pre><code class="language-tsx">type Action = { type: &#39;inc&#39; } | { type: &#39;set&#39;; value: number };
+</code></pre>
+<p>직접 만드는 훅이 튜플을 돌려줄 때는 <code>as const</code> 를 붙인다. 붙이지 않으면 <code>[v, toggle]</code> 이 <code>(boolean | (() =&gt; void))[]</code> 로 추론되어, 꺼낸 값마다 다시 좁혀야 한다.</p>
+<pre><code class="language-tsx">function useToggle() {
+  const [v, setV] = useState(false);
+  return [v, () =&gt; setV((x) =&gt; !x)] as const;   // readonly [boolean, () =&gt; void]
+}
+</code></pre>
+<p>Context 는 기본값이 없을 때 <code>createContext&lt;Value | null&gt;(null)</code> 로 만들고, 꺼내는 훅에서 <code>null</code> 이면 던지게 하면 쓰는 쪽이 매번 null 을 확인하지 않아도 된다.</p>
+<h2>여러 모양의 props</h2>
+<p>제네릭 컴포넌트는 03 목차의 제네릭 함수와 같다. 목록 항목 타입이 render 함수까지 이어진다.</p>
+<pre><code class="language-tsx">function List&lt;T&gt;({ items, render }: { items: T[]; render: (x: T) =&gt; ReactNode }) {
+  return &lt;ul&gt;{items.map(render)}&lt;/ul&gt;;
+}
+&lt;List items={[&#39;a&#39;]} render={(x) =&gt; x.toFixed()} /&gt;;   // 오류: x 는 string
+</code></pre>
+<p>&quot;링크이거나 버튼이거나&quot; 처럼 둘 중 하나만 받아야 하는 props 는 유니온으로 적고, 다른 쪽 속성을 <code>?: never</code> 로 막아 둘 다 넣는 실수를 잡는다.</p>
+<pre><code class="language-tsx">type ActionProps = { href: string; onClick?: never } | { onClick: () =&gt; void; href?: never };
+</code></pre>
+<h2>Next.js App Router 의 타입</h2>
+<p>App Router 의 페이지는 주소의 동적 조각을 <code>params</code> 로 받는다. Next.js 15 부터 <code>params</code>·<code>searchParams</code> 는 <strong>Promise</strong> 라서 <code>await</code> 해야 한다(글 쓴 때 기준 — 버전마다 달라질 수 있으니 공식 문서를 확인한다).</p>
+<pre><code class="language-tsx">// app/members/[id]/page.tsx — 서버 컴포넌트
+export default async function Page({ params }: { params: Promise&lt;{ id: string }&gt; }) {
+  const { id } = await params;        // 주소 조각은 늘 string
+  const member = await getMember(Number(id));
+  return &lt;Profile member={member} /&gt;;
+}
+</code></pre>
+<p>동적 조각은 주소에서 오므로 <strong>언제나 문자열</strong>이다. 숫자 id 가 필요하면 바꾸고, 바꿀 수 없는 값(<code>&#39;abc&#39;</code>)이면 <code>notFound()</code> 로 보낸다. <code>searchParams</code> 의 값은 <code>string | string[] | undefined</code> 이므로 배열일 가능성도 다룬다.</p>
+<p>서버 컴포넌트가 클라이언트 컴포넌트(<code>&#39;use client&#39;</code>)에 넘기는 props 는 네트워크를 건너가므로 <strong>직렬화할 수 있는 값</strong>이어야 한다. 일반 함수는 넘길 수 없고(서버 액션은 예외), 클래스 인스턴스 같은 평범하지 않은 객체도 넘기지 못한다. 타입 검사만으로는 이런 경계를 다 잡지 못하므로, 넘기는 props 는 평범한 데이터 모양으로 설계한다.</p>
+<p>폼을 처리하는 서버 액션은 <code>FormData</code> 를 받는다. <code>formData.get(&#39;nick&#39;)</code> 의 타입은 <code>FormDataEntryValue | null</code>(문자열 또는 파일 또는 없음)이므로, 문자열인지 확인한 뒤 쓴다. 이 값은 사용자가 마음대로 보낼 수 있는 바깥 입력이라 10 목차의 런타임 검증이 필요한 자리이기도 하다.</p>
+<pre><code class="language-tsx">async function save(formData: FormData) {
+  &#39;use server&#39;;
+  const nick = formData.get(&#39;nick&#39;);
+  if (typeof nick !== &#39;string&#39; || nick.length &gt; 20) throw new Error(&#39;잘못된 닉네임&#39;);
+}
+</code></pre>
+<p>라우트 핸들러(<code>app/api/…/route.ts</code>)는 <code>export async function GET(req: Request): Promise&lt;Response&gt;</code> 모양이고, 화면 제목 등은 <code>export const metadata: Metadata = { … }</code> 로 타입을 붙인다.</p>

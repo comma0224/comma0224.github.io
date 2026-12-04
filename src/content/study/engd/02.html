@@ -1,0 +1,236 @@
+<h2>공식 문서의 지도</h2>
+<p>공식 문서(documentation)는 한 덩어리가 아니라 목적이 다른 여러 부분으로 나뉜다. 무엇을 찾는지에 따라 들어갈 곳이 다르므로, 처음 보는 도구라도 문서의 <strong>지도</strong>부터 보면 시간이 크게 준다.</p>
+<table>
+<thead>
+<tr>
+<th>부분</th>
+<th>흔한 제목</th>
+<th>무엇이 있나</th>
+<th>언제 읽나</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>시작하기</td>
+<td>Getting Started · Quickstart · Installation</td>
+<td>설치와 가장 짧은 예제</td>
+<td>처음 써 볼 때</td>
+</tr>
+<tr>
+<td>따라 하기</td>
+<td>Tutorial</td>
+<td>처음부터 끝까지 작은 앱 하나</td>
+<td>전체 흐름을 익힐 때</td>
+</tr>
+<tr>
+<td>방법 안내</td>
+<td>Guides · How-to</td>
+<td>&#39;…하는 법&#39; 하나씩(인증 붙이기, 배포하기)</td>
+<td>특정 일을 할 때</td>
+</tr>
+<tr>
+<td>개념</td>
+<td>Concepts · Overview · Architecture</td>
+<td>왜 이렇게 설계했는지</td>
+<td>동작 원리가 궁금할 때</td>
+</tr>
+<tr>
+<td>레퍼런스</td>
+<td>API Reference</td>
+<td>함수·옵션·반환값 목록</td>
+<td>정확한 이름·기본값을 찾을 때</td>
+</tr>
+<tr>
+<td>바뀐 점</td>
+<td>Release Notes · Changelog · Migration Guide</td>
+<td>버전별 변경, 올리는 법</td>
+<td>업그레이드할 때</td>
+</tr>
+<tr>
+<td>문제 해결</td>
+<td>Troubleshooting · FAQ · Known Issues</td>
+<td>자주 나는 문제와 해결</td>
+<td>막혔을 때</td>
+</tr>
+</tbody></table>
+<p>에러가 났다면 Troubleshooting 과 Known Issues 를, 버전을 올리다 깨졌다면 Migration Guide 와 Changelog 의 &#39;Breaking changes&#39; 를 먼저 본다. 처음 쓰는 기능의 옵션 이름이 궁금하면 Guides 보다 API Reference 가 빠르다.</p>
+<h2>원문으로 보기 — 설치와 설정 문단</h2>
+<p>아래는 가상의 캐시 라이브러리 문서 한 쪽이다. 문서 문장은 짧고, 지시문(명령형)과 주의 상자(Note·Warning)가 섞여 있다.</p>
+<blockquote>
+<p><strong>Installation</strong></p>
+<p>Quickcache requires Python 3.10 or later. Install it with pip:</p>
+<pre><code class="language-bash">pip install quickcache
+</code></pre>
+<p><strong>Configuration</strong></p>
+<p>By default, Quickcache stores entries in memory and evicts the least recently used entry when the cache is full. To persist entries across restarts, set <code>backend</code> to <code>&quot;disk&quot;</code>.</p>
+<blockquote>
+<p><strong>Note:</strong> The <code>ttl</code> option is optional. If you omit it, entries never expire.</p>
+</blockquote>
+<blockquote>
+<p><strong>Warning:</strong> The disk backend is not thread safe. Do not share a single cache instance between threads; create one instance per thread instead.</p>
+</blockquote>
+<p>As of version 2.0, the <code>max_items</code> option is deprecated in favor of <code>max_size</code>, which accepts values such as <code>&quot;512MB&quot;</code>.</p>
+</blockquote>
+<p>읽는 순서는 이렇다. ① 요구 조건(requires Python 3.10 or later — 3.10 이상이어야 한다), ② 기본 동작(By default … in memory — 따로 설정하지 않으면 메모리에 둔다), ③ 바꾸는 방법(To persist …, set … — 재시작 뒤에도 남기려면 이렇게 설정), ④ 주의(Note·Warning), ⑤ 버전에 따른 변화(As of version 2.0 … deprecated in favor of — 2.0부터 max_items 대신 max_size 를 쓴다)다. vocad 에서 익힌 낱말(by default, optional, deprecated, in favor of, thread safe, evict, persist)이 문서에서는 이렇게 문장의 뼈대가 된다.</p>
+<h2>문서 영어의 장치</h2>
+<p>문서는 같은 뜻을 늘 같은 낱말로 쓴다. 특히 <strong>의무의 세기</strong>를 나타내는 조동사는 정해진 뜻으로 읽어야 한다.</p>
+<table>
+<thead>
+<tr>
+<th>표현</th>
+<th>뜻</th>
+<th>읽는 법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>must / must not</td>
+<td>반드시 …해야 한다 / 절대 안 된다</td>
+<td>어기면 동작하지 않거나 깨진다</td>
+</tr>
+<tr>
+<td>should / should not</td>
+<td>…하는 것이 좋다 / 피하는 것이 좋다</td>
+<td>권장. 이유가 있으면 어길 수 있다</td>
+</tr>
+<tr>
+<td>may</td>
+<td>…해도 된다 / …일 수 있다</td>
+<td>허용 또는 가능성. 문맥으로 가른다</td>
+</tr>
+<tr>
+<td>requires X</td>
+<td>X 가 있어야 한다</td>
+<td>설치 전 조건(prerequisite)</td>
+</tr>
+<tr>
+<td>By default, …</td>
+<td>따로 정하지 않으면 …</td>
+<td>기본값</td>
+</tr>
+<tr>
+<td>If you omit X, …</td>
+<td>X 를 빼면 …</td>
+<td>생략했을 때의 동작</td>
+</tr>
+<tr>
+<td>As of v2.0, …</td>
+<td>2.0 부터 …</td>
+<td>그 버전 이후에 적용</td>
+</tr>
+<tr>
+<td>deprecated in favor of Y</td>
+<td>Y 로 대체될 예정이다</td>
+<td>새 코드는 Y 로</td>
+</tr>
+<tr>
+<td>Note · Tip</td>
+<td>참고</td>
+<td>알아 두면 좋은 것</td>
+</tr>
+<tr>
+<td>Warning · Caution · Important</td>
+<td>주의</td>
+<td>데이터 손실·보안 문제와 관련</td>
+</tr>
+<tr>
+<td>e.g. / i.e.</td>
+<td>예를 들면 / 즉(다시 말해)</td>
+<td>e.g. 는 예시 일부, i.e. 는 정확히 그것</td>
+</tr>
+<tr>
+<td>See … / Refer to …</td>
+<td>… 를 보라</td>
+<td>다른 쪽 링크</td>
+</tr>
+</tbody></table>
+<p>&#39;may&#39; 는 두 뜻이 있다. &#39;You may omit this field.&#39; 는 허용(빼도 된다), &#39;This call may take several seconds.&#39; 는 가능성(몇 초 걸릴 수 있다)이다. &#39;e.g.&#39; 뒤는 여러 예 가운데 일부이고, &#39;i.e.&#39; 뒤는 앞말을 다시 정확히 풀어 쓴 것이다.</p>
+<h2>필요한 곳만 빨리 찾기</h2>
+<p>문서를 처음부터 끝까지 읽는 일은 드물다. 목차와 제목으로 위치를 잡고, 코드 예제를 먼저 본 뒤, 주변 문장으로 조건을 확인한다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[무엇을 찾나 정하기] --&gt; B[목차·검색으로 쪽 고르기]
+  B --&gt; C[제목·코드 예제 먼저 훑기]
+  C --&gt; D[주변 문장에서 조건 확인&lt;br/&gt;must·By default·As of]
+  D --&gt; E[Note·Warning 꼭 읽기]
+</code></pre>
+<p>문서 위쪽의 <strong>버전 선택</strong>도 확인한다. 검색으로 들어온 쪽이 옛 버전 문서인 경우가 흔하다. 쪽 맨 위에 &#39;You are viewing the docs for v1.x&#39; 같은 띠가 있으면 지금 쓰는 버전으로 바꾼다.</p>
+<h2>문서를 쓸 때</h2>
+<p>README 나 사내 문서를 쓸 때도 같은 장치를 쓴다. 단계는 <strong>명령형</strong>(Run …, Install …, Open …)으로, 독자는 you 로, 시제는 현재형으로 쓴다. 문장 하나에 일 하나를 담는다.</p>
+<table>
+<thead>
+<tr>
+<th>나쁜 예</th>
+<th>좋은 예</th>
+<th>나아진 점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>&#39;Firstly, the user should be installing the package.&#39;</td>
+<td>&#39;Install the package:&#39;</td>
+<td>명령형으로 짧게</td>
+</tr>
+<tr>
+<td>&#39;It will be needed to set the key.&#39;</td>
+<td>&#39;Set the API_KEY environment variable.&#39;</td>
+<td>주어·대상을 분명히</td>
+</tr>
+<tr>
+<td>&#39;Maybe you can try restarting if it does not work.&#39;</td>
+<td>&#39;If the server does not start, restart Docker and try again.&#39;</td>
+<td>조건과 할 일을 정확히</td>
+</tr>
+<tr>
+<td>&#39;Simply just configure it easily.&#39;</td>
+<td>&#39;Add the following lines to config.yaml:&#39;</td>
+<td>simply·easily 는 막힌 독자에게 무례하게 들린다</td>
+</tr>
+<tr>
+<td>&#39;Don&#39;t use it with threads!!!&#39;</td>
+<td>&#39;Warning: This client is not thread safe.&#39;</td>
+<td>주의 상자로 차분하게</td>
+</tr>
+</tbody></table>
+<p>&#39;simply&#39;, &#39;just&#39;, &#39;obviously&#39;, &#39;easy&#39; 는 쓰지 않는 편이 좋다. 그 단계에서 막힌 독자에게는 &#39;이것도 못 하나&#39; 로 들린다.</p>
+<h2>자주 하는 실수</h2>
+<table>
+<thead>
+<tr>
+<th>잘못 읽기·쓰기</th>
+<th>바른 이해</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>should 를 &#39;반드시&#39; 로 읽음</td>
+<td>권장</td>
+<td>반드시는 must 다</td>
+</tr>
+<tr>
+<td>&#39;As of v3&#39; 를 &#39;v3 까지&#39; 로 읽음</td>
+<td>v3 부터</td>
+<td>as of 는 시작 시점</td>
+</tr>
+<tr>
+<td>&#39;deprecated in favor of X&#39; 를 &#39;X 를 위해 지원한다&#39; 로 읽음</td>
+<td>X 로 바뀌어 없어질 예정</td>
+<td>in favor of 는 &#39;대신 X 를 택해&#39;</td>
+</tr>
+<tr>
+<td>e.g. 와 i.e. 를 섞어 씀</td>
+<td>e.g. 예시 · i.e. 즉</td>
+<td>i.e. 뒤에는 하나로 정해진 말만</td>
+</tr>
+<tr>
+<td>&#39;Please refer the guide.&#39;</td>
+<td>&#39;Please refer to the guide.&#39;</td>
+<td>refer 는 to 와 함께 쓴다</td>
+</tr>
+<tr>
+<td>&#39;You can easily do it.&#39;</td>
+<td>&#39;To do it, …&#39;</td>
+<td>easily 는 독자를 탓하는 느낌</td>
+</tr>
+<tr>
+<td>Note 를 건너뜀</td>
+<td>조건·예외가 있는 곳</td>
+<td>기본값과 다른 동작은 대개 Note 에 있다</td>
+</tr>
+</tbody></table>

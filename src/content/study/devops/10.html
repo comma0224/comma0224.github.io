@@ -1,0 +1,202 @@
+<h2>예약 작업 — cron 으로 정해진 때 실행하기</h2>
+<p>운영에는 정해진 때 저절로 돌아야 하는 일이 많다. 매일 새벽 DB 백업, 안 쓰는 이미지 정리, 오래된 임시 파일 지우기, 인증서 갱신, 통계 집계. 이런 <strong>예약 작업</strong>에 리눅스에서 가장 흔히 쓰는 것이 <strong>cron</strong> 이다. crontab 문법과 명령은 리눅스 과목에서 다뤘으므로, 여기서는 운영에서 예약 작업을 믿을 만하게 만드는 법을 본다.</p>
+<pre><code class="language-text">분 시 일 월 요일  명령
+15 3  *  *  *    /opt/scripts/db-backup.sh &gt;&gt; /var/log/db-backup.log 2&gt;&amp;1
+45 2  *  *  6    /opt/scripts/weekly-backup.sh
+*/10 * * * *     /opt/scripts/ddns-update.sh
+</code></pre>
+<p>cron 작업이 &quot;손으로 돌리면 되는데 cron 에선 안 되는&quot; 흔한 이유가 있다.</p>
+<table>
+<thead>
+<tr>
+<th>함정</th>
+<th>설명</th>
+<th>대처</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>환경 변수가 거의 없음</td>
+<td>cron 은 로그인 셸 설정을 읽지 않아 <code>PATH</code> 가 짧다</td>
+<td>스크립트 안에서 전체 경로(<code>/usr/bin/docker</code>) 사용, 필요한 변수는 스크립트에서 설정</td>
+</tr>
+<tr>
+<td>작업 폴더가 다름</td>
+<td>보통 홈 폴더에서 시작</td>
+<td>스크립트 첫머리에서 <code>cd</code> 하거나 절대 경로만</td>
+</tr>
+<tr>
+<td>출력이 사라짐</td>
+<td>출력은 메일로 가거나 버려진다</td>
+<td><code>&gt;&gt; 로그파일 2&gt;&amp;1</code> 로 남기기</td>
+</tr>
+<tr>
+<td>시간대</td>
+<td>서버 시간대가 UTC 면 <code>0 4</code> 는 한국 시각 13시</td>
+<td>서버 시간대 확인, 또는 CRON_TZ</td>
+</tr>
+<tr>
+<td>겹쳐 실행</td>
+<td>앞 작업이 안 끝났는데 다음 회차 시작</td>
+<td><code>flock</code> 으로 잠금 — 이미 돌고 있으면 건너뛰기</td>
+</tr>
+<tr>
+<td>조용한 실패</td>
+<td>실패해도 아무도 모름</td>
+<td>종료 코드 확인 + 알림, 하트비트(09)</td>
+</tr>
+</tbody></table>
+<p>스크립트는 처음에 <code>set -euo pipefail</code> 을 두어 <strong>중간 명령이 실패하면 바로 멈추게</strong> 한다. 기본 셸은 명령이 실패해도 다음 줄로 넘어가, 덤프가 실패했는데 &quot;백업 완료&quot; 를 찍고 끝날 수 있다.</p>
+<p>앱 안의 예약 작업(Spring 의 <code>@Scheduled</code>)과 호스트 cron 은 쓰임이 다르다. DB 데이터 정리처럼 <strong>앱의 규칙을 아는 일</strong>은 앱 안에서, 백업·이미지 정리처럼 <strong>앱 바깥에서 앱을 다루는 일</strong>은 호스트 cron 에서 하는 것이 자연스럽다. 앱 서버가 여러 대면 앱 안 예약 작업이 서버 수만큼 겹쳐 도는 점도 주의한다.</p>
+<h2>무엇을 백업하나</h2>
+<p>&quot;백업이 있다&quot; 는 말은 <strong>무엇을, 어디에, 얼마나 자주, 얼마나 오래</strong> 두는지가 정해졌을 때만 의미가 있다. 먼저 잃으면 되살릴 수 없는 것부터 목록을 만든다.</p>
+<table>
+<thead>
+<tr>
+<th>대상</th>
+<th>다시 만들 수 있나</th>
+<th>백업</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>DB 데이터</td>
+<td>없다</td>
+<td>필수, 자주</td>
+</tr>
+<tr>
+<td>사용자가 올린 파일</td>
+<td>없다</td>
+<td>필수</td>
+</tr>
+<tr>
+<td>비밀(.env, 개인 키, 터널 자격 증명)</td>
+<td>다시 발급은 되지만 번거롭다</td>
+<td>암호화해서 따로</td>
+</tr>
+<tr>
+<td>코드·설정 파일</td>
+<td>저장소에 있다</td>
+<td>저장소 자체가 백업(원격 저장소)</td>
+</tr>
+<tr>
+<td>컨테이너 이미지</td>
+<td>다시 빌드된다</td>
+<td>보통 안 함</td>
+</tr>
+<tr>
+<td>캐시·임시 파일·로그</td>
+<td>없어져도 된다</td>
+<td>안 함</td>
+</tr>
+</tbody></table>
+<p><strong>복제(replication)는 백업이 아니다.</strong> 실수로 <code>DELETE</code> 를 실행하면 복제본에서도 똑같이 지워진다. RAID 도 디스크 고장에는 버티지만 실수·랜섬웨어·화재에는 소용없다. 백업은 <strong>과거 시점의 사본</strong>이어야 한다.</p>
+<h2>DB 백업을 제대로 받는 법</h2>
+<p>실행 중인 DB 의 데이터 폴더를 그냥 복사하면, 복사하는 동안 파일이 바뀌어 <strong>깨진 사본</strong>이 나올 수 있다. DB 가 주는 도구로 받는다.</p>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>예</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>논리 백업(덤프)</td>
+<td><code>mariadb-dump --single-transaction</code></td>
+<td>SQL 파일, 버전 사이 이동 쉬움, 크면 느림</td>
+</tr>
+<tr>
+<td>물리 백업</td>
+<td><code>mariabackup</code>, 스냅샷</td>
+<td>데이터 파일 그대로, 크면 빠름</td>
+</tr>
+<tr>
+<td>이진 로그(binlog) 보관</td>
+<td>덤프 + 그 뒤 변경 기록</td>
+<td>특정 시각으로 되돌리기(PITR) 가능</td>
+</tr>
+</tbody></table>
+<pre><code class="language-bash">set -euo pipefail
+TS=$(date +%Y%m%d-%H%M)
+docker compose exec -T db sh -c &#39;mariadb-dump --single-transaction --all-databases -uroot -p&quot;$MARIADB_ROOT_PASSWORD&quot;&#39; \
+  | gzip &gt; &quot;/backup/db-$TS.sql.gz&quot;
+gzip -t &quot;/backup/db-$TS.sql.gz&quot;
+ls -1t /backup/db-*.sql.gz | tail -n +15 | xargs -r rm --
+</code></pre>
+<p><code>--single-transaction</code> 은 InnoDB 테이블을 잠그지 않고 한 시점의 모습으로 덤프한다. 마지막 두 줄은 압축 파일이 온전한지 확인하고, 최근 14개만 남기고 지우는 <strong>보관 정책</strong>이다. 비밀번호는 명령줄에 글자로 적지 않고 컨테이너 안 환경 변수에서 읽게 했다.</p>
+<p>백업 주기는 <strong>얼마만큼의 데이터를 잃어도 되는가</strong>(RPO, 복구 시점 목표)로 정한다. 하루 한 번 백업이면 최악의 경우 하루 치를 잃는다. 그것이 안 되면 더 자주 받거나 binlog 를 보관한다. <strong>복구에 얼마나 걸려도 되는가</strong>(RTO, 복구 시간 목표)는 복원 방법과 연습으로 정해진다.</p>
+<h2>3-2-1 원칙과 보관 위치</h2>
+<p><strong>3-2-1 원칙</strong>은 백업을 어디에 둘지에 대한 오래된 기준이다.</p>
+<ul>
+<li><strong>3</strong> 개의 사본(원본 포함)</li>
+<li><strong>2</strong> 가지 다른 저장 매체(다른 디스크·다른 장치)</li>
+<li><strong>1</strong> 개는 다른 장소(오프사이트 — 다른 건물, 클라우드 저장소)</li>
+</ul>
+<p>서버와 같은 디스크에 둔 백업은 디스크가 고장 나면 원본과 함께 사라진다. 같은 집의 다른 PC 에 둔 백업은 디스크 고장에는 버티지만 화재·도난에는 함께 사라진다. 요즘은 여기에 <strong>변경할 수 없는 사본</strong>(immutable, 정해진 기간 동안 지울 수 없는 저장소)이나 <strong>오프라인 사본</strong>을 하나 더 두라고 권한다. 랜섬웨어나 서버를 장악한 공격자는 연결된 백업까지 지우기 때문이다.</p>
+<table>
+<thead>
+<tr>
+<th>보관 정책 예</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>매일 7개</td>
+<td>지난주 실수까지 되돌릴 수 있음</td>
+</tr>
+<tr>
+<td>매주 4개</td>
+<td>한 달 전까지</td>
+</tr>
+<tr>
+<td>매월 몇 개</td>
+<td>늦게 발견한 손상(조용히 깨진 데이터) 대비</td>
+</tr>
+</tbody></table>
+<p>백업 파일에는 서비스의 모든 데이터가 들어 있다. <strong>암호화</strong>해서 보관하고, 암호화 키는 백업과 다른 곳에 둔다(키를 잃으면 백업도 잃는다).</p>
+<h2>복원 연습 — 복원해 보지 않은 백업은 백업이 아니다</h2>
+<p>백업에서 가장 흔한 실패는 <strong>복원하려고 보니 안 되는 것</strong>이다. 몇 달째 0 바이트 파일이 쌓이고 있었거나, 일부 데이터베이스가 빠져 있었거나, 비밀번호·암호화 키가 없거나, 복원 절차를 아무도 모른다. 이것은 진짜 사고가 난 날에야 드러난다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[백업 파일 고르기] --&gt; B[격리된 곳에 새 DB 띄우기]
+  B --&gt; C[복원]
+  C --&gt; D[행 수·최근 데이터 확인]
+  D --&gt; E[앱을 붙여 실제로 열어 보기]
+  E --&gt; F[걸린 시간·막힌 곳 기록]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>연습에서 확인할 것</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>파일이 열리고 끝까지 복원되나</td>
+<td>손상·잘림</td>
+</tr>
+<tr>
+<td>최근 데이터가 있나(예: 어제 가입한 회원)</td>
+<td>백업이 실제로 최신인지</td>
+</tr>
+<tr>
+<td>모든 대상이 있나(DB 여럿, 업로드 파일)</td>
+<td>빠진 것</td>
+</tr>
+<tr>
+<td>걸린 시간</td>
+<td>실제 RTO</td>
+</tr>
+<tr>
+<td>문서만 보고 따라 할 수 있나</td>
+<td>사고 날 지친 상태에서도</td>
+</tr>
+</tbody></table>
+<p>복원 연습은 <strong>운영 DB 가 아닌 격리된 곳</strong>에서 한다. 실수로 운영 위에 덮어쓰면 백업 연습이 장애가 된다. 분기마다라도 정기적으로 하고, 절차를 문서로 남긴다.</p>
+<h2>백업 작업을 감시하기</h2>
+<p>백업 스크립트는 몇 달 동안 아무도 들여다보지 않는 대표적인 작업이다. 그래서 감시가 필요하다.</p>
+<ul>
+<li>끝날 때 <strong>크기·개수 확인</strong>: 파일이 너무 작거나 어제보다 크게 줄었으면 알림.</li>
+<li><strong>하트비트</strong>: 성공할 때마다 감시 서비스에 신호, 하루 넘게 안 오면 알림(09).</li>
+<li><strong>보관 위치의 남은 공간</strong>: 백업이 쌓여 대상 디스크가 차면 백업이 멈춘다.</li>
+<li><strong>지운 것의 기록</strong>: 정리 스크립트가 무엇을 지웠는지 남겨 둔다.</li>
+</ul>
+<p>데이터를 지우는 작업(정리·보관 기간 지난 것 삭제)은 백업보다 더 조심한다. 날짜 계산이나 경로 변수 하나가 틀리면(<code>rm -rf &quot;$DIR&quot;/*</code> 에서 DIR 이 비면 <code>/*</code> 가 된다) 엉뚱한 것을 지운다. <code>set -u</code> 로 빈 변수를 막고, 처음에는 지울 목록만 출력해 확인한 뒤 실제로 지우게 한다.</p>

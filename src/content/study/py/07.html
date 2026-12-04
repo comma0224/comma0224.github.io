@@ -1,0 +1,116 @@
+<h2>함수 정의와 반환</h2>
+<p>함수는 <code>def 이름(매개변수):</code> 로 만들고 <code>return</code> 으로 값을 돌려준다. return 이 없거나 값 없이 <code>return</code> 만 쓰면 <strong>None</strong> 을 돌려준다. 그래서 결과를 돌려주는 줄 알았던 함수가 None 을 내는 일이 흔하다. 출력(<code>print</code>)과 반환(<code>return</code>)은 다르다. print 는 화면에 보여 줄 뿐 호출한 쪽에 값을 넘기지 않는다.</p>
+<pre><code class="language-python">def human_size(n: int) -&gt; str:
+    &quot;&quot;&quot;바이트 수를 읽기 쉬운 글자로 바꾼다.&quot;&quot;&quot;
+    for unit in [&quot;B&quot;, &quot;KB&quot;, &quot;MB&quot;, &quot;GB&quot;]:
+        if n &lt; 1024:
+            return f&quot;{n:.0f}{unit}&quot;
+        n /= 1024
+    return f&quot;{n:.1f}TB&quot;
+
+print(human_size(3_500_000))   # 3MB
+</code></pre>
+<p>함수 첫 줄의 세 겹 따옴표 문자열은 <strong>독스트링</strong>(docstring)이다. <code>help(human_size)</code> 와 편집기가 이 설명을 보여 준다. 여러 값을 돌려줄 때는 <code>return a, b</code> 로 튜플을 돌려주고 받는 쪽에서 푼다(4목차).</p>
+<p>함수는 <strong>값</strong>이기도 하다. 이름에 담고, 다른 함수에 넘기고, 리스트에 넣을 수 있다. <code>sorted(files, key=os.path.getsize)</code> 처럼 key 에 함수를 넘기는 것이 그 예다(일급 함수의 일반 개념은 lang 과목). 짧은 함수는 <code>lambda x: x[1]</code> 처럼 이름 없이 한 줄로 쓴다. lambda 는 식 하나만 담을 수 있으므로, 두 줄 이상의 로직이나 이름이 있으면 좋은 함수는 def 로 쓴다.</p>
+<h2>인자를 넘기는 방법</h2>
+<table>
+<thead>
+<tr>
+<th>형태</th>
+<th>예</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>위치 인자</td>
+<td><code>resize(&quot;a.png&quot;, 800)</code></td>
+<td>순서대로 매개변수에 들어간다</td>
+</tr>
+<tr>
+<td>키워드 인자</td>
+<td><code>resize(&quot;a.png&quot;, width=800)</code></td>
+<td>이름으로 짝지어 순서와 무관</td>
+</tr>
+<tr>
+<td>기본값</td>
+<td><code>def resize(path, width=800):</code></td>
+<td>안 넘기면 기본값</td>
+</tr>
+<tr>
+<td>가변 위치</td>
+<td><code>def log(*parts):</code></td>
+<td>남는 위치 인자를 튜플로</td>
+</tr>
+<tr>
+<td>가변 키워드</td>
+<td><code>def call(**opts):</code></td>
+<td>남는 키워드 인자를 딕셔너리로</td>
+</tr>
+<tr>
+<td>키워드 전용</td>
+<td><code>def save(data, *, overwrite=False):</code></td>
+<td><code>*</code> 뒤는 이름으로만</td>
+</tr>
+<tr>
+<td>위치 전용</td>
+<td><code>def area(w, h, /):</code></td>
+<td><code>/</code> 앞은 위치로만</td>
+</tr>
+</tbody></table>
+<p>키워드 인자는 읽는 사람에게 뜻을 알려 준다. <code>save(data, True)</code> 보다 <code>save(data, overwrite=True)</code> 가 분명하다. 그래서 참·거짓 옵션처럼 실수하기 쉬운 매개변수는 <code>*</code> 뒤에 두어 <strong>이름으로만</strong> 넘기게 만드는 것이 좋다. 순서를 정할 때 규칙은 &quot;위치 인자 → 키워드 인자&quot; 이며, 키워드 인자 뒤에 위치 인자를 쓰면 SyntaxError 다.</p>
+<pre><code class="language-python">def fetch(url, *headers, timeout=10, **params):
+    print(url, headers, timeout, params)
+
+fetch(&quot;https://api.example.com&quot;, &quot;A&quot;, &quot;B&quot;, timeout=5, page=2)
+</code></pre>
+<p>출력: <code>https://api.example.com (&#39;A&#39;, &#39;B&#39;) 5 {&#39;page&#39;: 2}</code></p>
+<p>호출할 때는 반대로 <code>*</code>·<code>**</code> 로 <strong>풀어서</strong> 넘길 수 있다. <code>args = [&quot;a.png&quot;, 800]</code> 이면 <code>resize(*args)</code>, <code>opts = {&quot;width&quot;: 800}</code> 이면 <code>resize(&quot;a.png&quot;, **opts)</code> 다. 설정 딕셔너리를 그대로 함수 인자로 넘길 때 자주 쓴다.</p>
+<h2>기본값 함정: 바뀌는 기본값</h2>
+<p>기본값은 함수를 <strong>정의할 때 한 번만</strong> 만들어진다. 그래서 리스트·딕셔너리 같은 바뀌는 값을 기본값으로 두면 호출마다 같은 객체를 공유한다.</p>
+<pre><code class="language-python">def add(item, bucket=[]):          # 잘못된 예
+    bucket.append(item)
+    return bucket
+
+add(1)    # [1]
+add(2)    # [1, 2] — 앞 호출의 1 이 남아 있다
+
+def add(item, bucket=None):        # 올바른 예
+    if bucket is None:
+        bucket = []
+    bucket.append(item)
+    return bucket
+</code></pre>
+<p>바뀌는 기본값이 필요하면 <code>None</code> 을 기본값으로 두고 함수 안에서 새로 만든다. 같은 이유로 <code>def log(msg, at=datetime.now()):</code> 도 정의한 시각에 고정된다. 호출 시각을 원하면 역시 None 으로 받아 안에서 계산한다.</p>
+<h2>스코프: 이름을 찾는 순서</h2>
+<p>함수 안에서 이름을 쓰면 파이썬은 <strong>LEGB</strong> 순서로 찾는다. Local(함수 안) → Enclosing(감싼 함수) → Global(모듈) → Built-in(<code>print</code>, <code>len</code> 같은 내장)이다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  L[&quot;Local: 이 함수 안&quot;] --&gt; E[&quot;Enclosing: 감싼 함수&quot;] --&gt; G[&quot;Global: 모듈 맨 위&quot;] --&gt; B[&quot;Built-in: len·print …&quot;]
+</code></pre>
+<p>읽기는 바깥 이름도 되지만, 함수 안 어디에서든 <strong>대입</strong>하면 그 이름은 그 함수 전체에서 지역 변수가 된다. 그래서 다음 코드는 대입 줄보다 앞의 print 에서 <code>UnboundLocalError</code> 가 난다.</p>
+<pre><code class="language-python">count = 0
+def handle():
+    print(count)     # UnboundLocalError
+    count = 1        # 이 대입 때문에 count 는 함수 전체에서 지역 변수
+</code></pre>
+<p>모듈 변수를 바꾸려면 <code>global count</code>, 감싼 함수의 변수를 바꾸려면 <code>nonlocal</code> 을 선언한다. 하지만 global 로 상태를 바꾸는 함수는 테스트와 추적이 어렵다. 값을 인자로 받아 결과를 return 하는 쪽이 대부분 낫다. 내장 이름을 변수로 덮어쓰는 것도 흔한 실수다. <code>list = [1, 2]</code> 다음에는 <code>list(&quot;abc&quot;)</code> 가 TypeError 가 된다. <code>list</code>·<code>dict</code>·<code>str</code>·<code>id</code>·<code>input</code>·<code>sum</code> 같은 이름은 변수로 쓰지 않는다.</p>
+<p>반복문 안에서 lambda 를 만들면 변수를 <strong>값이 아니라 이름으로</strong> 기억한다. <code>[lambda: i for i in range(3)]</code> 의 함수들은 모두 마지막 i 인 2 를 돌려준다. 그때의 값을 묶으려면 <code>lambda i=i: i</code> 처럼 기본값으로 넘긴다.</p>
+<h2>생성기와 데코레이터 맛보기</h2>
+<p>함수 안에 <code>yield</code> 가 있으면 <strong>생성기 함수</strong>가 된다. 호출하면 바로 실행되지 않고 생성기 객체를 돌려주며, 값을 요청할 때마다 다음 <code>yield</code> 까지 실행하고 멈춘다. 큰 로그 파일에서 조건에 맞는 줄만 하나씩 흘려보낼 때 메모리를 거의 쓰지 않는다.</p>
+<pre><code class="language-python">def errors(path):
+    with open(path, encoding=&quot;utf-8&quot;) as f:
+        for line in f:
+            if &quot;ERROR&quot; in line:
+                yield line.rstrip()
+
+for e in errors(&quot;app.log&quot;):
+    print(e)
+</code></pre>
+<p>생성기는 <strong>한 번만</strong> 돈다. 끝까지 소비한 생성기를 다시 <code>list()</code> 하면 빈 리스트가 나온다. 여러 번 써야 하면 리스트로 바꿔 두거나 함수를 다시 호출한다.</p>
+<p><strong>데코레이터</strong>는 함수를 받아 기능을 덧씌운 함수를 돌려주는 함수로, 정의 위에 <code>@이름</code> 으로 붙인다. 직접 만들 일은 많지 않지만 표준 라이브러리와 프레임워크에서 자주 만난다.</p>
+<pre><code class="language-python">from functools import cache
+
+@cache                      # 같은 인자로 다시 부르면 저장된 결과를 돌려준다
+def fib(n: int) -&gt; int:
+    return n if n &lt; 2 else fib(n - 1) + fib(n - 2)
+</code></pre>
+<p>FastAPI 의 <code>@app.get(&quot;/items&quot;)</code> 이나 10목차의 <code>@dataclass</code> 도 데코레이터다. &quot;이 함수(클래스)를 그대로 쓰되 무언가를 덧붙인다&quot; 로 읽으면 된다.</p>

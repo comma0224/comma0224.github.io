@@ -1,0 +1,160 @@
+<h2>시험 전체를 먼저 훑는다</h2>
+<p>코딩테스트는 보통 2…5시간에 3…7문제다. 한 문제씩 순서대로 붙잡으면 어려운 문제 하나에 시간을 다 쓰고 쉬운 문제를 못 푸는 일이 생긴다.</p>
+<ol>
+<li><strong>처음 10분</strong>: 모든 문제의 제한과 묻는 것만 읽고, 각 문제의 유형과 난이도를 어림해 적어 둔다</li>
+<li><strong>쉬운 것부터</strong>: 확실히 풀 수 있는 문제를 먼저 끝내 점수를 확보한다</li>
+<li><strong>막히면 기한을 정한다</strong>: 한 문제에 정한 시간(예: 40분)이 지나도 방향이 안 서면 다음 문제로 넘어간다</li>
+<li><strong>부분 점수가 있으면</strong>: 작은 제한만 통과하는 완전 탐색이라도 먼저 낸다. 그 코드가 나중에 검산용이 된다</li>
+<li><strong>마지막 15분</strong>: 새 문제를 시작하기보다 낸 코드의 경계값을 다시 본다</li>
+</ol>
+<p>시험 형태도 확인한다. <strong>함수 구현형</strong>(정해진 <code>solution</code> 함수가 값을 <strong>반환</strong>)은 입출력을 직접 하지 않고, <strong>표준 입출력형</strong>은 <code>sys.stdin</code> 으로 읽어 <code>print</code> 로 낸다. 함수 구현형에서 결과를 <code>print</code> 만 하고 반환하지 않으면 틀린다.</p>
+<h2>문장과 제한으로 유형 알아보기</h2>
+<p>지금까지의 목차를 한 표로 모으면 이렇다.</p>
+<table>
+<thead>
+<tr>
+<th>문장의 신호</th>
+<th>떠올릴 유형</th>
+<th>목차</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>규칙대로 움직여 최종 상태</td>
+<td>구현·시뮬레이션</td>
+<td>03</td>
+</tr>
+<tr>
+<td>N ≤ 10…20, 모든 경우</td>
+<td>완전 탐색·백트래킹·비트마스크</td>
+<td>04</td>
+</tr>
+<tr>
+<td>최솟값의 최댓값, &quot;x 이상이 되게 하는 최소&quot;</td>
+<td>정렬 + 이분 탐색(매개 변수)</td>
+<td>05</td>
+</tr>
+<tr>
+<td>연속 구간, 양수</td>
+<td>두 포인터·슬라이딩 윈도</td>
+<td>06</td>
+</tr>
+<tr>
+<td>짝 맞추기, 다음 큰 값, 지금 가장 작은 것</td>
+<td>스택·단조 스택·힙</td>
+<td>07</td>
+</tr>
+<tr>
+<td>최소 횟수(비용 같음), 연결 요소</td>
+<td>BFS·DFS</td>
+<td>08</td>
+</tr>
+<tr>
+<td>비용이 다른 최단 거리</td>
+<td>다익스트라·플로이드</td>
+<td>09</td>
+</tr>
+<tr>
+<td>최대·최소·경우의 수 + 부분 문제 반복</td>
+<td>DP</td>
+<td>10</td>
+</tr>
+<tr>
+<td>정렬 후 하나씩 고르면 될 것 같다</td>
+<td>그리디(반례 먼저)</td>
+<td>11</td>
+</tr>
+<tr>
+<td>문자열 패턴·회문·파싱</td>
+<td>문자열 도구·KMP</td>
+<td>12</td>
+</tr>
+<tr>
+<td>구간 합 질의 여러 개</td>
+<td>누적 합·차분·펜윅</td>
+<td>13</td>
+</tr>
+</tbody></table>
+<p>제한은 01 목차의 표로 복잡도를 정한다. 문장 신호와 제한이 서로 맞는지 확인하면 엉뚱한 방향을 일찍 버릴 수 있다. 예를 들어 &quot;최단 거리&quot;인데 N ≤ 10 이면 순열 완전 탐색도 된다.</p>
+<h2>풀이 하나 따라가기</h2>
+<p>직접 만든 연습 문제다.</p>
+<blockquote>
+<p>사냥 기록 N 개(N ≤ 200,000)가 순서대로 있고 각 기록은 얻은 경험치(1 이상 10^9 이하)다. 연속된 기록 몇 개를 골라 경험치 합이 K 이상이 되게 할 때, 고른 기록 수의 최솟값을 구하라. 불가능하면 -1.</p>
+</blockquote>
+<p><strong>제한 읽기</strong>: N = 2 × 10^5 라 O(N^2) 는 불가능, O(N log N) 이하가 필요하다. 값이 모두 양수다.
+<strong>유형</strong>: 연속 구간 + 양수 + 최소 길이 → 같은 방향 두 포인터(06 목차). 누적 합 + 이분 탐색(13·05 목차)도 O(N log N) 으로 된다.
+<strong>경계값</strong>: 하나로 충분(답 1), 전체를 더해도 모자람(-1), 합이 10^14 까지(파이썬은 괜찮음).</p>
+<pre><code class="language-python">import sys
+def main():
+    data = sys.stdin.buffer.read().split()
+    n, k = int(data[0]), int(data[1])
+    a = list(map(int, data[2:2 + n]))
+    best = n + 1
+    l = total = 0
+    for r in range(n):
+        total += a[r]
+        while total &gt;= k:
+            best = min(best, r - l + 1)
+            total -= a[l]; l += 1
+    print(best if best &lt;= n else -1)
+main()
+</code></pre>
+<p><code>best = n + 1</code> 을 &#39;없음&#39; 표시로 쓰고 마지막에 -1 로 바꾼다. 입력은 한 번에 읽고, 코드는 <code>main()</code> 안에 두어 지역 변수로 빠르게 한다(01 목차).</p>
+<h2>대조 시험으로 검증한다</h2>
+<p>예제가 맞아도 틀리는 일을 줄이는 가장 강한 방법은 <strong>대조 시험</strong>(stress test)이다. 느리지만 확실한 풀이(완전 탐색)와 빠른 풀이를 작은 무작위 입력 수백 개에 함께 돌려 답을 비교한다.</p>
+<pre><code class="language-python">import random
+def slow(a, k):
+    n = len(a)
+    best = min((j - i + 1 for i in range(n) for j in range(i, n) if sum(a[i:j + 1]) &gt;= k), default=-1)
+    return best
+def fast(a, k):
+    best, l, total = len(a) + 1, 0, 0
+    for r, x in enumerate(a):
+        total += x
+        while total &gt;= k:
+            best = min(best, r - l + 1); total -= a[l]; l += 1
+    return best if best &lt;= len(a) else -1
+for _ in range(500):
+    a = [random.randint(1, 5) for _ in range(random.randint(1, 8))]
+    k = random.randint(1, 20)
+    assert slow(a, k) == fast(a, k), (a, k)
+</code></pre>
+<p>틀린 입력이 나오면 <code>assert</code> 의 메시지로 그 입력을 바로 본다. 무작위 값의 범위를 <strong>작게</strong>(1…5) 잡아야 같은 값·경계 같은 까다로운 경우가 자주 나온다.</p>
+<h2>채점 결과별 점검표</h2>
+<table>
+<thead>
+<tr>
+<th>결과</th>
+<th>먼저 볼 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>틀림(WA)</td>
+<td>경계값(N=1·같은 값·답 없음), off-by-one, <code>&lt;</code> 와 <code>&lt;=</code>, 출력 형식, 그리디 반례, 오버플로(다른 언어)</td>
+</tr>
+<tr>
+<td>시간 초과(TLE)</td>
+<td>복잡도 다시 세기, <code>input()</code>·<code>print</code> 반복, 리스트 <code>in</code>·<code>pop(0)</code>·슬라이싱, 재귀 메모이제이션 호출 비용</td>
+</tr>
+<tr>
+<td>메모리 초과(MLE)</td>
+<td>큰 2차원 표(두 줄로), 인접 행렬, BFS 꺼낼 때 방문 표시(큐 폭발), 경로를 리스트째 복사</td>
+</tr>
+<tr>
+<td>런타임 오류(RE)</td>
+<td>재귀 한도, 빈 리스트 <code>pop</code>·<code>max</code>, 0 으로 나누기, 인덱스 밖(1부터 번호), <code>int(&#39;&#39;)</code></td>
+</tr>
+</tbody></table>
+<p>파이썬으로 시간이 빠듯하면 같은 풀이에서 상수를 줄이는 순서는 이렇다: 빠른 입출력 → <code>main()</code> 안으로 → 반복 안의 함수 호출·속성 접근 줄이기 → 내장 함수(<code>sum</code>·<code>sorted</code>·<code>set</code>)로 바꾸기. 그래도 안 되면 복잡도가 틀린 것이다.</p>
+<pre><code class="language-mermaid">flowchart TD
+  A[문제 읽기 제한부터] --&gt; B[유형·복잡도 정하기]
+  B --&gt; C[손으로 예제 따라가기]
+  C --&gt; D[코드 작성 main 함수]
+  D --&gt; E[예제·경계값]
+  E --&gt; F{확신?}
+  F --&gt;|아니오| G[완전 탐색과 대조 시험]
+  G --&gt; E
+  F --&gt;|예| H[제출]
+  H --&gt;|틀림·시간 초과| I[점검표]
+  I --&gt; B
+</code></pre>
+<p>마지막으로, 시험 중에 처음 보는 기법을 새로 짜기보다 <strong>익숙한 틀을 정확히</strong> 쓰는 편이 점수가 높다. 이 과목의 각 목차 틀(BFS·다익스트라·배낭·누적 합·이분 탐색)을 손에 익혀 두는 것이 가장 실용적인 준비다.</p>

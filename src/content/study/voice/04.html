@@ -1,0 +1,107 @@
+<h2>귀는 주파수를 고르게 듣지 않는다</h2>
+<p>사람 귀는 낮은 주파수의 차이에는 예민하고 높은 주파수의 차이에는 둔하다. 100Hz 와 200Hz 는 아주 다르게 들리지만(한 옥타브), 8000Hz 와 8100Hz 는 같은 100Hz 차이인데도 겨우 구별될 만큼 작게 들린다. 그런데 STFT 의 빈은 0Hz 부터 나이퀴스트까지 <strong>같은 간격</strong>으로 놓여 있다. 16kHz·n_fft 512 라면 257칸 중 절반 가까이(128칸)가 4kHz 위에 쓰이는데, 정작 말의 뜻은 대부분 그 아래에 있다.</p>
+<p><strong>멜 척도</strong>(mel scale)는 귀가 느끼는 높이 간격에 맞춰 주파수 축을 다시 잰 것이다. 대략 1000Hz 아래는 거의 직선, 그 위는 로그처럼 눌린다. 흔히 쓰는 식 하나는 다음과 같다.</p>
+<pre><code class="language-text">mel = 2595 × log10(1 + f / 700)
+f = 0Hz    → 0 mel
+f = 1000Hz → 약 1000 mel
+f = 4000Hz → 약 2146 mel
+f = 8000Hz → 약 2840 mel
+</code></pre>
+<p>1000Hz 에서 4000Hz 로 4배 올라가도 멜로는 2배 남짓이다. 즉 멜 축 위에서 칸을 고르게 나누면 <strong>낮은 주파수는 촘촘하게, 높은 주파수는 듬성듬성</strong> 나눠진다.</p>
+<h2>멜 필터뱅크로 칸을 묶는다</h2>
+<p><strong>멜 스펙트로그램</strong>은 STFT 크기(또는 파워) 스펙트로그램에 <strong>멜 필터뱅크</strong>를 곱해 만든다. 필터뱅크는 멜 축에서 고르게 놓인 <strong>삼각형 필터</strong> 여러 개다. 각 삼각형은 이웃 빈들의 세기를 가중 평균해 한 칸으로 묶는다. 낮은 쪽 삼각형은 좁고(빈 몇 개), 높은 쪽 삼각형은 넓다(빈 수십 개).</p>
+<p><svg width="360" height="110" viewBox="0 0 360 110" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor"><line x1="10" y1="90" x2="350" y2="90" stroke-opacity="0.5"/><path d="M10 90 L20 30 L30 90"/><path d="M20 90 L30 30 L42 90"/><path d="M30 90 L42 30 L56 90"/><path d="M42 90 L56 30 L74 90"/><path d="M56 90 L74 30 L98 90"/><path d="M74 90 L98 30 L130 90"/><path d="M98 90 L130 30 L172 90"/><path d="M130 90 L172 30 L228 90"/><path d="M172 90 L228 30 L300 90"/><path d="M228 90 L300 30 L350 75"/><text x="10" y="105" fill="currentColor" stroke="none" font-size="10">0Hz</text><text x="300" y="105" fill="currentColor" stroke="none" font-size="10">나이퀴스트</text><text x="120" y="20" fill="currentColor" stroke="none" font-size="10">낮은 쪽은 좁게, 높은 쪽은 넓게</text></svg></p>
+<table>
+<thead>
+<tr>
+<th>설정</th>
+<th>뜻</th>
+<th>흔한 값</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>n_mels</code></td>
+<td>멜 칸 수</td>
+<td>음성 인식·TTS 80, 일부 모델 100·128</td>
+</tr>
+<tr>
+<td><code>fmin</code></td>
+<td>가장 낮은 필터 시작</td>
+<td>0Hz 또는 50~80Hz(아주 낮은 웅웅거림 제외)</td>
+</tr>
+<tr>
+<td><code>fmax</code></td>
+<td>가장 높은 필터 끝</td>
+<td>나이퀴스트(sr/2) 또는 8kHz</td>
+</tr>
+<tr>
+<td><code>power</code></td>
+<td>크기(1)를 쓸지 파워(2, 크기의 제곱)를 쓸지</td>
+<td>모델마다 다름</td>
+</tr>
+</tbody></table>
+<p>결과의 모양은 <strong>(n_mels, 프레임 수)</strong> 다. 16kHz·hop 160·80칸이면 1초에 약 100프레임 × 80칸 = <strong>8,000개 숫자</strong>로, 원래 16,000개 샘플보다 적고 위상도 없다. 모델 입장에서는 짧고, 귀가 중요하게 여기는 정보 위주로 정리된 입력이다.</p>
+<h2>로그를 씌우고 범위를 맞춘다</h2>
+<p>멜 칸의 세기도 범위가 아주 넓으므로 <strong>로그</strong>를 씌운다(<strong>로그 멜 스펙트로그램</strong>). 로그는 0 에서 무한히 작아지므로 아주 작은 값을 바닥에 막는다.</p>
+<pre><code class="language-python">import torch, torchaudio
+
+wav, sr = torchaudio.load(&quot;voice.wav&quot;)          # (채널, 샘플)
+wav = wav.mean(dim=0, keepdim=True)              # 모노
+wav = torchaudio.functional.resample(wav, sr, 22050)
+
+mel_fn = torchaudio.transforms.MelSpectrogram(
+    sample_rate=22050, n_fft=1024, win_length=1024, hop_length=256,
+    f_min=0, f_max=8000, n_mels=80, power=1.0)
+mel = mel_fn(wav)                                 # (1, 80, 프레임 수)
+log_mel = torch.log(torch.clamp(mel, min=1e-5))   # 바닥을 막고 로그
+print(log_mel.shape)
+</code></pre>
+<p>로그를 씌우는 방법도 모델마다 다르다. 자연로그에 1e-5 바닥, log10 에 dB 변환, 평균·표준편차로 정규화한 뒤 쓰는 것 등이 있다. 이 차이 때문에 생기는 문제가 다음 절이다.</p>
+<h2>설정이 한 글자만 달라도 짝이 깨진다</h2>
+<p>TTS 는 보통 <strong>음향 모델</strong>(글자 → 멜)과 <strong>보코더</strong>(멜 → 파형) 두 모델로 나뉜다. 둘 사이에서 오가는 것이 멜 스펙트로그램이므로, 두 모델은 <strong>완전히 같은 멜 설정</strong>으로 학습되어야 한다.</p>
+<p>맞춰야 하는 것: 샘플링 레이트 · n_fft · win_length · hop_length · 창 함수 · n_mels · fmin · fmax · power(크기/파워) · 로그 방식과 바닥값 · 정규화 방식.</p>
+<p>하나라도 다르면 보코더는 &quot;본 적 없는 모양의 그림&quot;을 받는다. 결과는 소리가 아예 망가지기보다 <strong>미묘하게 웅웅거리거나 쇳소리가 나는</strong> 경우가 많아 원인을 찾기 어렵다. 그래서 멜 설정은 코드 여러 곳에 숫자로 흩어 두지 말고 <strong>설정 파일 하나</strong>에 모아, 학습·추론·보코더가 같은 파일을 읽게 한다. 남이 공개한 사전학습 보코더를 쓸 때는 그 보코더의 설정에 내 음향 모델을 맞춘다.</p>
+<p>또 하나 흔한 실수는 라이브러리를 섞는 것이다. librosa 와 torchaudio 는 멜 필터를 만드는 기본 방식(정규화, 멜 식의 종류)이 다를 수 있어, 숫자 설정이 같아도 결과가 조금 다르다. 학습과 추론에서 <strong>같은 함수</strong>로 멜을 만드는 것이 안전하다.</p>
+<h2>MFCC 와 그 밖의 음성 특징</h2>
+<p><strong>MFCC</strong>(멜 주파수 켑스트럼 계수)는 로그 멜 스펙트로그램에 한 번 더 변환(DCT)을 적용해 앞쪽 계수 13개 안팎만 남긴 것이다. 스펙트럼의 큰 윤곽(포먼트, 즉 성도 모양)은 남고 세부(배음, 즉 F0)는 많이 사라진다. 계산이 가볍고 숫자가 적어 옛 음성 인식과 화자 구분에 널리 쓰였다. 지금의 신경망 모델은 정보를 더 많이 가진 로그 멜을 직접 먹는 경우가 대부분이다.</p>
+<table>
+<thead>
+<tr>
+<th>특징</th>
+<th>모양(1프레임)</th>
+<th>담는 것</th>
+<th>주 쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>로그 멜</td>
+<td>80칸 안팎</td>
+<td>귀 기준 주파수 세기</td>
+<td>음성 인식 입력, TTS 출력, 보코더 입력</td>
+</tr>
+<tr>
+<td>MFCC</td>
+<td>13~40개</td>
+<td>스펙트럼 윤곽(성도)</td>
+<td>옛 인식, 가벼운 분류</td>
+</tr>
+<tr>
+<td>F0(피치)</td>
+<td>숫자 1개(+유성 여부)</td>
+<td>목소리 높이</td>
+<td>목소리 변환, 억양 조절</td>
+</tr>
+<tr>
+<td>에너지</td>
+<td>숫자 1개</td>
+<td>크기</td>
+<td>무음 판별, 강세</td>
+</tr>
+<tr>
+<td>자기지도 특징</td>
+<td>수백~천 차원</td>
+<td>말의 내용(발음) 위주</td>
+<td>목소리 변환, 인식</td>
+</tr>
+</tbody></table>
+<p>멜 스펙트로그램은 정보를 줄인 표현이라 <strong>멜에서 원래 STFT 크기를 정확히 되살릴 수 없다</strong>(칸을 묶으며 고역의 세부가 섞임). 위상까지 없으니 멜에서 소리를 만드는 일은 &quot;빈칸을 그럴듯하게 채우는&quot; 문제가 되고, 이것을 신경망 보코더가 맡는다. 또한 멜에는 F0 정보가 배음 위치로 섞여 있긴 하지만 높은 배음은 넓은 칸에 뭉개지므로, 높이를 정확히 다뤄야 하는 목소리 변환은 F0 를 따로 뽑아 함께 쓴다.</p>

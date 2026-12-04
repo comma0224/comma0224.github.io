@@ -1,0 +1,160 @@
+<h2>휴대폰 네트워크는 믿을 수 없다</h2>
+<p>데스크톱 웹은 대개 안정된 유선·와이파이에서 쓴다. 휴대폰은 다르다. 지하철에서 신호가 끊기고, 와이파이에서 LTE 로 바뀌며 연결이 잠깐 끊기고, 엘리베이터에서는 연결은 되어 있지만 응답이 오지 않는다. 데이터 요금을 걱정하는 사용자도 있다. 그래서 모바일 앱의 네트워크 코드는 <strong>실패가 기본</strong>이라는 전제로 짠다.</p>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>증상</th>
+<th>대비</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>완전히 끊김</td>
+<td>요청이 바로 실패</td>
+<td>오프라인 표시, 저장해 두고 나중에 보내기</td>
+</tr>
+<tr>
+<td>연결은 됐지만 인터넷이 안 됨(공용 와이파이 로그인 화면 등)</td>
+<td>요청이 한참 걸리다 실패</td>
+<td>타임아웃, 진짜 응답으로 판단</td>
+</tr>
+<tr>
+<td>느리고 흔들리는 연결</td>
+<td>일부만 성공, 중간에 끊김</td>
+<td>재시도, 작은 응답, 이어 받기</td>
+</tr>
+<tr>
+<td>망 전환(와이파이↔LTE)</td>
+<td>진행 중 요청이 끊김</td>
+<td>재시도 + 같은 요청 두 번 처리 방지</td>
+</tr>
+<tr>
+<td>데이터 요금 걱정</td>
+<td>큰 그림·자동 재생이 부담</td>
+<td>작은 그림, 와이파이에서만 큰 받기</td>
+</tr>
+</tbody></table>
+<p>연결 상태는 React Native 에서 <code>@react-native-community/netinfo</code> 로, 웹에서는 <code>navigator.onLine</code> 과 <code>online</code>·<code>offline</code> 이벤트로 안다. 하지만 이 값은 &quot;망에 붙어 있는가&quot;이지 &quot;서버에 닿는가&quot;가 아니다. <code>onLine</code> 이 참이어도 요청은 실패할 수 있다. 그래서 상태 값은 안내 띠를 보이는 데 쓰고, <strong>진짜 판단은 요청의 결과</strong>로 한다.</p>
+<h2>타임아웃과 재시도</h2>
+<p><code>fetch</code> 는 기본으로 시간 제한이 없거나 매우 길다. 응답 없는 연결에서 사용자가 빙글빙글 도는 표시만 몇십 초 보게 된다. 요청마다 시간 제한을 둔다.</p>
+<pre><code class="language-ts">async function request(url: string, init: RequestInit = {}, ms = 10_000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() =&gt; ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { ...init, signal: ctrl.signal });
+    if (!res.ok) throw new HttpError(res.status);
+    return res;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function withRetry&lt;T&gt;(fn: () =&gt; Promise&lt;T&gt;, tries = 3): Promise&lt;T&gt; {
+  for (let i = 0; ; i++) {
+    try { return await fn(); }
+    catch (e) {
+      if (i + 1 &gt;= tries || !isRetryable(e)) throw e;     // 400·401·403 같은 것은 다시 해도 같다
+      const base = 500 * 2 ** i;                            // 0.5초, 1초, 2초…
+      await sleep(base + Math.random() * base);            // jitter 로 동시에 몰리지 않게
+    }
+  }
+}
+</code></pre>
+<p>다시 해 볼 만한 실패와 아닌 실패를 나눈다. 연결 끊김·타임아웃·503 은 다시 해 볼 만하고, 400(잘못된 요청)·401·403·404 는 몇 번을 해도 같다. 간격은 지수로 늘리고 무작위 흔들림(jitter)을 더해, 망이 돌아온 순간 모든 기기가 한꺼번에 몰리지 않게 한다(perf 10 의 재시도 폭풍과 같은 이야기다).</p>
+<p>쓰기 요청의 재시도는 더 조심한다. &quot;글 올리기&quot;가 서버에서는 성공했는데 응답만 끊겼다면, 다시 보내면 글이 두 개 생긴다. 앱이 요청마다 고유한 값(UUID)을 만들어 함께 보내고, 서버가 같은 값을 이미 처리했으면 새로 만들지 않고 앞의 결과를 돌려주게 하면 안전하다. 이 값을 <strong>멱등 키</strong>(idempotency key)라 한다.</p>
+<h2>PWA 의 오프라인: 서비스 워커 캐시 전략</h2>
+<p>PWA 는 서비스 워커가 요청을 가로채 캐시로 답할 수 있다. 무엇을 어떤 전략으로 둘지가 핵심이다.</p>
+<table>
+<thead>
+<tr>
+<th>전략</th>
+<th>동작</th>
+<th>알맞은 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>캐시 먼저(cache first)</td>
+<td>캐시에 있으면 그것, 없으면 네트워크</td>
+<td>해시 이름 JS·CSS·글꼴·아이콘</td>
+</tr>
+<tr>
+<td>네트워크 먼저(network first)</td>
+<td>네트워크를 시도, 실패하면 캐시</td>
+<td>HTML 페이지, 자주 바뀌는 API</td>
+</tr>
+<tr>
+<td>오래된 것 먼저 + 뒤에서 갱신(stale-while-revalidate)</td>
+<td>캐시로 바로 답하고 뒤에서 새로 받아 캐시 교체</td>
+<td>조금 늦어도 되는 목록·프로필 그림</td>
+</tr>
+<tr>
+<td>네트워크만</td>
+<td>캐시 안 함</td>
+<td>로그인·결제·개인 정보 응답</td>
+</tr>
+</tbody></table>
+<pre><code class="language-js">// sw.js — 페이지 이동 요청은 네트워크 먼저, 실패하면 오프라인 페이지
+self.addEventListener(&#39;fetch&#39;, (event) =&gt; {
+  const req = event.request;
+  if (req.mode === &#39;navigate&#39;) {
+    event.respondWith(
+      fetch(req).catch(async () =&gt; (await caches.match(req)) || caches.match(&#39;/offline.html&#39;)),
+    );
+    return;
+  }
+  if (req.destination === &#39;script&#39; || req.destination === &#39;style&#39; || req.destination === &#39;font&#39;) {
+    event.respondWith(caches.match(req).then((hit) =&gt; hit || fetch(req)));
+  }
+});
+</code></pre>
+<p>오프라인 페이지(<code>/offline.html</code>)는 install 단계에서 미리 캐시해 둔다. 개인 정보가 든 API 응답을 캐시에 넣으면 로그아웃한 뒤에도 기기에 남으므로 넣지 않거나, 로그아웃할 때 그 캐시를 지운다. 또 캐시 공간은 브라우저가 정한 한도가 있고, 특히 iOS 는 오래 쓰지 않은 사이트의 저장소를 비울 수 있으므로 &quot;캐시는 언제든 사라질 수 있는 사본&quot;으로 다룬다.</p>
+<h2>오프라인 우선: 쓰기를 미뤄 보내기</h2>
+<p>메모·할 일·기록처럼 오프라인에서도 써야 하는 앱은 <strong>오프라인 우선</strong>(offline-first)으로 설계한다. 화면은 언제나 기기 안의 저장소(SQLite 등)를 읽고 쓰며, 서버와는 뒤에서 맞춘다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  U[사용자 입력] --&gt; L[(기기 DB)]
+  L --&gt; V[화면]
+  L --&gt; O[보낼 목록 outbox]
+  O --&gt;|연결되면 차례로| S[(서버)]
+  S --&gt;|새 변경 받기| L
+</code></pre>
+<ul>
+<li>쓰기는 기기 DB 에 바로 반영하고, 보낼 일을 <strong>outbox</strong>(보낼 목록)에 쌓는다. 화면은 즉시 바뀐다.</li>
+<li>연결이 돌아오면 outbox 를 순서대로 보낸다. 항목마다 멱등 키를 붙여 두 번 가도 한 번만 처리되게 한다.</li>
+<li>서버에서 바뀐 것은 &quot;마지막으로 받은 시각 이후 변경분&quot;만 받아 기기 DB 에 반영한다.</li>
+<li><strong>충돌</strong>: 두 기기에서 같은 메모를 고쳤다면 무엇을 남길지 정해야 한다. 가장 단순한 것은 나중 것이 이긴다(last write wins)이고, 잃으면 안 되는 데이터는 버전 번호를 함께 보내 서버의 버전과 다르면 409 로 거절하고 사용자에게 고르게 한다.</li>
+</ul>
+<p>오프라인 우선까지 가지 않더라도 <strong>낙관적 갱신</strong>(optimistic update)은 흔히 쓴다. &quot;좋아요&quot;를 누르면 서버 응답 전에 화면을 먼저 바꾸고, 실패하면 되돌리고 알린다. 망이 느린 휴대폰에서 체감 속도가 크게 좋아진다. 다만 돈이 오가거나 되돌리면 안 되는 동작에는 쓰지 않는다.</p>
+<p>PWA 쪽에는 연결이 돌아오면 서비스 워커가 미뤄 둔 일을 하게 하는 Background Sync API 가 있지만, 모든 브라우저가 지원하지 않으므로(글 쓴 때 기준) 앱이 다시 열릴 때 outbox 를 보내는 방식을 기본으로 두고, 지원하는 곳에서만 더한다.</p>
+<h2>앱에서 HTTP 를 쓸 때 웹과 다른 점</h2>
+<p>React Native 의 <code>fetch</code> 는 웹과 거의 같지만 실행 환경이 달라 몇 가지가 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>웹 브라우저</th>
+<th>React Native 앱</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CORS</td>
+<td>브라우저가 다른 출처 응답을 막음</td>
+<td>브라우저가 없어 CORS 검사가 없음 — 그렇다고 서버 인증을 빼면 안 됨</td>
+</tr>
+<tr>
+<td>쿠키</td>
+<td>브라우저가 자동 관리, httpOnly</td>
+<td>OS 네트워크 층이 일부 관리, 동작이 웹과 달라 토큰 헤더 방식을 흔히 씀</td>
+</tr>
+<tr>
+<td>평문 HTTP</td>
+<td>혼합 콘텐츠 차단</td>
+<td>iOS ATS·안드로이드 기본 설정이 평문 HTTP 를 막음 — HTTPS 를 쓴다</td>
+</tr>
+<tr>
+<td>개발 서버 주소</td>
+<td><code>localhost</code></td>
+<td>기기 입장에서 localhost 는 휴대폰 자신 — PC 의 사설 IP 를 쓰고, 안드로이드 에뮬레이터는 <code>10.0.2.2</code> 가 PC</td>
+</tr>
+</tbody></table>
+<p>CORS 가 없다는 것은 &quot;앱에서는 아무 서버나 부를 수 있다&quot;는 뜻일 뿐, 서버가 안전하다는 뜻이 아니다. 누구나 앱과 똑같은 요청을 만들 수 있으므로 서버는 언제나 인증·권한·횟수 제한을 직접 확인한다.</p>
+<p>마지막으로 <strong>데이터를 아낀다</strong>. 목록은 페이지로 나눠 받고, 그림은 화면 크기에 맞게 줄인 것을 받으며, 몇 초마다 묻는 폴링은 앱이 앞에 있을 때만 하거나 푸시(09)로 바꾼다. 응답 압축과 캐시 헤더는 웹과 똑같이 효과가 있다.</p>

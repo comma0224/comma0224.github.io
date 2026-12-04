@@ -1,0 +1,89 @@
+<h2>음성 인식의 흐름</h2>
+<p><strong>음성 인식</strong>(STT, Speech-to-Text, 또는 ASR)은 소리를 글자로 바꾸는 일이다. 요즘 모델은 대부분 같은 뼈대를 가진다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[&quot;녹음&lt;br/&gt;(아무 형식)&quot;] --&gt; B[&quot;전처리&lt;br/&gt;16kHz 모노 · 크기 맞춤&quot;]
+  B --&gt; C[&quot;로그 멜&lt;br/&gt;(80칸 × 프레임)&quot;]
+  C --&gt; D[&quot;인코더&lt;br/&gt;프레임마다 특징&quot;]
+  D --&gt; E[&quot;디코딩&lt;br/&gt;CTC 또는 디코더&quot;]
+  E --&gt; F[&quot;후처리&lt;br/&gt;숫자·문장부호·띄어쓰기&quot;]
+</code></pre>
+<p>음성 인식 모델은 대개 <strong>16kHz 모노</strong>를 입력으로 가정한다. 말의 뜻은 8kHz 아래에 거의 다 있으므로 그 이상은 계산만 늘린다. 그래서 44.1kHz 스테레오 녹음을 받으면 모노로 합치고 16kHz 로 리샘플한 뒤 넣는다. 이 단계를 빠뜨리면 모델은 빠르게 감은 듯한 엉뚱한 소리를 듣는다.</p>
+<p><strong>VAD</strong>(Voice Activity Detection, 말소리 구간 찾기)는 인식 전에 &quot;어디에 말이 있는가&quot;를 먼저 가려낸다. 긴 녹음을 말 단위로 자르고 무음·잡음만 있는 구간을 버리면 계산이 줄고, 아래에 나올 &#39;무음 환각&#39;도 줄어든다.</p>
+<h2>정렬 문제와 CTC</h2>
+<p>음성 인식의 근본 어려움은 <strong>길이가 맞지 않는다</strong>는 것이다. 1초 음성은 약 100프레임인데 그 안의 글자는 5~10개뿐이다. 또 어느 프레임이 어느 글자인지 알려 주는 정답(정렬)은 보통 없다. 학습 데이터에는 &quot;이 소리 파일 = 이 문장&quot; 쌍만 있다.</p>
+<p><strong>CTC</strong>(Connectionist Temporal Classification)는 이 문제를 이렇게 푼다.</p>
+<ol>
+<li>모델은 프레임마다 &quot;이 순간의 글자&quot;를 고르는데, 글자 목록에 <strong>공백 기호(blank, 여기서는 <code>_</code>)</strong> 를 하나 더 둔다.</li>
+<li>출력에서 <strong>연속으로 반복된 기호를 하나로 합치고</strong>, 그다음 <strong>blank 를 지운다.</strong></li>
+<li>학습할 때는 정답 문장으로 줄어들 수 있는 모든 정렬의 확률을 더해 높인다. 정렬을 사람이 정해 주지 않아도 된다.</li>
+</ol>
+<pre><code class="language-text">프레임 출력:  _ _ ㅎ ㅎ ㅏ _ ㄴ ㄴ _ _ ㄴ ㅏ _
+반복 합치기:  _ ㅎ ㅏ _ ㄴ _ ㄴ ㅏ _
+blank 지우기: ㅎ ㅏ ㄴ ㄴ ㅏ   → &quot;한나&quot;
+</code></pre>
+<p>blank 의 역할이 중요하다. &quot;ㄴㄴ&quot; 처럼 같은 글자가 두 번 와야 할 때 사이에 blank 가 있어야 하나로 합쳐지지 않는다. CTC 는 각 프레임을 따로 판단하므로 빠르고 실시간 처리에 알맞지만, 앞뒤 글자의 관계(언어 지식)는 약하다. 그래서 <strong>언어 모델</strong>을 붙여 &quot;그럴듯한 문장&quot; 쪽으로 고르기도 한다.</p>
+<h2>인코더-디코더 방식과 큰 모델</h2>
+<p>다른 방식은 번역기처럼 <strong>인코더가 소리 전체를 읽고, 디코더가 글자(토큰)를 하나씩 써 내려가는</strong> 구조다. 디코더는 앞에 쓴 글자를 보며 다음 글자를 정하므로 언어 지식이 강하고, 문장부호·숫자 표기·대소문자까지 자연스럽게 쓴다. Whisper 같은 대형 공개 모델이 이 방식이며, 수십만 시간의 다국어 데이터로 학습되어 별도 학습 없이도 여러 언어를 꽤 잘 받아 적는다.</p>
+<p>대신 이 방식에는 독특한 실패가 있다.</p>
+<table>
+<thead>
+<tr>
+<th>실패</th>
+<th>모습</th>
+<th>원인</th>
+<th>대응</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>무음 환각</td>
+<td>무음·박수 구간에 &quot;시청해 주셔서 감사합니다&quot; 같은 문장</td>
+<td>디코더가 &#39;그럴듯한 다음 글&#39;을 쓰는 언어 모델이라 학습 자막의 흔한 문장을 지어냄</td>
+<td>VAD 로 무음 제거, 확신 낮은 구간 버림</td>
+</tr>
+<tr>
+<td>반복</td>
+<td>같은 문장이 여러 번 되풀이</td>
+<td>디코더가 자기 출력에 끌려감</td>
+<td>반복 감지, 구간을 짧게</td>
+</tr>
+<tr>
+<td>창 길이 제한</td>
+<td>긴 파일 뒷부분 누락·어긋남</td>
+<td>한 번에 보는 길이가 정해짐(예: 30초)</td>
+<td>겹치게 나눠 인식 후 이어 붙이기</td>
+</tr>
+<tr>
+<td>언어 혼동</td>
+<td>한국어를 다른 언어로 받아 적음</td>
+<td>첫 부분으로 언어를 추측</td>
+<td>언어를 직접 지정</td>
+</tr>
+</tbody></table>
+<h2>성능 재기: WER 과 CER</h2>
+<p>인식 결과는 정답 문장과 비교해 <strong>오류율</strong>로 잰다. 정답을 결과로 바꾸는 데 필요한 최소 편집 횟수(편집 거리)를 센다.</p>
+<pre><code class="language-text">오류율 = (대체 S + 삭제 D + 삽입 I) ÷ 정답 길이 N
+</code></pre>
+<p><strong>WER</strong>(단어 오류율)은 단어 단위, <strong>CER</strong>(글자 오류율)은 글자 단위다. 한국어는 띄어쓰기가 사람마다 달라 &quot;할 수 있다&quot;와 &quot;할수있다&quot;가 WER 에선 크게 틀린 것으로 잡히므로 <strong>CER 을 많이 쓴다</strong>(보통 띄어쓰기를 빼고 비교한다).</p>
+<p>예를 들어 정답 &quot;오늘날씨좋다&quot;(6글자)에 결과가 &quot;오늘발씨좋다요&quot;라면, &#39;날→발&#39; 대체 1, 끝의 &#39;요&#39; 삽입 1 로 오류 2개, CER = 2/6 ≈ 33% 다. 삽입이 많으면 오류율이 100% 를 넘을 수도 있다.</p>
+<p>숫자로 보기 전에 <strong>정규화</strong>를 맞춰야 공정하다. 정답은 &quot;3시&quot;인데 결과가 &quot;세 시&quot;면 의미는 같지만 글자는 다르다. 문장부호 제거, 숫자 표기 통일, 대소문자 통일을 정답과 결과에 똑같이 적용한 뒤 잰다.</p>
+<h2>실무에서 부딪히는 것들</h2>
+<ul>
+<li><strong>긴 녹음 나누기</strong>: VAD 로 말 단위로 자르거나 일정 길이로 자르되 <strong>조금 겹치게</strong> 잘라 경계에서 잘린 단어를 살린다. 이어 붙일 때 겹친 부분의 중복을 정리한다.</li>
+<li><strong>고유명사</strong>: 게임 아이템 이름·사람 이름처럼 학습 데이터에 드문 말은 틀리기 쉽다. 자주 나오는 낱말 목록을 프롬프트(앞 문맥)로 주거나, 결과를 사전으로 고쳐 쓰는 후처리를 붙인다.</li>
+<li><strong>잡음과 마이크</strong>: 학습 데이터와 다른 환경(멀리서 녹음, 방 울림, 배경 음악)일수록 오류가 늘어난다. 실제 사용 환경의 녹음으로 평가 세트를 만든다.</li>
+<li><strong>실시간 인식</strong>: 말이 끝나기 전에 <strong>부분 결과</strong>를 보여 주고, 문장이 끝나면 <strong>확정 결과</strong>로 바꾼다. 부분 결과는 뒤에 오는 말을 보고 바뀔 수 있다.</li>
+<li><strong>화자 분리</strong>(diarization): &quot;누가 언제 말했는가&quot;는 인식과 별개의 문제라 따로 붙인다.</li>
+<li><strong>TTS·목소리 학습 데이터 만들기</strong>: 녹음을 STT 로 받아 적어 &quot;소리-글자&quot; 쌍을 빨리 만들 수 있다. 하지만 STT 오류가 그대로 학습되면 합성 발음이 틀어지므로 <strong>사람이 듣고 고치는 단계</strong>를 꼭 둔다. 확신도가 낮은 문장부터 검토하면 시간이 준다.</li>
+</ul>
+<pre><code class="language-python">import librosa, numpy as np
+
+def chunks(y, sr, sec=30, overlap=2):
+    &quot;&quot;&quot;긴 음성을 sec 초 조각으로, overlap 초씩 겹치게 자른다&quot;&quot;&quot;
+    step = int((sec - overlap) * sr)
+    size = int(sec * sr)
+    return [y[i:i + size] for i in range(0, max(len(y) - overlap * sr, 1), step)]
+
+y, sr = librosa.load(&quot;meeting.wav&quot;, sr=16000, mono=True)  # 인식 모델 입력 형식으로
+parts = chunks(y, sr)
+print(len(y) / sr, len(parts))   # 예: 95.0초 → 4조각
+</code></pre>

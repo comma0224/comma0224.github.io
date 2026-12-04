@@ -1,0 +1,126 @@
+<h2>API 는 약속이다</h2>
+<p>API(Application Programming Interface)는 한 프로그램이 다른 프로그램에게 &quot;이렇게 부르면 이렇게 답하겠다&quot; 고 내건 <strong>약속</strong>이다. 웹에서 API 라고 하면 보통 HTTP 로 부르는 주소 묶음을 말한다. 예시 서비스 같은 구조에서는 약속이 여러 겹 있다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  B[브라우저] --&gt;|&quot;fetch /api/…&quot;| N[Next.js 서버]
+  B --&gt;|&quot;직접 부르기도 함&quot;| S[Spring Boot 백엔드]
+  N --&gt;|&quot;서버 안에서 호출&quot;| S
+  S --&gt;|&quot;메일 발송 API&quot;| M[메일 회사]
+  S --&gt;|&quot;게임 데이터 API&quot;| G[게임 회사]
+  P[다른 개발자의 프로그램] --&gt;|&quot;공개 API&quot;| S
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>약속</th>
+<th>내가 서는 쪽</th>
+<th>바꾸기 쉬운 정도</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>내 프론트 ↔ 내 백엔드</td>
+<td>만드는 쪽이자 쓰는 쪽</td>
+<td>비교적 쉽다 — 둘을 같이 배포하면 된다(단, 이미 열린 브라우저 탭은 옛 코드)</td>
+</tr>
+<tr>
+<td>내 백엔드 → 외부 API</td>
+<td>쓰는 쪽</td>
+<td>내가 못 바꾼다 — 상대 약속에 맞춘다</td>
+</tr>
+<tr>
+<td>다른 개발자 → 내 공개 API</td>
+<td>내주는 쪽</td>
+<td>가장 어렵다 — 쓰는 사람의 코드를 내가 고칠 수 없다</td>
+</tr>
+</tbody></table>
+<p>약속을 한 번 내주면 쓰는 쪽 코드가 그 모양에 기대어 자라기 시작한다. 그래서 API 설계의 핵심 질문은 &quot;지금 편한가&quot; 보다 &quot;<strong>나중에 바꿀 때 누가 다치는가</strong>&quot; 다. 공개 API 는 처음 정할 때 가장 신중해야 하고, 내 프론트 전용 API 는 조금 더 가볍게 정해도 된다.</p>
+<h2>쓰는 사람 쪽에서 본 좋은 API</h2>
+<p>좋은 API 는 문서를 끝까지 읽지 않아도 <strong>짐작한 대로 동작</strong>한다. 이것을 &#39;놀람 최소의 원칙&#39; 이라 부르기도 한다. 쓰는 사람이 기대하는 성질을 정리하면 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>성질</th>
+<th>뜻</th>
+<th>어긋난 예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>일관성</td>
+<td>같은 일은 늘 같은 모양</td>
+<td>어떤 목록은 <code>items</code>, 어떤 목록은 <code>list</code>·<code>data</code></td>
+</tr>
+<tr>
+<td>예측 가능</td>
+<td>이름·주소만 보고 동작을 짐작</td>
+<td><code>GET /posts/7/view</code> 가 조회수를 올리고 글을 숨김</td>
+</tr>
+<tr>
+<td>쓰기 쉬운 기본값</td>
+<td>아무것도 안 줘도 흔한 경우가 됨</td>
+<td>정렬 순서를 꼭 넣어야 목록이 나옴</td>
+</tr>
+<tr>
+<td>오류가 친절</td>
+<td>무엇이 왜 틀렸는지 기계·사람 둘 다 앎</td>
+<td>모든 실패가 <code>500</code> 과 &quot;error&quot; 한 단어</td>
+</tr>
+<tr>
+<td>잘못 쓰기 어려움</td>
+<td>실수가 조용히 지나가지 않음</td>
+<td>모르는 필드 <code>titel</code> 을 조용히 무시해 제목이 비어 저장</td>
+</tr>
+<tr>
+<td>작은 겉면</td>
+<td>꼭 필요한 것만 공개</td>
+<td>DB 컬럼 전부와 내부 플래그까지 응답에 노출</td>
+</tr>
+</tbody></table>
+<p>이 가운데 가장 값싼 것이 <strong>일관성</strong>이다. 날짜 형식, 필드 이름 규칙(<code>camelCase</code> 하나로), 목록 모양, 오류 모양을 처음에 한 번 정해 두면 나머지 API 는 그 틀을 따라가기만 하면 된다.</p>
+<h2>내부 구조를 그대로 내보내지 않는다</h2>
+<p>초보 때 가장 흔한 실수는 DB 테이블을 그대로 API 로 내보내는 것이다. Spring 에서 엔티티 객체를 그대로 <code>return</code> 하면 컬럼 이름·내부 상태·비밀번호 해시까지 약속의 일부가 된다.</p>
+<pre><code class="language-java">// 나쁜 예 — 테이블 모양이 곧 API 모양
+@GetMapping(&quot;/members/{id}&quot;)
+Member get(@PathVariable long id) { return repo.find(id); } // password_hash, deleted_flag 까지 나감
+
+// 좋은 예 — 응답 전용 모양(DTO)을 따로 둔다
+record MemberView(long id, String nickname, String role, String joinedAt) {}
+</code></pre>
+<p>응답 전용 모양을 두면 테이블 컬럼 이름을 바꿔도 API 는 그대로다. 반대로 API 는 테이블이 아니라 <strong>쓰는 사람이 하고 싶은 일</strong>에 맞춘다. 화면이 &#39;글과 글쓴이 별명&#39; 을 늘 함께 쓴다면 별명을 응답에 넣어 주는 것이 호출 두 번보다 낫다.</p>
+<h2>범용 API 와 화면 맞춤 API</h2>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>모양</th>
+<th>좋은 점</th>
+<th>아쉬운 점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>범용(자원 중심)</td>
+<td><code>GET /posts</code>, <code>GET /members/3</code></td>
+<td>여러 화면·외부에서 다시 씀</td>
+<td>화면 하나에 호출 여러 번</td>
+</tr>
+<tr>
+<td>화면 맞춤</td>
+<td><code>GET /screens/home</code> (필요한 것 한 번에)</td>
+<td>호출 한 번, 화면이 빠름</td>
+<td>화면이 바뀌면 API 도 바뀜</td>
+</tr>
+<tr>
+<td>BFF(Backend For Frontend)</td>
+<td>Next.js 서버가 범용 API 여러 개를 모아 화면에 줌</td>
+<td>백엔드는 범용 유지, 화면은 한 번에</td>
+<td>층이 하나 늘어남</td>
+</tr>
+</tbody></table>
+<p>예시 서비스처럼 Next.js 가 서버에서 먼저 데이터를 받아 그리는 구조라면, Next.js 가 자연스럽게 BFF 역할을 한다. 백엔드는 자원 중심으로 단단하게 두고, 화면 사정은 Next.js 쪽에서 모으는 식으로 나누면 양쪽이 덜 흔들린다. 공개 API 는 범용으로, 내 화면 전용은 필요할 때만 맞춤으로 둔다.</p>
+<h2>정하기 전에 묻는 다섯 가지</h2>
+<ol>
+<li><strong>누가 쓰는가</strong> — 내 프론트만인가, 외부 개발자도인가. 외부라면 바꾸기 어렵다</li>
+<li><strong>무엇을 하고 싶어 하는가</strong> — 테이블이 아니라 쓰는 사람의 일(글 목록 보기, 알림 끄기)</li>
+<li><strong>실패하면 어떻게 알려 주는가</strong> — 상태 코드와 오류 모양(06 목차)</li>
+<li><strong>얼마나 자주·많이 부르는가</strong> — 목록 크기(05), 한도(10), 캐시</li>
+<li><strong>나중에 바뀔 것은 무엇인가</strong> — 필드 추가는 쉽고 빼기·이름 바꾸기는 어렵다(08)</li>
+</ol>
+<p>다음 목차부터는 이 질문을 주소(02), 메서드·상태 코드(03), 요청·응답 모양(04) 순서로 하나씩 구체적으로 정해 간다. HTTP 자체의 원리는 net 09, REST 입문은 web 08 에 있다.</p>

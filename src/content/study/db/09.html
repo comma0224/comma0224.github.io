@@ -1,0 +1,71 @@
+<h2>트랜잭션이란</h2>
+<p>계좌 A 에서 B 로 10,000원을 보내는 일은 &quot;A 잔액 −10,000&quot; 과 &quot;B 잔액 +10,000&quot; 두 UPDATE 로 이루어진다. 첫 UPDATE 뒤에 서버가 꺼지면 돈이 사라진다. 두 문장이 <strong>둘 다 반영되거나 둘 다 반영되지 않아야</strong> 한다. 이렇게 하나의 논리적 작업 단위로 묶인 연산 묶음이 <strong>트랜잭션</strong>이다.</p>
+<pre><code class="language-sql">BEGIN;
+UPDATE accounts SET balance = balance - 10000 WHERE id = &#39;A&#39;;
+UPDATE accounts SET balance = balance + 10000 WHERE id = &#39;B&#39;;
+COMMIT;   -- 둘 다 확정. 중간에 문제가 있었다면 ROLLBACK
+</code></pre>
+<p>트랜잭션의 경계는 <strong>업무의 뜻</strong>으로 정한다. 송금은 두 UPDATE 가 한 단위이고, 글 작성은 글 INSERT·태그 INSERT·게시판 글 수 +1·작성자 포인트 지급이 한 단위다. 이 중 하나라도 빠진 상태로 남으면 데이터는 &quot;틀린 상태&quot;다. 반대로 서로 무관한 작업을 한 트랜잭션에 넣으면 잠금이 길어지고 하나의 실패가 다른 것까지 되돌린다.</p>
+<h2>ACID</h2>
+<table>
+<thead>
+<tr>
+<th>성질</th>
+<th>뜻</th>
+<th>누가 보장하는가</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>A</strong>tomicity 원자성</td>
+<td>전부 반영되거나 전혀 반영되지 않는다</td>
+<td>회복 관리자(로그·undo)</td>
+</tr>
+<tr>
+<td><strong>C</strong>onsistency 일관성</td>
+<td>트랜잭션 전후에 데이터가 정해진 규칙(제약·업무 규칙)을 만족한다</td>
+<td>제약 조건 + 응용 로직</td>
+</tr>
+<tr>
+<td><strong>I</strong>solation 격리성</td>
+<td>동시에 실행되는 트랜잭션이 서로 간섭하지 않는다</td>
+<td>동시성 제어(잠금·MVCC)</td>
+</tr>
+<tr>
+<td><strong>D</strong>urability 지속성</td>
+<td>커밋된 결과는 장애가 나도 사라지지 않는다</td>
+<td>로그를 디스크에 먼저 씀(WAL)</td>
+</tr>
+</tbody></table>
+<p>일관성은 나머지 셋과 성격이 다르다. 원자성·격리성·지속성은 DBMS 가 기계적으로 보장하지만, 일관성은 &quot;잔액 합이 변하지 않는다&quot; 같은 <strong>업무 규칙</strong>을 포함하므로 응용이 올바른 트랜잭션을 짜야 지켜진다. DBMS 는 제약 조건으로 선언된 규칙만 대신 지킨다.</p>
+<p>격리성은 완벽히 지키면(직렬 실행) 동시성이 사라지므로, 실무에서는 <strong>격리 수준</strong>으로 어느 정도의 간섭을 허용할지 고른다. 이 선택이 다음 목차의 주제다.</p>
+<h2>커밋·롤백과 자동 커밋</h2>
+<p><code>COMMIT</code> 은 트랜잭션의 변경을 확정하고, <code>ROLLBACK</code> 은 시작 시점으로 되돌린다. 커밋 전의 변경은 <strong>그 트랜잭션에만 보이고</strong> 다른 세션은 보지 못한다(격리 수준에 따라 다름).</p>
+<p>대부분의 클라이언트는 <strong>자동 커밋</strong>이 켜져 있어 문장 하나하나가 트랜잭션이다. 송금처럼 여러 문장을 묶으려면 <code>BEGIN</code>(또는 <code>START TRANSACTION</code>)으로 자동 커밋을 멈추고 명시적으로 COMMIT 해야 한다. 응용 프레임워크의 <code>@Transactional</code> 같은 선언은 메서드 시작에 BEGIN, 정상 종료에 COMMIT, 예외에 ROLLBACK 을 붙여 주는 장치다.</p>
+<pre><code class="language-mermaid">stateDiagram-v2
+  [*] --&gt; 활동: BEGIN
+  활동 --&gt; 부분완료: 마지막 문장 실행
+  부분완료 --&gt; 완료: COMMIT (로그 디스크 기록)
+  활동 --&gt; 실패: 오류·교착
+  부분완료 --&gt; 실패
+  실패 --&gt; 철회: ROLLBACK (undo)
+  완료 --&gt; [*]
+  철회 --&gt; [*]
+</code></pre>
+<p><strong>세이브포인트</strong>는 트랜잭션 안에 중간 표시를 두어 일부만 되돌리는 장치다. <code>SAVEPOINT s1; ... ROLLBACK TO s1;</code> 은 s1 이후만 취소하고 트랜잭션은 계속된다. 여러 항목을 처리하다 하나가 실패해도 나머지를 살릴 때 쓴다.</p>
+<h2>지속성은 어떻게 보장되는가</h2>
+<p>커밋이 성공했다고 응답했는데 1초 뒤 정전으로 사라지면 지속성 위반이다. 그런데 변경된 데이터 페이지를 커밋마다 디스크에 쓰면 너무 느리다. DBMS 는 <strong>로그 선행 기입</strong>(WAL, Write-Ahead Logging)으로 이를 푼다.</p>
+<ol>
+<li>변경 내용을 <strong>로그 레코드</strong>로 순차 파일에 기록한다(순차 쓰기는 빠르다).</li>
+<li>커밋 시점에 로그가 디스크에 실제로 내려갔는지(fsync) 확인하고 나서야 성공을 응답한다.</li>
+<li>데이터 페이지는 나중에 여유 있을 때 디스크에 쓴다. 그 전에 장애가 나도 로그로 다시 만들 수 있다.</li>
+</ol>
+<p>즉 &quot;커밋 = 로그가 디스크에 있음&quot;이다. 데이터 파일이 아직 옛날 값이어도 로그가 있으면 복구된다. 반대로 로그 디스크 쓰기를 생략해 성능을 높이는 설정은 지속성을 포기하는 것이다.</p>
+<h2>트랜잭션 설계 원칙</h2>
+<ul>
+<li><strong>짧게</strong>: 트랜잭션이 열려 있는 동안 잠금과 undo 정보가 유지된다. 사용자 입력을 기다리거나 외부 API 를 부르는 동안 트랜잭션을 열어 두면 다른 요청이 줄줄이 막힌다. 외부 호출은 트랜잭션 <strong>밖</strong>에서 한다.</li>
+<li><strong>같은 순서로</strong>: 여러 행을 갱신하는 트랜잭션들이 서로 다른 순서로 잠그면 교착 상태가 난다. 항상 같은 기준(예: id 오름차순)으로 접근한다.</li>
+<li><strong>읽고-판단-쓰기 주의</strong>: &quot;잔액을 읽고 충분하면 차감&quot;을 두 문장으로 쓰면 두 요청이 동시에 읽어 둘 다 통과한다. <code>UPDATE ... SET balance = balance - ? WHERE id = ? AND balance &gt;= ?</code> 처럼 <strong>조건을 UPDATE 안에</strong> 넣고 영향받은 행 수로 성공을 판단한다.</li>
+<li><strong>멱등성</strong>: 네트워크 끊김으로 같은 요청이 두 번 오면 두 번 반영된다. 요청 ID 에 UNIQUE 를 걸어 두 번째를 거부하면 재시도가 안전하다.</li>
+<li><strong>실패를 가정</strong>: 트랜잭션은 교착·타임아웃으로 언제든 롤백될 수 있다. 응용은 그 오류를 받아 재시도하거나 사용자에게 알려야 한다.</li>
+</ul>
+<p>트랜잭션은 &quot;데이터가 틀린 상태로 남지 않게 하는 약속&quot;이다. 그 약속을 DBMS 가 지키려면 응용이 경계를 올바르게 그어 주어야 한다.</p>

@@ -1,0 +1,130 @@
+<h2>파스 트리에서 AST 로</h2>
+<p>파서가 문법 규칙을 그대로 따라 만든 <strong>파스 트리</strong>(구체 구문 트리, CST)는 <code>expr</code>·<code>term</code>·<code>factor</code> 같은 중간 층과 괄호·세미콜론 같은 모든 토큰을 담는다. 하지만 뒤 단계가 알고 싶은 것은 &quot;무엇을 무엇과 더하는가&quot;뿐이다. 그래서 뜻에 필요한 뼈대만 남긴 <strong>추상 구문 트리</strong>(AST, Abstract Syntax Tree)를 만든다.</p>
+<pre><code class="language-mermaid">flowchart TB
+  subgraph 파스 트리
+    E1[expr] --&gt; T1[term] --&gt; F1[&quot;factor: ( expr )&quot;]
+    F1 --&gt; E2[expr] --&gt; P[&quot;+&quot;]
+    E2 --&gt; T2[term 1]
+    E2 --&gt; T3[term 2]
+    T1 --&gt; M[&quot;*&quot;]
+    T1 --&gt; F2[factor 3]
+  end
+  subgraph AST
+    Mul[Mul] --&gt; Add[Add]
+    Add --&gt; N1[1]
+    Add --&gt; N2[2]
+    Mul --&gt; N3[3]
+  end
+</code></pre>
+<p><code>(1 + 2) * 3</code> 의 AST 에는 괄호가 없다. 괄호의 역할(묶는 순서)은 이미 <strong>트리 모양</strong>에 들어 있기 때문이다. 세미콜론·쉼표·키워드도 같은 이유로 사라진다. 실제 파서는 대부분 파스 트리를 따로 만들지 않고, 앞 목차의 재귀 하강 함수처럼 파싱하면서 곧바로 AST 노드를 돌려준다.</p>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>파스 트리(CST)</th>
+<th>AST</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>담는 것</td>
+<td>모든 토큰과 문법 층</td>
+<td>뜻에 필요한 노드</td>
+</tr>
+<tr>
+<td>괄호·세미콜론</td>
+<td>있음</td>
+<td>없음(트리 모양으로 대신)</td>
+</tr>
+<tr>
+<td>쓰는 곳</td>
+<td>코드 정렬기, 원본 그대로 되살리기</td>
+<td>검사·실행·번역 거의 전부</td>
+</tr>
+</tbody></table>
+<h2>TypeScript 로 노드 정의하기</h2>
+<p>AST 노드는 종류마다 칸이 다르다. TypeScript 에서는 공통 칸 <code>type</code> 으로 구분하는 <strong>판별 유니온</strong>(discriminated union)이 잘 맞는다.</p>
+<pre><code class="language-ts">type Span = { start: number; end: number };
+
+type Expr =
+  | { type: &#39;num&#39;; value: number; span: Span }
+  | { type: &#39;var&#39;; name: string; span: Span }
+  | { type: &#39;neg&#39;; operand: Expr; span: Span }
+  | { type: &#39;bin&#39;; op: &#39;+&#39; | &#39;-&#39; | &#39;*&#39; | &#39;/&#39;; left: Expr; right: Expr; span: Span }
+  | { type: &#39;call&#39;; callee: string; args: Expr[]; span: Span };
+
+type Stmt =
+  | { type: &#39;let&#39;; name: string; init: Expr; span: Span }
+  | { type: &#39;print&#39;; value: Expr; span: Span }
+  | { type: &#39;fn&#39;; name: string; params: string[]; body: Stmt[]; span: Span }
+  | { type: &#39;return&#39;; value: Expr; span: Span };
+
+type Program = { body: Stmt[] };
+</code></pre>
+<p>이렇게 두면 <code>switch (e.type)</code> 안에서 TypeScript 가 칸을 좁혀 준다. <code>case &#39;bin&#39;:</code> 안에서는 <code>e.left</code> 를 쓸 수 있고, <code>case &#39;num&#39;:</code> 안에서 <code>e.left</code> 를 쓰면 타입 오류가 난다. 또 <code>default</code> 에서 <code>const never: never = e</code> 처럼 적어 두면, 나중에 노드 종류를 하나 더했을 때 처리하지 않은 곳을 컴파일러가 모두 찾아 준다(<strong>완전성 검사</strong>).</p>
+<p>모든 노드에 <strong>위치</strong>(span)를 남기는 것이 중요하다. 의미 분석의 &quot;선언되지 않은 이름&quot; 오류, 실행 중 오류, 소스맵이 모두 이 위치를 쓴다. Java 로 만든다면 노드 종류마다 클래스를 두고 <code>sealed interface Expr permits Num, Var, Bin…</code> 과 <code>record</code> 로 같은 일을 할 수 있다.</p>
+<h2>트리를 도는 방법</h2>
+<p>AST 를 쓰는 단계(타입 검사, 실행, 번역, 출력)는 모두 트리를 <strong>순회</strong>한다. 가장 단순한 방법은 노드 종류로 갈라 자식에게 재귀하는 함수다.</p>
+<pre><code class="language-ts">function show(e: Expr): string {        // 트리를 괄호 식으로 다시 쓰기
+  switch (e.type) {
+    case &#39;num&#39;: return String(e.value);
+    case &#39;var&#39;: return e.name;
+    case &#39;neg&#39;: return `(-${show(e.operand)})`;
+    case &#39;bin&#39;: return `(${show(e.left)} ${e.op} ${show(e.right)})`;
+    case &#39;call&#39;: return `${e.callee}(${e.args.map(show).join(&#39;, &#39;)})`;
+  }
+}
+show(parse(&#39;1 + 2 * 3&#39;));               // &quot;(1 + (2 * 3))&quot;
+</code></pre>
+<p>이처럼 트리를 다시 글로 내놓는 함수(pretty printer)는 파서가 우선순위를 제대로 묶었는지 확인하는 가장 쉬운 시험 도구다.</p>
+<p>순회 순서도 알아 둔다. 자식을 먼저 처리하고 부모를 나중에 처리하는 <strong>후위 순회</strong>는 계산(값은 자식부터 나온다)과 바이트코드 생성에 쓰이고, 부모를 먼저 보는 <strong>전위 순회</strong>는 스코프에 들어가기·출력 같은 일에 쓰인다. 트리 순회 자체는 ds 과목 &#39;트리&#39; 에서 다뤘다.</p>
+<p>객체 지향 언어에서는 노드 종류마다 처리 함수를 모은 <strong>방문자 패턴</strong>(visitor pattern)을 흔히 쓴다. 방문자 객체에 <code>visitBin</code>, <code>visitNum</code> 같은 메서드를 두고, 노드는 자기 종류에 맞는 메서드를 부른다. 그러면 &quot;타입 검사 방문자&quot;, &quot;출력 방문자&quot; 처럼 <strong>새 처리를 노드 클래스를 고치지 않고 더할</strong> 수 있다. ESLint 규칙이 <code>{ BinaryExpression(node) { … } }</code> 처럼 노드 이름별 함수를 내는 것도 이 생각이다. 반대로 노드 종류를 하나 더하면 모든 방문자를 고쳐야 한다. 처리 종류와 노드 종류 중 어느 쪽이 자주 늘어나는지에 따라 구조를 고른다.</p>
+<h2>AST 를 바꾸는 일 — 변환과 디슈거링</h2>
+<p>AST 는 읽기만 하는 것이 아니라 <strong>새 AST 로 바꿀</strong> 수도 있다. 노드를 받아 노드를 돌려주는 함수를 트리 전체에 적용하면 된다.</p>
+<pre><code class="language-ts">function fold(e: Expr): Expr {           // 숫자끼리 연산은 미리 계산(상수 접기)
+  if (e.type !== &#39;bin&#39;) return e;
+  const l = fold(e.left), r = fold(e.right);
+  if (l.type === &#39;num&#39; &amp;&amp; r.type === &#39;num&#39; &amp;&amp; !(e.op === &#39;/&#39; &amp;&amp; r.value === 0)) {
+    const v = { &#39;+&#39;: l.value + r.value, &#39;-&#39;: l.value - r.value, &#39;*&#39;: l.value * r.value, &#39;/&#39;: l.value / r.value }[e.op];
+    return { type: &#39;num&#39;, value: v, span: e.span };
+  }
+  return { ...e, left: l, right: r };
+}
+</code></pre>
+<p>원본 트리를 고치지 않고 <strong>새 노드를 만들어 돌려주는</strong> 방식이면, 변환 전후 트리를 비교하거나 되돌리기가 쉽다.</p>
+<p>언어의 편의 문법을 더 기본적인 문법으로 풀어 쓰는 변환을 <strong>디슈거링</strong>(desugaring, 설탕 걷어내기)이라 한다. 예를 들어 <code>x += 1</code> 은 <code>x = x + 1</code> 로, <code>for</code> 반복은 <code>while</code> 로, 화살표 함수는 일반 함수로 바꿀 수 있다. 디슈거링을 앞에서 해 두면 뒤 단계(검사·실행)가 다룰 노드 종류가 줄어든다. TypeScript 가 <code>?.</code>(옵셔널 체이닝)를 옛 JavaScript 로 내보낼 때 <code>a === null || a === void 0 ? void 0 : a.b</code> 로 풀어 쓰는 것도 같은 일이다.</p>
+<h2>실무에서 만나는 AST</h2>
+<p>AST 는 컴파일러 안에만 있지 않다. 웹 개발 도구 대부분이 AST 위에서 일한다.</p>
+<table>
+<thead>
+<tr>
+<th>도구</th>
+<th>AST 로 하는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ESLint</td>
+<td>ESTree 형식 AST 를 돌며 규칙 위반 노드를 찾는다</td>
+</tr>
+<tr>
+<td>Prettier</td>
+<td>AST(+ 주석)를 받아 정해진 모양으로 다시 출력한다</td>
+</tr>
+<tr>
+<td>Babel·SWC</td>
+<td>AST 를 변환해 옛 브라우저용 JS 로 내보낸다(플러그인 = 변환 함수)</td>
+</tr>
+<tr>
+<td>TypeScript Compiler API</td>
+<td><code>ts.createSourceFile</code> 로 AST 를 얻어 분석·코드 생성</td>
+</tr>
+<tr>
+<td>코드모드(codemod)</td>
+<td>라이브러리 버전이 바뀔 때 많은 파일의 호출 모양을 AST 로 일괄 수정</td>
+</tr>
+<tr>
+<td>번들러</td>
+<td><code>import</code>·<code>export</code> 노드를 읽어 의존 그래프를 만든다</td>
+</tr>
+</tbody></table>
+<p>정규식으로 코드를 고치면 문자열 안이나 주석 속 같은 글자까지 잘못 바꾸기 쉽다. AST 로 고치면 &quot;함수 호출 노드의 이름이 <code>oldApi</code> 인 것&quot;처럼 <strong>구조로</strong> 찾으므로 정확하다. JavaScript AST 의 모양은 브라우저에서 코드를 붙여 넣으면 트리를 보여 주는 AST 탐색 사이트로 쉽게 확인할 수 있다.</p>
+<p>변환 뒤의 JS 가 원본의 어느 줄에서 왔는지 이어 주는 <strong>소스맵</strong>(source map)도 노드의 위치 정보에서 나온다. 브라우저 개발자 도구가 압축된 번들 대신 원래 TypeScript 줄을 보여 주는 것이 그 덕분이다.</p>

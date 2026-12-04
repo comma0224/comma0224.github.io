@@ -1,0 +1,274 @@
+<h2>API 레퍼런스 한 항목의 구조</h2>
+<p>API 레퍼런스는 산문이 아니라 <strong>정해진 칸을 채운 양식</strong>이다. 항목 하나는 거의 언제나 같은 순서로 놓인다. ① 이름과 호출 꼴(엔드포인트 <code>POST /v1/invoices</code> 또는 함수 시그니처), ② 한 줄 설명, ③ 매개변수(parameters), ④ 요청 본문(request body), ⑤ 응답(response)과 예시, ⑥ 에러, ⑦ 참고(한도·버전·권한). 칸 이름을 알면 필요한 칸으로 바로 간다.</p>
+<p>아래는 가상의 청구서 API 한 항목이다.</p>
+<blockquote>
+<p><strong>Create an invoice</strong></p>
+<p><code>POST /v1/invoices</code></p>
+<p>Creates a draft invoice for a customer. The invoice is not sent until you call <code>POST /v1/invoices/{id}/send</code>.</p>
+<p><strong>Body parameters</strong></p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>customer_id</code></td>
+<td>string, <strong>required</strong></td>
+<td>The ID of the customer to bill.</td>
+</tr>
+<tr>
+<td><code>currency</code></td>
+<td>string, optional</td>
+<td>Three-letter ISO currency code. Defaults to <code>&quot;usd&quot;</code>.</td>
+</tr>
+<tr>
+<td><code>due_date</code></td>
+<td>string, optional</td>
+<td>Due date in ISO 8601 format (<code>YYYY-MM-DD</code>). Must be in the future.</td>
+</tr>
+<tr>
+<td><code>memo</code></td>
+<td>string, optional</td>
+<td>A note shown on the invoice. Up to 500 characters.</td>
+</tr>
+</tbody></table>
+<p><strong>Returns</strong> <code>201 Created</code> with the invoice object.</p>
+<p><strong>Errors</strong> <code>400</code> if <code>due_date</code> is in the past · <code>404</code> if the customer does not exist · <code>409</code> if an invoice with the same <code>Idempotency-Key</code> is still being processed.</p>
+</blockquote>
+<p>읽는 법은 이렇다. 설명 첫 문장의 동사(Creates)가 이 API 가 <strong>하는 일</strong>이다. 둘째 문장은 오해하기 쉬운 점(아직 보내지 않는다 — 보내려면 다른 API)을 알려 준다. 표에서는 <strong>required</strong> 만 먼저 고른다. 이 항목은 customer_id 하나만 있으면 호출된다. 나머지는 optional 이고, Defaults to 가 빼면 쓰일 값을 알려 준다.</p>
+<h2>매개변수 칸에 자주 나오는 말</h2>
+<table>
+<thead>
+<tr>
+<th>표현</th>
+<th>뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>required / optional</td>
+<td>꼭 넣어야 함 / 빼도 됨</td>
+<td>customer_id (required)</td>
+</tr>
+<tr>
+<td>Defaults to X</td>
+<td>빼면 X 가 쓰인다</td>
+<td>Defaults to 20</td>
+</tr>
+<tr>
+<td>nullable</td>
+<td>null 을 넣을 수 있다</td>
+<td>값을 지우려면 null</td>
+</tr>
+<tr>
+<td>One of: a, b, c</td>
+<td>이 값들 중 하나만</td>
+<td>status: one of &quot;draft&quot;, &quot;paid&quot;, &quot;void&quot;</td>
+</tr>
+<tr>
+<td>Must be between 1 and 100</td>
+<td>1 이상 100 이하여야 한다</td>
+<td>limit</td>
+</tr>
+<tr>
+<td>Up to 500 characters</td>
+<td>최대 500자</td>
+<td>memo</td>
+</tr>
+<tr>
+<td>in ISO 8601 format</td>
+<td>2026-10-22T09:00:00Z 꼴</td>
+<td>날짜·시각</td>
+</tr>
+<tr>
+<td>If omitted, …</td>
+<td>빼면 …</td>
+<td>If omitted, all items are returned</td>
+</tr>
+<tr>
+<td>Deprecated. Use X instead.</td>
+<td>지원 중단 예정, X 를 쓴다</td>
+<td>옛 매개변수</td>
+</tr>
+<tr>
+<td>path / query / header / body parameter</td>
+<td>값을 넣는 자리</td>
+<td>/invoices/{id} 의 id 는 path</td>
+</tr>
+</tbody></table>
+<p>path parameter 는 주소 안(<code>/invoices/{id}</code>), query parameter 는 물음표 뒤(<code>?limit=20&amp;status=paid</code>), header 는 요청 머리(<code>Authorization</code>), body parameter 는 JSON 본문에 들어간다. &#39;Must be in the future&#39; 처럼 <strong>조건 문장</strong>은 어기면 400 에러가 난다는 뜻이므로 꼭 읽는다.</p>
+<h2>응답·에러·페이지 나누기</h2>
+<p>응답 칸은 <strong>상태 코드 + 돌려주는 객체</strong>로 쓴다. &#39;Returns 201 Created with the invoice object&#39; 는 &#39;성공하면 201 과 함께 청구서 객체를 돌려준다&#39; 다. 에러 칸은 &#39;코드 + if 조건&#39; 꼴이 많다.</p>
+<table>
+<thead>
+<tr>
+<th>코드</th>
+<th>이름</th>
+<th>문서에 흔한 문장</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>200</td>
+<td>OK</td>
+<td>Returns the requested object.</td>
+</tr>
+<tr>
+<td>201</td>
+<td>Created</td>
+<td>Returns the newly created object.</td>
+</tr>
+<tr>
+<td>204</td>
+<td>No Content</td>
+<td>Returns an empty response on success.</td>
+</tr>
+<tr>
+<td>400</td>
+<td>Bad Request</td>
+<td>The request is malformed or a parameter is invalid.</td>
+</tr>
+<tr>
+<td>401</td>
+<td>Unauthorized</td>
+<td>The API key is missing or invalid.</td>
+</tr>
+<tr>
+<td>403</td>
+<td>Forbidden</td>
+<td>The key is valid but lacks permission for this resource.</td>
+</tr>
+<tr>
+<td>404</td>
+<td>Not Found</td>
+<td>The resource does not exist.</td>
+</tr>
+<tr>
+<td>409</td>
+<td>Conflict</td>
+<td>The request conflicts with the current state.</td>
+</tr>
+<tr>
+<td>422</td>
+<td>Unprocessable Entity</td>
+<td>The body is well-formed but fails validation.</td>
+</tr>
+<tr>
+<td>429</td>
+<td>Too Many Requests</td>
+<td>You exceeded the rate limit. Retry after the time in Retry-After.</td>
+</tr>
+<tr>
+<td>500</td>
+<td>Internal Server Error</td>
+<td>Something went wrong on our side.</td>
+</tr>
+</tbody></table>
+<p>목록 API 는 <strong>페이지 나누기(pagination)</strong> 를 문서에 따로 적는다. &#39;Results are paginated. Use the <code>cursor</code> from <code>next_cursor</code> to fetch the next page. <code>has_more</code> is false on the last page.&#39; 는 응답의 next_cursor 값을 다음 요청에 넣고, has_more 가 false 면 마지막 쪽이라는 뜻이다. &#39;Idempotency-Key&#39; 헤더는 같은 요청을 두 번 보내도 한 번만 처리되게 하는 열쇠다(idempotent — vocad 11).</p>
+<h2>함수 레퍼런스 읽기</h2>
+<p>라이브러리 함수 문서는 시그니처 아래에 Parameters · Returns · Throws(Raises) · Since · Example 칸이 붙는다.</p>
+<pre><code class="language-text">parseDuration(text: string, options?: { strict?: boolean }): number
+
+Parses a human-readable duration such as &quot;1h 30m&quot; and returns the total
+number of milliseconds.
+
+Parameters
+  text            The duration to parse.
+  options.strict  If true, throws on unknown units. Defaults to false.
+Returns
+  The duration in milliseconds.
+Throws
+  RangeError if the result is larger than Number.MAX_SAFE_INTEGER.
+Since
+  2.4.0
+</code></pre>
+<p>물음표(<code>options?</code>, <code>strict?</code>)는 선택 인자다. Returns 는 돌려주는 값과 단위(milliseconds), Throws 는 어떤 조건에서 무슨 예외가 나는지, Since 는 그 함수가 처음 생긴 버전이다. &#39;If true, throws on unknown units&#39; 는 strict 를 켜면 모르는 단위(예: &#39;3 weeks&#39;)에서 예외를 던진다는 뜻이고, 기본값 false 면 예외를 던지지 않는다(그때 모르는 단위를 어떻게 다루는지는 이 칸에 없으니 문서의 다른 곳을 확인한다).</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[한 줄 설명의 동사] --&gt; B[required 매개변수]
+  B --&gt; C[Defaults to·조건 문장]
+  C --&gt; D[Returns·상태 코드]
+  D --&gt; E[Errors·Throws의 if 조건]
+</code></pre>
+<h2>API 문서를 쓸 때</h2>
+<p>설명 첫 문장은 <strong>3인칭 현재형 동사</strong>로 시작한다. &#39;Returns …&#39;, &#39;Creates …&#39;, &#39;Deletes …&#39; — 주어(This endpoint)를 빼고 동사부터 쓰는 것이 관례다. 매개변수 설명은 명사구로 짧게, 단위·형식·기본값·범위를 빠뜨리지 않는다.</p>
+<table>
+<thead>
+<tr>
+<th>나쁜 예</th>
+<th>좋은 예</th>
+<th>나아진 점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>&#39;This API is for getting users.&#39;</td>
+<td>&#39;Returns a paginated list of users.&#39;</td>
+<td>동사로 시작하고 페이지 나누기를 밝힘</td>
+</tr>
+<tr>
+<td>&#39;timeout: the timeout.&#39;</td>
+<td>&#39;timeout: Maximum wait time in seconds. Defaults to 30.&#39;</td>
+<td>단위·기본값</td>
+</tr>
+<tr>
+<td>&#39;date: a date&#39;</td>
+<td>&#39;date: Date in ISO 8601 format (YYYY-MM-DD).&#39;</td>
+<td>형식</td>
+</tr>
+<tr>
+<td>&#39;Errors may happen sometimes.&#39;</td>
+<td>&#39;404 if the user does not exist.&#39;</td>
+<td>코드 + 조건</td>
+</tr>
+<tr>
+<td>&#39;Delete user. Be careful!!&#39;</td>
+<td>&#39;Deletes the user permanently. This action cannot be undone.&#39;</td>
+<td>결과와 되돌릴 수 없음을 차분히</td>
+</tr>
+</tbody></table>
+<h2>자주 하는 실수</h2>
+<table>
+<thead>
+<tr>
+<th>잘못 읽기·쓰기</th>
+<th>바른 이해</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>optional 을 &#39;쓰면 좋은&#39; 으로 읽음</td>
+<td>빼도 되는</td>
+<td>빼면 기본값이 쓰인다</td>
+</tr>
+<tr>
+<td>401 과 403 을 같은 뜻으로 읽음</td>
+<td>401 누구인지 모름 · 403 알지만 권한 없음</td>
+<td>인증 ↔ 권한(vocad 09)</td>
+</tr>
+<tr>
+<td>&#39;Returns null if not found&#39; 를 에러가 난다고 읽음</td>
+<td>에러 없이 null 을 돌려준다</td>
+<td>404·throw 와 다르다</td>
+</tr>
+<tr>
+<td>Since 2.4.0 을 &#39;2.4.0 까지&#39; 로 읽음</td>
+<td>2.4.0 부터 있다</td>
+<td>since 는 시작</td>
+</tr>
+<tr>
+<td>&#39;This parameter is necessary to be set.&#39;</td>
+<td>&#39;This parameter is required.&#39;</td>
+<td>required 한 낱말</td>
+</tr>
+<tr>
+<td>&#39;Return the user.&#39; (설명문)</td>
+<td>&#39;Returns the user.&#39;</td>
+<td>설명은 3인칭 현재형</td>
+</tr>
+<tr>
+<td>&#39;Up to 100&#39; 을 &#39;100 초과&#39; 로 읽음</td>
+<td>최대 100(100 포함)</td>
+<td>up to 는 상한</td>
+</tr>
+</tbody></table>

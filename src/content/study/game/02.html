@@ -1,0 +1,102 @@
+<h2>캔버스는 기억하지 않는 도화지다</h2>
+<p>HTML 의 <code>&lt;canvas&gt;</code> 는 자바스크립트로 픽셀을 칠하는 도화지다(기본 API 소개는 web 05). 게임 관점에서 가장 중요한 성질은 캔버스가 <strong>무엇을 그렸는지 기억하지 않는다</strong>는 점이다. <code>fillRect</code> 로 사각형을 그리면 그 자리의 픽셀 색이 바뀔 뿐, &quot;사각형이라는 물체&quot;가 남지 않는다. 그래서 공을 옮기려면 공 객체의 좌표를 바꾸고, 화면을 지운 뒤, 모든 것을 처음부터 다시 그린다. 이런 방식을 <strong>즉시 모드</strong>(immediate mode) 그리기라 한다. 반대로 HTML·SVG 는 요소가 남아 있어 속성만 바꾸면 브라우저가 다시 그려 주는 <strong>유지 모드</strong>(retained mode)다.</p>
+<table>
+<thead>
+<tr>
+<th>비교</th>
+<th>캔버스(즉시 모드)</th>
+<th>DOM·SVG(유지 모드)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>물체</td>
+<td>픽셀만 남는다</td>
+<td>요소가 남는다</td>
+</tr>
+<tr>
+<td>움직이기</td>
+<td>지우고 전부 다시 그린다</td>
+<td>위치 속성만 바꾼다</td>
+</tr>
+<tr>
+<td>클릭 판정</td>
+<td>좌표로 직접 계산</td>
+<td>요소에 이벤트가 붙는다</td>
+</tr>
+<tr>
+<td>물체가 많을 때</td>
+<td>빠르다(수천 개도 가능)</td>
+<td>요소가 많으면 느려진다</td>
+</tr>
+</tbody></table>
+<p>게임 화면처럼 수십~수천 개가 매 프레임 움직이는 화면은 캔버스가 맞고, 점수판·메뉴 버튼처럼 가끔 바뀌는 글자는 캔버스 위에 HTML 을 겹쳐 두는 것이 편하다.</p>
+<h2>좌표계와 기본 그리기</h2>
+<p>캔버스 좌표는 왼쪽 위가 <code>(0, 0)</code> 이고 <strong>x 는 오른쪽, y 는 아래쪽으로 커진다</strong>. 수학 그래프와 y 방향이 반대라서, &quot;위로 점프&quot;는 y 를 줄이는 것이고 중력은 y 를 늘리는 쪽이다.</p>
+<pre><code class="language-ts">const canvas = document.querySelector(&#39;canvas&#39;)!;
+const ctx = canvas.getContext(&#39;2d&#39;)!;
+
+ctx.fillStyle = &#39;#222&#39;;
+ctx.fillRect(0, 0, canvas.width, canvas.height);  // 배경
+
+ctx.fillStyle = &#39;#e44&#39;;
+ctx.fillRect(40, 300, 80, 12);                     // 패들: x, y, 너비, 높이
+
+ctx.beginPath();
+ctx.arc(200, 150, 8, 0, Math.PI * 2);              // 공: 중심 x, y, 반지름, 시작·끝 각도(라디안)
+ctx.fill();
+
+ctx.font = &#39;16px sans-serif&#39;;
+ctx.fillText(`점수 ${score}`, 10, 20);             // 글자는 기준선(baseline) 위치에 그려진다
+</code></pre>
+<p><code>fillRect</code> 의 <code>(x, y)</code> 는 사각형의 <strong>왼쪽 위 모서리</strong>고 <code>arc</code> 의 <code>(x, y)</code> 는 원의 <strong>중심</strong>이다. 공과 벽돌의 충돌을 계산할 때 이 차이를 잊으면 반지름만큼 어긋난다. 또 <code>beginPath</code> 없이 <code>arc</code> 를 이어 부르면 이전 경로까지 한꺼번에 다시 칠해진다. 물체 하나를 그릴 때마다 <code>beginPath</code> 로 새 경로를 시작한다.</p>
+<p><strong>그리는 순서가 곧 앞뒤 순서</strong>다. 나중에 그린 것이 위에 덮인다(화가가 뒤에서부터 칠하는 방식이라 화가 알고리즘이라 부른다). 배경 → 벽돌 → 공 → 점수 순으로 그린다. 위아래로 내려다보는 게임에서 캐릭터끼리 앞뒤를 맞추려면 y 가 작은(화면 위쪽) 것부터 정렬해 그린다.</p>
+<h2>캔버스 크기와 선명함</h2>
+<p>캔버스에는 크기가 두 가지다. <code>width</code>·<code>height</code> <strong>속성</strong>은 그림을 그리는 픽셀 수(내부 해상도)고, CSS 의 <code>width</code>·<code>height</code> 는 화면에 보이는 크기다. 둘이 다르면 브라우저가 늘리거나 줄여 보여 준다. 내부 300×150(기본값)을 CSS 로 600×300 으로 키우면 두 배로 늘린 흐릿한 그림이 된다.</p>
+<p>휴대폰이나 고해상도 노트북은 CSS 1픽셀에 실제 화면 픽셀이 2~3개 들어간다. 이 비율이 <code>devicePixelRatio</code>(DPR)다. 선명하게 그리려면 내부 해상도를 DPR 만큼 키우고, 좌표는 CSS 픽셀로 쓰도록 배율을 건다.</p>
+<pre><code class="language-ts">function resize(cssW: number, cssH: number) {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.width = cssW + &#39;px&#39;;
+  canvas.style.height = cssH + &#39;px&#39;;
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);  // 이후 좌표는 CSS 픽셀 기준
+}
+</code></pre>
+<p>주의할 점은 <code>canvas.width</code> 를 바꾸면 <strong>캔버스가 지워지고 변환·색 설정도 모두 초기화</strong>된다는 것이다. 그래서 크기를 바꾼 뒤 <code>setTransform</code> 을 다시 걸어야 한다. 또 DPR 이 3 인 휴대폰에서 화면 가득 캔버스를 만들면 픽셀 수가 9배가 되어 느려질 수 있다. 성능이 모자라면 DPR 을 2 정도로 제한한다.</p>
+<p>게임 세계를 늘 같은 크기(예: 320×180 논리 좌표)로 설계하고 화면에 맞춰 배율만 바꾸는 방법도 많이 쓴다. 이러면 화면 크기가 달라도 게임 규칙(벽 위치·이동 거리)이 그대로다.</p>
+<h2>픽셀 아트와 이미지 그리기</h2>
+<p>이미지는 <code>drawImage</code> 로 그린다. 이미지가 다 불러와지기 전에 그리면 아무것도 나오지 않으므로, 게임 시작 전에 모든 그림을 미리 불러온다.</p>
+<pre><code class="language-ts">function loadImage(src: string) {
+  return new Promise&lt;HTMLImageElement&gt;((ok, fail) =&gt; {
+    const img = new Image();
+    img.onload = () =&gt; ok(img);
+    img.onerror = fail;
+    img.src = src;
+  });
+}
+const [hero, tiles] = await Promise.all([loadImage(&#39;/hero.png&#39;), loadImage(&#39;/tiles.png&#39;)]);
+</code></pre>
+<p>작은 픽셀 아트(16×16 그림)를 3배로 키워 그리면 브라우저는 기본적으로 부드럽게 섞어(보간) 흐릿하게 만든다. 도트 그림의 각진 맛을 살리려면 <code>ctx.imageSmoothingEnabled = false</code> 로 끄고, 배율은 2배·3배 같은 <strong>정수</strong>로 한다. 2.5배처럼 정수가 아니면 어떤 점은 2칸, 어떤 점은 3칸이 되어 그림이 고르지 않게 깨져 보인다. 좌표도 <code>Math.round</code> 로 정수에 맞춘다. 소수 좌표에 그리면 가장자리가 두 픽셀에 걸쳐 번진다.</p>
+<h2>변환과 상태 저장</h2>
+<p>캔버스에는 <strong>변환</strong>(transform)이 있다. <code>translate</code> 는 원점 이동, <code>rotate</code> 는 회전(라디안), <code>scale</code> 은 배율이다. 회전하는 우주선을 그릴 때, 꼭짓점 좌표를 직접 삼각함수로 돌리는 대신 원점을 우주선 중심으로 옮기고 돌린 다음 <code>(0, 0)</code> 근처에 그린다.</p>
+<pre><code class="language-ts">ctx.save();                     // 지금 변환·색 등을 저장
+ctx.translate(ship.x, ship.y);  // 원점을 우주선 중심으로
+ctx.rotate(ship.angle);         // 그 자리에서 회전
+ctx.drawImage(shipImg, -16, -16, 32, 32);  // 중심이 원점에 오도록
+ctx.restore();                  // 저장한 상태로 되돌림
+</code></pre>
+<p><code>save</code>·<code>restore</code> 를 빠뜨리면 다음 물체도 회전된 채 그려진다. 변환은 쌓이므로(누적) 매 프레임 <code>translate</code> 만 부르고 되돌리지 않으면 그림이 점점 화면 밖으로 밀려난다. <code>save</code> 와 <code>restore</code> 는 짝을 맞춰야 하며, 같은 효과로 프레임 처음에 <code>setTransform(1, 0, 0, 1, 0, 0)</code>(또는 DPR 배율)로 초기화하는 방법도 쓴다. 왼쪽을 보는 캐릭터는 <code>scale(-1, 1)</code> 로 좌우를 뒤집어 그림 한 장으로 두 방향을 그린다.</p>
+<p>반투명은 <code>globalAlpha</code>(0~1)로 준다. 피격 시 깜빡임, 사라지는 글자 효과에 쓴다. 이것도 <code>save</code>·<code>restore</code> 안에서 바꿔야 다른 그림까지 흐려지지 않는다.</p>
+<h2>다시 안 바뀌는 것은 미리 그려 둔다</h2>
+<p>매 프레임 모든 것을 그리는 것이 원칙이지만, 바뀌지 않는 것까지 매번 복잡하게 그릴 필요는 없다. 벽돌 깨기의 격자 배경, 타일 수백 장으로 된 지형처럼 거의 안 바뀌는 그림은 <strong>화면 밖 캔버스</strong>(offscreen canvas)에 한 번 그려 두고, 매 프레임 그 캔버스를 <code>drawImage</code> 한 번으로 붙인다.</p>
+<pre><code class="language-ts">const bg = document.createElement(&#39;canvas&#39;);
+bg.width = 640; bg.height = 360;
+const g = bg.getContext(&#39;2d&#39;)!;
+drawGridOnce(g);              // 한 번만 그림
+
+function render() {
+  ctx.drawImage(bg, 0, 0);    // 매 프레임은 한 번 붙이기
+  drawBall(ctx);
+}
+</code></pre>
+<p>벽돌이 깨질 때만 배경 캔버스의 그 부분을 다시 그리면 된다. 이처럼 자주 바뀌는 층과 거의 안 바뀌는 층을 나누는 것을 <strong>레이어</strong>(layer) 나누기라 한다. 캔버스 두 장을 CSS 로 겹쳐 놓고, 뒤 캔버스는 가끔만 다시 그리는 방법도 같은 생각이다.</p>

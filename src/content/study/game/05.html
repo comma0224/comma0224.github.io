@@ -1,0 +1,104 @@
+<h2>판정과 반응은 다른 일이다</h2>
+<p>충돌 처리는 두 단계로 나뉜다. <strong>판정</strong>(detection)은 &quot;닿았나?&quot;를 묻고, <strong>반응</strong>(response)은 &quot;닿았으면 무엇을 하나?&quot;를 정한다. 공이 벽돌에 닿았는지 아는 것이 판정이고, 벽돌을 없애고 공을 튕기고 점수를 올리는 것이 반응이다. 둘을 나눠 두면 같은 판정 함수를 총알·아이템·적에 두루 쓰고, 반응만 물체마다 다르게 할 수 있다.</p>
+<p>게임 물체는 실제 그림이 복잡해도 판정에는 단순한 모양을 쓴다. 이 단순한 모양을 <strong>충돌 상자</strong>(hitbox)라 한다. 2D 게임에서 가장 많이 쓰는 것은 축에 나란한 사각형과 원이다. 충돌 상자를 그림보다 약간 작게 잡으면 &quot;스치기만 했는데 죽었다&quot;는 억울함이 줄어든다. 슈팅 게임에서 플레이어 판정을 그림 가운데 작은 점으로 두는 것도 같은 이유다.</p>
+<h2>사각형끼리, 원끼리</h2>
+<p><strong>AABB</strong>(axis-aligned bounding box)는 회전하지 않고 x·y 축에 나란한 사각형이다. 두 AABB 는 x 범위도 겹치고 y 범위도 겹칠 때만 닿는다. 반대로 말하면 한쪽이 다른 쪽의 완전히 왼쪽·오른쪽·위·아래에 있으면 안 닿는다.</p>
+<pre><code class="language-ts">type Rect = { x: number; y: number; w: number; h: number };  // x, y 는 왼쪽 위
+
+function overlap(a: Rect, b: Rect) {
+  return a.x &lt; b.x + b.w &amp;&amp; a.x + a.w &gt; b.x &amp;&amp;
+         a.y &lt; b.y + b.h &amp;&amp; a.y + a.h &gt; b.y;
+}
+</code></pre>
+<p><code>&lt;</code> 와 <code>&lt;=</code> 의 차이도 정해 두어야 한다. 위 코드는 변이 딱 맞닿기만 한 경우(오른쪽 끝 = 왼쪽 끝)를 겹치지 않은 것으로 본다. 타일 위에 정확히 서 있는 캐릭터가 옆 타일과 &quot;닿았다&quot;고 판정되지 않게 하려면 이쪽이 낫다.</p>
+<p><strong>원끼리</strong>는 두 중심 사이 거리가 반지름 합보다 작으면 닿는다. 거리를 구하려면 제곱근이 필요하지만, 양쪽을 제곱해 비교하면 <code>Math.sqrt</code> 없이 판정할 수 있다. 물체가 수천 개면 이 차이가 쌓인다.</p>
+<pre><code class="language-ts">function circles(a: Circle, b: Circle) {
+  const dx = a.x - b.x, dy = a.y - b.y;
+  const r = a.r + b.r;
+  return dx * dx + dy * dy &lt; r * r;   // 제곱끼리 비교
+}
+</code></pre>
+<p><strong>원과 사각형</strong>(벽돌 깨기의 공과 벽돌)은 사각형 안에서 원 중심에 가장 가까운 점을 찾아, 그 점과 중심 사이 거리를 반지름과 비교한다. 가장 가까운 점은 원 중심 좌표를 사각형 범위로 자르면(clamp) 나온다.</p>
+<pre><code class="language-ts">const clamp = (v: number, lo: number, hi: number) =&gt; Math.max(lo, Math.min(hi, v));
+function circleRect(c: Circle, r: Rect) {
+  const nx = clamp(c.x, r.x, r.x + r.w);
+  const ny = clamp(c.y, r.y, r.y + r.h);
+  const dx = c.x - nx, dy = c.y - ny;
+  return dx * dx + dy * dy &lt; c.r * c.r;
+}
+</code></pre>
+<p>공을 사각형으로 보고 AABB 로 판정하면 더 간단하지만, 벽돌 모서리 근처에서 실제로는 안 닿았는데 닿은 것으로 판정된다. 공이 작고 빠르면 거의 티가 나지 않으니 단순한 쪽을 택해도 된다. 정확함과 단순함 사이에서 게임에 맞게 고른다.</p>
+<h2>칸 게임은 격자로 판정한다</h2>
+<p>뱀 게임과 떨어지는 블록 게임은 모든 것이 칸 위에 있다. 이런 게임은 좌표 계산 대신 <strong>격자 배열</strong>로 판정하는 것이 쉽고 정확하다.</p>
+<pre><code class="language-ts">// 떨어지는 블록: 이동하기 &quot;전에&quot; 새 자리가 비었는지 확인
+function canPlace(piece: Cell[], ox: number, oy: number) {
+  return piece.every(({ x, y }) =&gt; {
+    const gx = x + ox, gy = y + oy;
+    return gx &gt;= 0 &amp;&amp; gx &lt; COLS &amp;&amp; gy &lt; ROWS &amp;&amp; (gy &lt; 0 || board[gy][gx] === 0);
+  });
+}
+if (canPlace(cur.cells, cur.x, cur.y + 1)) cur.y++;
+else lockPiece();   // 더 못 내려가면 고정
+</code></pre>
+<p>핵심은 <strong>움직이기 전에 확인</strong>하는 것이다. 먼저 움직이고 겹치면 되돌리는 방식도 되지만, 확인 후 이동이 더 단순하다. 회전도 똑같이 &quot;돌린 모양이 들어갈 자리가 있나&quot;를 확인한다. 벽에 붙어 돌릴 수 없을 때 한 칸 옆으로 밀어서 다시 확인해 보는 것을 <strong>벽 차기</strong>(wall kick)라 한다.</p>
+<p>뱀은 머리가 갈 칸이 벽 밖이거나 몸통이 있는 칸이면 죽는다. 이때 흔한 실수가 있다. 이번 칸 이동에서 <strong>꼬리는 한 칸 앞으로 빠지므로</strong>, 머리가 지금 꼬리 자리로 들어가는 것은 사실 안전하다(먹이를 먹어 꼬리가 남는 경우만 빼고). 몸통 전체와 비교하면 꼬리를 쫓아 빙글 도는 움직임이 억울하게 죽는다. 몸통 칸 확인은 배열을 다 훑는 대신 칸마다 표시한 격자(또는 <code>Set</code> 에 <code>&quot;x,y&quot;</code> 문자열)로 하면 길이가 길어져도 한 번에 확인된다.</p>
+<h2>뚫고 지나가는 문제</h2>
+<p>판정은 프레임마다 &quot;지금 위치&quot;에서만 한다. 그래서 물체가 한 프레임에 이동하는 거리가 벽 두께보다 크면, 이전 프레임엔 벽 앞, 이번 프레임엔 벽 뒤에 있어 한 번도 겹치지 않는다. 이것을 <strong>터널링</strong>(tunneling)이라 한다. 빠른 총알과 얇은 벽, 느린 컴퓨터의 큰 dt 에서 잘 생긴다.</p>
+<table>
+<thead>
+<tr>
+<th>대책</th>
+<th>방법</th>
+<th>비용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>속도 제한</td>
+<td>한 프레임 이동이 가장 얇은 벽보다 작게</td>
+<td>거의 없음, 게임 디자인 제약</td>
+</tr>
+<tr>
+<td>잘게 나눠 이동</td>
+<td>이동을 여러 작은 걸음으로 나눠 걸음마다 판정</td>
+<td>걸음 수만큼 판정 늘어남</td>
+</tr>
+<tr>
+<td>쓸고 지나가기(sweep)</td>
+<td>이전 위치에서 새 위치까지 선분·궤적이 벽과 만나는지 계산</td>
+<td>계산이 복잡함</td>
+</tr>
+<tr>
+<td>고정 시간 간격</td>
+<td>큰 dt 한 번 대신 작은 갱신 여러 번</td>
+<td>01 게임 루프에서 이미 함</td>
+</tr>
+</tbody></table>
+<p>작은 게임이라면 고정 시간 간격에 속도 제한, 그래도 부족한 빠른 물체만 잘게 나눠 이동하면 대부분 충분하다. 예를 들어 이동 거리를 공의 반지름 크기 걸음으로 나눠 걸음마다 판정한다.</p>
+<h2>겹친 것을 풀고 어느 면에 닿았는지 알기</h2>
+<p>플랫포머 캐릭터가 벽에 닿으면 멈춰야 하고, 공은 닿은 면에 따라 vx 또는 vy 를 뒤집어야 한다. 그러려면 <strong>어느 쪽에서</strong> 닿았는지 알아야 한다.</p>
+<p>간단하고 튼튼한 방법은 <strong>축을 나눠 움직이는 것</strong>이다. x 로만 먼저 움직이고 겹치면 x 를 벽 바깥으로 되돌린다(좌우 벽에 닿음). 그다음 y 로만 움직이고 겹치면 y 를 되돌린다(바닥·천장에 닿음). 한 번에 두 축을 움직이면 모서리에서 &quot;옆으로 닿은 건지 위에서 닿은 건지&quot; 헷갈려 벽에 걸리거나 바닥 속으로 빠진다.</p>
+<pre><code class="language-ts">player.x += player.vx * dt;
+for (const w of walls) if (overlap(player, w)) {
+  player.x = player.vx &gt; 0 ? w.x - player.w : w.x + w.w;  // 바깥으로 밀어냄
+  player.vx = 0;
+}
+player.y += player.vy * dt;
+onGround = false;
+for (const w of walls) if (overlap(player, w)) {
+  if (player.vy &gt; 0) { player.y = w.y - player.h; onGround = true; }
+  else player.y = w.y + w.h;
+  player.vy = 0;
+}
+</code></pre>
+<p>이미 겹친 상태에서 어느 면인지 알아야 할 때는 <strong>겹친 깊이</strong>를 본다. x 방향 겹침과 y 방향 겹침 중 <strong>작은 쪽</strong>이 닿은 면이다. 공이 벽돌 옆면에 살짝 들어갔다면 x 겹침이 작으니 vx 를 뒤집는다. 겹침만큼 밀어내는 것도 함께 해야 다음 프레임에 또 판정되지 않는다(04 시간과 물리의 벽에 붙어 떨리는 버그와 같은 원인).</p>
+<p>한 프레임에 벽돌 두 개에 동시에 닿으면 vy 를 두 번 뒤집어 결국 그대로 가는 버그도 흔하다. 한 프레임에 한 번만 뒤집거나, 가장 깊이 겹친 벽돌 하나만 반응하게 한다.</p>
+<h2>많이 겹칠 때: 넓은 판정과 좁은 판정</h2>
+<p>물체 n 개를 모두 서로 비교하면 판정이 n(n−1)/2 번이다. 100개면 4,950번, 1,000개면 약 50만 번이다. 총알이 쏟아지는 게임에서는 감당하기 어렵다.</p>
+<p>그래서 판정을 두 단계로 나눈다. <strong>넓은 판정</strong>(broad phase)은 &quot;닿을 가능성이 있는 짝&quot;만 싸게 골라내고, <strong>좁은 판정</strong>(narrow phase)은 그 짝만 정확히 계산한다. 가장 쉬운 넓은 판정은 <strong>공간 격자</strong>(spatial grid)다. 화면을 64픽셀 칸으로 나누고 물체를 자기가 걸친 칸에 넣은 뒤, 같은 칸(또는 이웃 칸)에 있는 물체끼리만 비교한다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[모든 물체] --&gt; B[공간 격자 칸에 넣기]
+  B --&gt; C[같은 칸 짝만 후보]
+  C --&gt; D[AABB·원 정밀 판정]
+  D --&gt; E[반응: 튕기기·피해·점수]
+</code></pre>
+<p>또 모든 종류끼리 비교할 필요도 없다. 플레이어 총알은 적과만, 적 총알은 플레이어와만 판정하면 된다. 종류별 목록을 따로 두거나 <strong>충돌 층</strong>(layer)·마스크로 &quot;누가 누구와 부딪히나&quot;를 표로 정해 두면 불필요한 비교가 크게 준다.</p>

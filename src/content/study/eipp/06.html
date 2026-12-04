@@ -1,0 +1,253 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 Q-Net 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>보안 요소와 Secure SDLC</h2>
+<p>보안의 3대 요소는 <strong>기밀성</strong>(허가된 사람만 볼 수 있음), <strong>무결성</strong>(허가된 사람만 바꿀 수 있음), <strong>가용성</strong>(필요할 때 쓸 수 있음)이다. 여기에 <strong>인증</strong>(누구인지 확인)과 <strong>부인 방지</strong>(보내 놓고 안 보냈다고 못 하게 함)를 더해 말하기도 한다. 예를 들어 비밀번호를 해시로 저장하는 것은 기밀성, 전자 서명은 무결성과 부인 방지, 서비스 거부 공격 대비는 가용성과 관련된다.</p>
+<p>보안은 다 만든 뒤에 덧붙이기보다 개발 생명주기 전체에 넣는 것이 싸고 확실하다. 이를 <strong>Secure SDLC</strong> 라 한다. 대표 방법론은 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>방법론</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CLASP</td>
+<td>개발 초기 단계에 보안을 강화하려고 만든 활동 중심·역할 기반 프로세스(운영 중인 시스템에도 적용 가능)</td>
+</tr>
+<tr>
+<td>MS-SDL</td>
+<td>마이크로소프트가 만든 보안 개발 생명주기, 단계마다 보안 활동(교육·위협 모델링·보안 테스트·최종 검토)</td>
+</tr>
+<tr>
+<td>Seven Touchpoints</td>
+<td>실무에서 검증된 7가지 모범 사례(코드 검토, 위험 분석, 침투 테스트 등)를 생명주기에 통합</td>
+</tr>
+</tbody></table>
+<h2>시큐어 코딩: 7가지 보안 약점 유형</h2>
+<p>행정안전부 가이드에서 정리한 소프트웨어 보안 약점 7유형은 실기에서 이름을 쓰게 하는 단골이다.</p>
+<table>
+<thead>
+<tr>
+<th>유형</th>
+<th>대표 약점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>입력 데이터 검증 및 표현</td>
+<td>SQL 삽입, XSS, 경로 조작, 운영체제 명령어 삽입, 위험한 파일 업로드, 정수 오버플로, 메모리 버퍼 오버플로</td>
+</tr>
+<tr>
+<td>보안 기능</td>
+<td>적절한 인증 없이 중요 기능 허용, 부적절한 인가, 하드코드된 비밀번호, 취약한 암호 알고리즘 사용</td>
+</tr>
+<tr>
+<td>시간 및 상태</td>
+<td>경쟁 조건(TOCTOU — 검사 시점과 사용 시점이 다름), 종료되지 않는 반복·재귀</td>
+</tr>
+<tr>
+<td>에러 처리</td>
+<td>오류 메시지로 정보 노출, 오류 상황 대응 부재</td>
+</tr>
+<tr>
+<td>코드 오류</td>
+<td>널 포인터 역참조, 자원(파일·연결)을 해제하지 않음, 해제된 자원 사용</td>
+</tr>
+<tr>
+<td>캡슐화</td>
+<td>잘못된 세션으로 정보 노출, 디버그 코드 남김, private 배열을 public 메서드로 그대로 반환</td>
+</tr>
+<tr>
+<td>API 오용</td>
+<td>DNS 조회 결과에 의존한 보안 결정, 취약한 API 사용</td>
+</tr>
+</tbody></table>
+<p>가장 중요한 두 가지를 예로 보자.</p>
+<p><strong>SQL 삽입</strong>은 입력값에 SQL 조각을 넣어 쿼리를 바꾸는 공격이다. 아이디 칸에 <code>&#39; OR &#39;1&#39;=&#39;1</code> 을 넣으면 <code>WHERE id = &#39;&#39; OR &#39;1&#39;=&#39;1&#39;</code> 이 되어 모든 행이 참이 된다. 방어는 <strong>바인딩 변수(PreparedStatement)</strong> 로 값과 SQL 을 분리하는 것이다.</p>
+<pre><code class="language-java">// 위험: 입력을 문자열로 이어 붙임
+String sql = &quot;SELECT * FROM member WHERE id = &#39;&quot; + id + &quot;&#39;&quot;;
+
+// 안전: 자리표시자(?)에 값만 바인딩
+PreparedStatement ps = conn.prepareStatement(&quot;SELECT * FROM member WHERE id = ?&quot;);
+ps.setString(1, id);
+</code></pre>
+<p><strong>XSS(크로스 사이트 스크립팅)</strong> 는 게시글 같은 곳에 악성 스크립트를 넣어 다른 사용자의 브라우저에서 실행되게 하는 공격이다. 서버에 저장되었다가 열람할 때 실행되면 <strong>Stored XSS</strong>, URL 매개변수에 담겨 바로 되돌아오면 <strong>Reflected XSS</strong>, 서버를 거치지 않고 브라우저의 DOM 조작으로 일어나면 <strong>DOM XSS</strong> 다. 방어는 출력할 때 <code>&lt;</code>·<code>&gt;</code> 같은 특수 문자를 <code>&amp;lt;</code>·<code>&amp;gt;</code> 로 바꾸는 <strong>이스케이프</strong>와, 허용한 태그만 남기는 HTML 정화(sanitize), 쿠키의 HttpOnly 설정이다.</p>
+<p><strong>CSRF(사이트 간 요청 위조)</strong> 는 로그인한 사용자가 모르는 사이에 공격자가 꾸민 요청(비밀번호 변경·송금)을 자기 권한으로 보내게 만드는 공격이다. XSS 가 사용자의 브라우저에서 스크립트를 실행시키는 것이라면, CSRF 는 사용자의 인증 정보로 <strong>서버에</strong> 원치 않는 요청을 보내게 하는 것이다. 방어는 CSRF 토큰, SameSite 쿠키, 중요한 동작 전 재인증이다.</p>
+<h2>암호 기술</h2>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>대칭 키(비밀 키)</th>
+<th>비대칭 키(공개 키)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>키</td>
+<td>암호화·복호화에 같은 키</td>
+<td>공개 키와 개인 키 한 쌍</td>
+</tr>
+<tr>
+<td>속도</td>
+<td>빠름</td>
+<td>느림</td>
+</tr>
+<tr>
+<td>n명이 서로 통신할 때 키 수</td>
+<td>n(n−1)/2</td>
+<td>2n</td>
+</tr>
+<tr>
+<td>알고리즘</td>
+<td>DES, 3DES, AES, SEED, ARIA, IDEA, LEA / 스트림 RC4</td>
+<td>RSA, ECC, ElGamal, Diffie-Hellman(키 교환)</td>
+</tr>
+</tbody></table>
+<p>10명이 서로 통신하면 대칭 키는 10×9/2 = <strong>45개</strong>, 비대칭 키는 2×10 = <strong>20개</strong>가 필요하다.</p>
+<ul>
+<li><strong>DES</strong>: 블록 64비트, 키 56비트. 짧은 키 때문에 지금은 쓰지 않는다. 이를 대신해 미국 표준이 된 것이 <strong>AES</strong>(블록 128비트, 키 128·192·256비트)다.</li>
+<li><strong>SEED</strong>: KISA 가 만든 128비트 블록 암호. <strong>ARIA</strong>: 학계·연구소·정부가 함께 만든 국가 표준 블록 암호(경량 환경용 <strong>LEA</strong> 도 있다).</li>
+<li><strong>RSA</strong>: 큰 수를 소인수분해하기 어렵다는 점에 기반. <strong>ECC</strong>: 타원 곡선 위의 이산 대수 문제에 기반해 RSA 보다 짧은 키로 같은 안전성. <strong>ElGamal</strong>: 이산 대수 문제에 기반.</li>
+</ul>
+<p><strong>해시</strong>는 임의 길이 입력을 고정 길이 값으로 바꾸는 일방향 함수다(SHA-256, 옛 MD5 는 충돌이 발견되어 쓰지 않는다). 비밀번호는 복호화할 필요가 없으므로 해시로 저장하되, 같은 비밀번호가 같은 해시가 되지 않도록 사용자마다 다른 임의 값인 <strong>솔트</strong>를 섞고, 해시를 수천 번 반복해 무차별 대입을 느리게 만드는 <strong>키 스트레칭</strong>(bcrypt·PBKDF2·scrypt)을 쓴다.</p>
+<p><strong>인증</strong>은 근거에 따라 나눈다: 지식(비밀번호·PIN), 소유(OTP 기기·스마트폰·인증서), 생체(지문·얼굴), 행위(서명·걸음걸이), 위치(접속 위치). 두 가지 이상을 섞으면 <strong>다중 인증(MFA)</strong> 이다. 한 번 로그인으로 여러 서비스를 쓰게 하는 것은 <strong>SSO</strong>, 비밀번호를 넘기지 않고 다른 서비스에 권한만 위임하는 표준은 <strong>OAuth</strong> 다.</p>
+<p><strong>접근 통제</strong>는 셋이다. <strong>DAC</strong>(임의적)는 소유자가 권한을 정하고(신분 기반), <strong>MAC</strong>(강제적)는 시스템이 보안 등급(비밀 등급과 허가 등급)으로 정하며, <strong>RBAC</strong>(역할 기반)는 역할에 권한을 주고 사용자에게 역할을 준다. 회원·스태프·관리자처럼 역할로 기능을 나누는 사이트는 RBAC 에 가깝다.</p>
+<h2>공격 기법</h2>
+<p><strong>서비스 거부(DoS)</strong> 공격은 가용성을 해친다.</p>
+<table>
+<thead>
+<tr>
+<th>공격</th>
+<th>방법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Ping of Death</td>
+<td>허용 크기를 넘는 ICMP 패킷을 보내 조각 재조립 중 장애 유발</td>
+</tr>
+<tr>
+<td>SYN Flooding</td>
+<td>SYN 만 대량으로 보내고 ACK 를 안 보내 연결 대기열을 가득 채움</td>
+</tr>
+<tr>
+<td>Smurf</td>
+<td>출발지를 피해자로 속인 ICMP 를 브로드캐스트로 보내 응답이 피해자에게 몰리게 함</td>
+</tr>
+<tr>
+<td>Land</td>
+<td>출발지와 목적지 IP 를 같게 만들어 자기 자신에게 응답하게 함</td>
+</tr>
+<tr>
+<td>Teardrop</td>
+<td>조각의 오프셋(Offset) 값을 조작해 재조립 오류 유발</td>
+</tr>
+<tr>
+<td>UDP Flooding</td>
+<td>대량의 UDP 를 보내 ICMP Unreachable 응답으로 자원 소모</td>
+</tr>
+</tbody></table>
+<p>여러 대의 감염 컴퓨터(좀비, 봇넷)로 동시에 공격하면 <strong>DDoS</strong> 이고, 도구로 Trinoo·TFN·Stacheldraht 가 알려져 있다.</p>
+<p>그 밖의 공격 용어:</p>
+<table>
+<thead>
+<tr>
+<th>용어</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>스니핑</td>
+<td>네트워크에 흐르는 패킷을 몰래 엿봄</td>
+</tr>
+<tr>
+<td>스푸핑</td>
+<td>IP·ARP·DNS 정보를 속여 다른 대상인 척함</td>
+</tr>
+<tr>
+<td>세션 하이재킹</td>
+<td>인증된 세션을 가로채 그 사용자인 척함</td>
+</tr>
+<tr>
+<td>피싱·스미싱·파밍</td>
+<td>가짜 사이트·문자로 정보 탈취 / 정상 주소를 입력해도 가짜 사이트로 가게 DNS·hosts 를 바꿈(파밍)</td>
+</tr>
+<tr>
+<td>랜섬웨어</td>
+<td>파일을 암호화하고 풀어 주는 대가로 돈을 요구</td>
+</tr>
+<tr>
+<td>APT</td>
+<td>특정 대상을 정해 오랜 기간 은밀하고 지속적으로 공격</td>
+</tr>
+<tr>
+<td>제로데이 공격</td>
+<td>취약점이 알려지고 패치가 나오기 전에 공격</td>
+</tr>
+<tr>
+<td>사회 공학</td>
+<td>기술이 아니라 사람의 신뢰·실수를 이용해 정보를 얻음</td>
+</tr>
+<tr>
+<td>백도어</td>
+<td>정상 인증을 우회하는 숨은 통로</td>
+</tr>
+<tr>
+<td>루트킷</td>
+<td>관리자 권한을 얻고 흔적을 숨기는 도구 모음</td>
+</tr>
+<tr>
+<td>웜 / 바이러스 / 트로이 목마</td>
+<td>스스로 복제·전파 / 다른 파일에 기생해 감염 / 정상 프로그램으로 위장, 자기 복제 없음</td>
+</tr>
+<tr>
+<td>키로거</td>
+<td>키보드 입력을 몰래 기록</td>
+</tr>
+</tbody></table>
+<p><strong>버퍼 오버플로</strong>는 정해진 크기보다 큰 입력으로 메모리를 덮어써 실행 흐름을 바꾸는 공격이다. 방어로 <strong>스택 가드</strong>(복귀 주소 앞에 카나리 값을 두고 바뀌면 중단), <strong>스택 실드</strong>(복귀 주소를 따로 저장해 비교), <strong>ASLR</strong>(실행할 때마다 메모리 주소를 무작위 배치), <strong>DEP/NX</strong>(데이터 영역에서 코드 실행 금지)가 있다.</p>
+<h2>보안 솔루션</h2>
+<table>
+<thead>
+<tr>
+<th>솔루션</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>방화벽</td>
+<td>정해진 규칙(IP·포트)으로 들어오고 나가는 트래픽 허용·차단</td>
+</tr>
+<tr>
+<td>IDS</td>
+<td>침입을 <strong>탐지</strong>해 알림(오용 탐지 = 알려진 패턴, 이상 탐지 = 평소와 다른 행동)</td>
+</tr>
+<tr>
+<td>IPS</td>
+<td>침입을 탐지하고 실시간으로 <strong>차단</strong></td>
+</tr>
+<tr>
+<td>WAF</td>
+<td>웹 애플리케이션 공격(SQL 삽입·XSS)을 HTTP 수준에서 막는 방화벽</td>
+</tr>
+<tr>
+<td>VPN</td>
+<td>공중망 위에 암호화된 사설 터널</td>
+</tr>
+<tr>
+<td>NAC</td>
+<td>내부망에 접속하는 단말의 보안 상태를 확인해 접근 통제</td>
+</tr>
+<tr>
+<td>DLP</td>
+<td>내부 정보가 밖으로 새는 것을 탐지·차단</td>
+</tr>
+<tr>
+<td>ESM / SIEM</td>
+<td>여러 보안 장비의 로그를 모아 통합 관리·상관 분석</td>
+</tr>
+<tr>
+<td>허니팟</td>
+<td>일부러 취약하게 만든 미끼 시스템으로 공격자를 유인해 관찰</td>
+</tr>
+</tbody></table>
+<p>웹 서비스 앞에 CDN·리버스 프록시를 두어 원래 서버 주소를 감추고 WAF 규칙을 거는 구성은 개인 사이트에서도 흔히 쓴다.</p>

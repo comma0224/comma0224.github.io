@@ -1,0 +1,135 @@
+<h2>시그널이란 무엇인가</h2>
+<p><strong>시그널</strong>은 커널이 프로세스에게 &quot;어떤 일이 일어났다&quot;고 알리는 가장 단순한 통지 수단이다. 번호 하나만 전달되고 데이터는 거의 실리지 않는다. 시그널을 만드는 주체는 셋이다. <strong>하드웨어·커널</strong>이 만드는 것(0 으로 나누면 SIGFPE, 잘못된 주소를 만지면 SIGSEGV, 알람 시간이 되면 SIGALRM), <strong>터미널</strong>이 만드는 것(Ctrl+C 는 SIGINT, Ctrl+Z 는 SIGTSTP, 창을 닫으면 SIGHUP), 그리고 <strong>다른 프로세스</strong>가 <code>kill</code> 명령이나 <code>kill()</code> 시스템 콜로 보내는 것이다.</p>
+<p>시그널은 비동기다. 프로그램이 어떤 줄을 실행하고 있든 상관없이 끼어든다. 그래서 &quot;언제든 끊길 수 있다&quot;는 전제로 다뤄야 하며, 이것이 시그널을 어렵게 만드는 핵심이다.</p>
+<table>
+<thead>
+<tr>
+<th>시그널</th>
+<th>번호</th>
+<th>기본 동작</th>
+<th>언제</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>SIGHUP</td>
+<td>1</td>
+<td>종료</td>
+<td>터미널 끊김. 데몬은 설정 재로드로 재정의</td>
+</tr>
+<tr>
+<td>SIGINT</td>
+<td>2</td>
+<td>종료</td>
+<td>Ctrl+C</td>
+</tr>
+<tr>
+<td>SIGQUIT</td>
+<td>3</td>
+<td>종료 + 코어 덤프</td>
+<td>Ctrl+\</td>
+</tr>
+<tr>
+<td>SIGKILL</td>
+<td>9</td>
+<td>종료</td>
+<td>잡을 수 없음</td>
+</tr>
+<tr>
+<td>SIGSEGV</td>
+<td>11</td>
+<td>종료 + 코어 덤프</td>
+<td>잘못된 메모리 접근</td>
+</tr>
+<tr>
+<td>SIGPIPE</td>
+<td>13</td>
+<td>종료</td>
+<td>읽는 쪽이 없는 파이프·소켓에 쓰기</td>
+</tr>
+<tr>
+<td>SIGALRM</td>
+<td>14</td>
+<td>종료</td>
+<td><code>alarm()</code> 타이머 만료</td>
+</tr>
+<tr>
+<td>SIGTERM</td>
+<td>15</td>
+<td>종료</td>
+<td><code>kill</code> 기본값, systemd 의 stop</td>
+</tr>
+<tr>
+<td>SIGCHLD</td>
+<td>17</td>
+<td>무시</td>
+<td>자식 종료·멈춤</td>
+</tr>
+<tr>
+<td>SIGUSR1 / SIGUSR2</td>
+<td>10 / 12</td>
+<td>종료</td>
+<td>프로그램이 뜻을 정하는 사용자 정의</td>
+</tr>
+</tbody></table>
+<p>기본 동작은 종류별로 <strong>종료</strong>, <strong>종료 + 코어 덤프</strong>, <strong>무시</strong>, <strong>멈춤</strong>(SIGSTOP·SIGTSTP), <strong>계속</strong>(SIGCONT) 다섯 가지다. 번호는 아키텍처마다 조금 다를 수 있으므로 코드에서는 항상 이름 상수를 쓴다.</p>
+<h2>시그널을 받았을 때 프로세스가 할 수 있는 세 가지</h2>
+<p>프로세스는 시그널마다 처리 방식을 고를 수 있다. <strong>기본 동작</strong>(SIG_DFL)을 그대로 두거나, <strong>무시</strong>(SIG_IGN)하거나, <strong>핸들러 함수</strong>를 등록해 그 함수가 실행되게 한다. 단 SIGKILL 과 SIGSTOP 은 어떤 선택도 할 수 없다. 관리자가 반드시 프로세스를 멈추거나 없앨 수 있어야 하기 때문이다.</p>
+<pre><code class="language-c">#include &lt;signal.h&gt;
+
+static volatile sig_atomic_t stop_requested = 0;
+
+static void on_term(int sig) {
+    stop_requested = 1;          // 플래그만 세운다
+}
+
+int main(void) {
+    struct sigaction sa = {0};
+    sa.sa_handler = on_term;
+    sigemptyset(&amp;sa.sa_mask);
+    sa.sa_flags = SA_RESTART;
+    sigaction(SIGTERM, &amp;sa, NULL);
+    sigaction(SIGINT, &amp;sa, NULL);
+
+    while (!stop_requested) {
+        do_work();
+    }
+    cleanup();                   // 정리는 메인 흐름에서
+    return 0;
+}
+</code></pre>
+<p>핸들러 등록에는 옛 <code>signal()</code> 과 새 <code>sigaction()</code> 이 있다. <code>signal()</code> 은 시스템마다 동작이 달라(핸들러가 한 번 실행되면 기본으로 돌아가는 구현도 있다) 이식성이 없다. <code>sigaction()</code> 은 핸들러 실행 중 막을 시그널(<code>sa_mask</code>), 중단된 시스템 콜을 자동 재시작할지(<code>SA_RESTART</code>), 보낸 프로세스 정보를 받을지(<code>SA_SIGINFO</code>) 를 명확히 정할 수 있어 <strong>새 코드는 sigaction 만 쓴다</strong>.</p>
+<h2>핸들러 안에서 할 수 있는 일은 아주 적다</h2>
+<p>핸들러는 프로그램이 <strong>어느 줄을 실행하던 중이든</strong> 끼어들어 실행된다. <code>malloc</code> 이 내부 자료 구조를 고치는 도중에 시그널이 와서 핸들러가 또 <code>malloc</code> 을 부르면 자료 구조가 깨진다. <code>printf</code> 도 내부 버퍼와 락을 쓰므로 같은 문제가 있다. 이런 이유로 핸들러에서 불러도 안전한 함수는 <strong>async-signal-safe</strong> 로 표준에 명시된 것들(<code>write</code>, <code>_exit</code>, <code>kill</code>, <code>sigaction</code> 등 재진입 가능한 시스템 콜)뿐이다. <code>printf</code>, <code>malloc</code>, <code>free</code>, <code>exit</code>, 대부분의 stdio·pthread 함수는 안 된다.</p>
+<p>실무 규칙은 단순하다. <strong>핸들러에서는 플래그만 세우고 즉시 돌아온다.</strong> 실제 처리는 메인 루프가 플래그를 보고 한다. 플래그는 <code>volatile sig_atomic_t</code> 로 선언해야 컴파일러가 &quot;이 변수는 루프 안에서 안 바뀐다&quot;고 최적화해 버리지 않고, 한 번에 읽고 쓰는 크기가 보장된다.</p>
+<p>핸들러가 실행되는 동안 같은 시그널은 자동으로 막힌다(블록). 핸들러가 끝나면 풀리고, 그 사이에 같은 시그널이 <strong>몇 번 왔든 한 번만</strong> 전달된다. 표준 시그널은 <strong>대기열이 없어 겹치면 합쳐진다</strong>. SIGCHLD 핸들러에서 <code>waitpid</code> 를 반복해야 하는 이유(7장)가 이것이다.</p>
+<h2>블록·대기·마스크</h2>
+<p>시그널을 잠시 <strong>막아 두는</strong> 것(block)과 <strong>무시</strong>하는 것(ignore)은 다르다. 무시하면 시그널이 버려지지만, 막으면 <strong>대기</strong>(pending) 상태로 보관되었다가 풀리는 순간 전달된다. 어떤 시그널을 막을지 담은 집합이 <strong>시그널 마스크</strong>이고 <code>sigprocmask()</code> 로 바꾼다.</p>
+<pre><code class="language-c">sigset_t set, old;
+sigemptyset(&amp;set);
+sigaddset(&amp;set, SIGINT);
+sigprocmask(SIG_BLOCK, &amp;set, &amp;old);   // 임계 구역 동안 SIGINT 보류
+update_shared_state();
+sigprocmask(SIG_SETMASK, &amp;old, NULL); // 원래 마스크로 — 보류된 SIGINT 가 이제 전달
+</code></pre>
+<p>마스크를 쓰는 전형적인 상황은 &quot;핸들러가 끼어들면 안 되는 짧은 구간&quot;을 보호할 때와, 메인 루프가 <code>sigsuspend()</code> 로 시그널을 <strong>기다릴</strong> 때다. <code>sigsuspend</code> 는 마스크를 바꾸고 잠드는 동작을 원자적으로 하므로, &quot;플래그 확인 → 잠들기&quot; 사이에 시그널이 와서 영원히 잠드는 경쟁 상태를 피할 수 있다. 멀티스레드 프로그램에서는 아예 모든 스레드에서 시그널을 막고 한 스레드가 <code>sigwait()</code> 로 동기적으로 받는 방식이 가장 다루기 쉽다. 이렇게 하면 핸들러의 제약에서 벗어나 일반 함수를 마음껏 부를 수 있다.</p>
+<pre><code class="language-mermaid">graph LR
+  G[&quot;시그널 발생&quot;] --&gt; B{&quot;마스크에 막혀 있나?&quot;}
+  B -- 예 --&gt; P[&quot;pending 보관&quot;] --&gt; U[&quot;마스크 해제 때 전달&quot;]
+  B -- 아니오 --&gt; D{&quot;처리 방식&quot;}
+  D -- SIG_DFL --&gt; X[&quot;기본 동작: 종료·무시·멈춤&quot;]
+  D -- SIG_IGN --&gt; I[&quot;버림&quot;]
+  D -- 핸들러 --&gt; H[&quot;핸들러 실행 (같은 시그널은 그동안 블록)&quot;]
+</code></pre>
+<h2>시그널 보내기와 받는 쪽의 조건</h2>
+<p><code>kill(pid, sig)</code> 는 프로세스 하나에, <code>pid</code> 가 음수면 프로세스 그룹 전체에 보낸다. 셸에서 <code>kill -- -1234</code> 가 그룹 1234 에 보내는 문법이다. <code>sig</code> 가 0 이면 아무것도 보내지 않고 <strong>보낼 수 있는지(프로세스가 존재하고 권한이 있는지)만 검사</strong>한다. PID 가 살아 있는지 확인하는 관용구다. <code>raise(sig)</code> 는 자기 자신에게, <code>alarm(초)</code> 는 지정한 초 뒤 자신에게 SIGALRM 을 보내도록 예약한다.</p>
+<p>보낼 수 있는 조건은 보내는 쪽의 UID 가 받는 쪽의 UID 와 같거나 root 일 때다. 그래서 일반 사용자는 남의 프로세스를 죽일 수 없다.</p>
+<p>시그널이 와서 블록 중이던 시스템 콜(<code>read</code>, <code>accept</code>, <code>sleep</code> 등)이 끊기면 그 호출은 <code>-1</code> 과 <code>EINTR</code> 을 돌려준다. <code>SA_RESTART</code> 를 켜면 대부분의 호출을 커널이 자동으로 다시 시작해 주지만 <code>sleep</code>·<code>select</code>·<code>poll</code> 처럼 재시작되지 않는 것도 있다. 안전한 코드는 어차피 <code>EINTR</code> 이면 다시 시도한다.</p>
+<h2>실무에서 자주 마주치는 시그널 상황</h2>
+<ul>
+<li><strong>정상 종료</strong>: systemd·docker 는 서비스를 멈출 때 SIGTERM 을 보내고 잠시 기다린 뒤 SIGKILL 을 보낸다. 서버는 SIGTERM 핸들러에서 플래그를 세워 새 요청 수락을 멈추고 진행 중인 요청을 마친 뒤 종료한다(graceful shutdown). 핸들러를 두지 않으면 기본 동작으로 즉시 죽어 처리 중이던 요청이 끊긴다</li>
+<li><strong>SIGPIPE</strong>: 클라이언트가 연결을 끊은 뒤 서버가 소켓에 쓰면 SIGPIPE 가 와서 <strong>서버 전체가 죽는다</strong>. 네트워크 서버는 대부분 <code>signal(SIGPIPE, SIG_IGN)</code> 으로 무시하고 <code>write</code> 의 <code>EPIPE</code> 오류로 처리한다. <code>cmd | head</code> 에서 cmd 가 조용히 끝나는 것도 head 가 종료한 뒤 cmd 가 SIGPIPE 를 받기 때문이다</li>
+<li><strong>SIGHUP 재로드</strong>: nginx·sshd 는 SIGHUP 을 &quot;설정 다시 읽기&quot;로 쓴다. <code>kill -HUP $(cat pidfile)</code></li>
+<li><strong>셸 스크립트의 trap</strong>: <code>trap &#39;rm -f &quot;$tmp&quot;&#39; EXIT</code> 는 스크립트가 어떻게 끝나든(정상·Ctrl+C·SIGTERM) 임시 파일을 지운다. <code>trap &#39;&#39; INT</code> 는 Ctrl+C 를 무시한다</li>
+<li><strong>코어 덤프</strong>: SIGSEGV·SIGABRT 로 죽으면 <code>ulimit -c</code> 가 허용할 때 메모리 이미지를 파일로 남기고, 12장의 gdb 로 죽은 지점을 볼 수 있다</li>
+</ul>
+<p>표준 시그널 외에 번호 32 이상의 <strong>실시간 시그널</strong>(SIGRTMIN~SIGRTMAX)은 대기열이 있어 겹쳐도 합쳐지지 않고 정수 하나를 함께 실을 수 있지만, 일반 응용에서는 쓸 일이 드물다. 시그널로 복잡한 정보를 주고받으려 하지 말고 그런 경우는 9장의 파이프·소켓을 쓴다.</p>

@@ -1,0 +1,123 @@
+<h2>다 해 봐도 되는지 먼저 센다</h2>
+<p>완전 탐색(brute force)은 가능한 모든 경우를 만들어 확인하는 방법이다. 가장 단순하지만 <strong>경우의 수가 허용량 안일 때만</strong> 쓴다. 그래서 먼저 경우의 수를 센다.</p>
+<table>
+<thead>
+<tr>
+<th>고르는 방식</th>
+<th>경우의 수</th>
+<th>예: n = 10, r = 3</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>순서 있게 r 개(순열)</td>
+<td>n! / (n-r)!</td>
+<td>720</td>
+</tr>
+<tr>
+<td>순서 없이 r 개(조합)</td>
+<td>n! / (r!(n-r)!)</td>
+<td>120</td>
+</tr>
+<tr>
+<td>각자 넣거나 빼기(부분집합)</td>
+<td>2^n</td>
+<td>1,024</td>
+</tr>
+<tr>
+<td>각 자리 k 가지(중복 순열)</td>
+<td>k^n</td>
+<td>3^10 = 59,049</td>
+</tr>
+<tr>
+<td>전부 늘어놓기</td>
+<td>n!</td>
+<td>3,628,800</td>
+</tr>
+</tbody></table>
+<p>경우마다 확인에 드는 시간을 곱해 10^7 안팎이면 그대로 간다. 넘으면 가지치기·DP·그리디 같은 다른 방법을 찾는다. 다음 목차들의 많은 풀이가 사실 &quot;완전 탐색을 줄인 것&quot;이므로, 완전 탐색 코드를 먼저 떠올리는 연습은 다른 유형의 출발점이 된다.</p>
+<h2>itertools 와 비트마스크로 경우 만들기</h2>
+<p>경우를 만드는 가장 짧은 방법은 <code>itertools</code> 다(02 목차). 고른 결과를 확인만 하면 될 때 쓴다.</p>
+<pre><code class="language-python">from itertools import combinations
+a = [7, 3, 5, 9]
+best = max(sum(c) for c in combinations(a, 2) if sum(c) &lt;= 13)   # 12 (7+5, 3+9)
+</code></pre>
+<p>부분집합은 <strong>비트마스크</strong>로도 만든다. 0 부터 2^n - 1 까지의 수를 n 자리 이진수로 보고, i 번째 비트가 1 이면 i 번째 원소를 넣는다.</p>
+<pre><code class="language-python">a = [2, 4, 7]
+n = len(a)
+for mask in range(1 &lt;&lt; n):
+    pick = [a[i] for i in range(n) if mask &gt;&gt; i &amp; 1]
+    print(f&#39;{mask:03b}&#39;, pick)    # 000 [] / 001 [2] / 010 [4] / … / 111 [2, 4, 7]
+</code></pre>
+<p><code>1 &lt;&lt; n</code> 은 2^n 이다. 연산자 우선순위에서 <code>&gt;&gt;</code> 가 <code>&amp;</code> 보다 먼저라 <code>mask &gt;&gt; i &amp; 1</code> 은 <code>(mask &gt;&gt; i) &amp; 1</code> 로 읽힌다. 헷갈리면 괄호를 친다.</p>
+<h2>백트래킹의 기본 틀</h2>
+<p>itertools 로 모든 경우를 만들고 나서 거르면, 중간에 이미 안 되는 것이 확실한 경우까지 끝까지 만든다. <strong>백트래킹</strong>은 한 칸씩 고르다가 안 되는 순간 되돌아간다. 틀은 &quot;고르기 → 들어가기 → 되돌리기&quot; 세 줄이다.</p>
+<pre><code class="language-python">def solve(path, used):
+    if len(path) == r:                 # 다 골랐으면 결과 처리
+        res.append(path[:])            # 복사해서 넣는다
+        return
+    for x in range(n):
+        if used[x]:
+            continue
+        used[x] = True; path.append(x)     # 고르기
+        solve(path, used)                   # 들어가기
+        used[x] = False; path.pop()         # 되돌리기
+</code></pre>
+<p><code>res.append(path)</code> 로 복사 없이 넣으면, 나중에 <code>path</code> 가 바뀌어 저장한 결과가 모두 같은 (빈) 리스트가 된다. 되돌리기 줄을 빼먹으면 첫 갈래의 선택이 다음 갈래에 남는다. 이 두 실수가 백트래킹 오답의 대부분이다.</p>
+<p>조합처럼 순서가 없는 경우는 <code>used</code> 대신 <strong>시작 위치</strong>를 넘겨 앞에서 고른 것보다 뒤만 보게 한다(<code>solve(i + 1)</code>). 같은 값이 여러 개인 입력에서 같은 결과를 한 번만 내려면 정렬한 뒤 &quot;같은 깊이에서 직전과 같은 값은 건너뛰기&quot;를 넣는다.</p>
+<h2>가지치기</h2>
+<p>백트래킹의 힘은 <strong>가지치기</strong>(pruning)에 있다. 더 들어가도 답이 될 수 없는 순간을 빨리 알아채면 그 아래 전체를 건너뛴다.</p>
+<pre><code class="language-python">def go(i, total):
+    global cnt
+    if total &gt; target:          # 양수만 있으면 더 더해도 줄지 않는다 → 그만
+        return
+    if i == n:
+        cnt += total == target
+        return
+    go(i + 1, total + a[i])     # 넣기
+    go(i + 1, total)            # 빼기
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>가지치기 종류</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>조건 위반</td>
+<td>합이 이미 목표 초과(값이 모두 양수일 때만), 같은 줄에 퀸</td>
+</tr>
+<tr>
+<td>최선보다 나쁨</td>
+<td>지금 비용이 이미 찾은 최소 이상</td>
+</tr>
+<tr>
+<td>남은 것으로도 불가능</td>
+<td>남은 원소를 다 더해도 목표에 못 미침</td>
+</tr>
+</tbody></table>
+<p>&quot;합이 넘으면 그만&quot;은 <strong>음수가 없을 때만</strong> 맞다. 음수가 섞이면 더하다가 다시 줄 수 있어 이 가지치기가 정답을 잘라 낸다.</p>
+<h2>N-Queen 으로 보는 상태 관리</h2>
+<p>n × n 판에 퀸 n 개를 서로 공격하지 않게 놓는 경우의 수는 대표적인 백트래킹 연습이다. 행마다 하나씩 놓으며, 열·두 대각선이 쓰였는지를 배열로 들고 다닌다.</p>
+<pre><code class="language-python">def place(r):
+    global cnt
+    if r == n:
+        cnt += 1
+        return
+    for c in range(n):
+        if col[c] or d1[r + c] or d2[r - c + n - 1]:
+            continue
+        col[c] = d1[r + c] = d2[r - c + n - 1] = True
+        place(r + 1)
+        col[c] = d1[r + c] = d2[r - c + n - 1] = False
+</code></pre>
+<p>같은 <code>/</code> 대각선은 <code>r + c</code> 가 같고, 같은 <code>\</code> 대각선은 <code>r - c</code> 가 같다. 놓을 수 있는지를 판 전체를 훑어 보는 대신 O(1) 로 확인하는 것이 핵심이다. n = 8 이면 답은 92 다.</p>
+<pre><code class="language-mermaid">flowchart TD
+  S[행 0] --&gt; A[열 0 놓기]
+  S --&gt; B[열 1 놓기]
+  A --&gt; A1[행 1: 열 2 놓기]
+  A --&gt; A2[행 1: 열 0·1 은 공격받음 — 잘라 냄]
+  A1 --&gt; A3[행 2: 놓을 곳 없음 — 되돌아감]
+</code></pre>
+<h2>재귀 깊이와 순서</h2>
+<p>백트래킹의 깊이는 고르는 개수(r 또는 n)라 보통 작아 재귀 한도에 걸리지 않는다. 반면 경우의 수는 빨리 커지므로, 답이 <strong>사전 순 첫 번째</strong>만 필요하면 작은 것부터 고르고 찾는 즉시 멈추는 편이 훨씬 빠르다. 모든 답을 출력해야 하면 출력 크기 자체가 시간의 아래 한도가 된다는 점도 기억해 둔다.</p>

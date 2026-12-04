@@ -1,0 +1,92 @@
+<h2>왜 복잡도를 재는가</h2>
+<p>같은 일을 하는 프로그램이라도 입력이 커질 때 걸리는 시간이 늘어나는 <strong>속도</strong>는 전혀 다를 수 있다. 1,000개를 정렬할 때는 어느 방법이든 눈 깜짝할 사이지만, 1,000만 개가 되면 어떤 방법은 몇 초, 어떤 방법은 몇 시간이 걸린다. 복잡도 분석은 실제 시계로 재지 않고 <strong>입력 크기 n 이 커질 때 연산 횟수가 어떻게 늘어나는지</strong>를 식으로 적는 방법이다.</p>
+<p>실행 시간을 직접 재면 컴퓨터 성능·언어·컴파일러에 따라 값이 달라져 비교하기 어렵다. 연산 횟수의 증가 추세만 보면 환경과 무관하게 알고리즘 자체를 비교할 수 있다.</p>
+<h2>빅오 표기법</h2>
+<p>빅오(Big-O)는 n 이 충분히 클 때 연산 횟수의 <strong>상한</strong>을 가장 빠르게 커지는 항만 남겨 적는다.</p>
+<ul>
+<li>상수 계수는 버린다: 3n 도, 100n 도 O(n)</li>
+<li>낮은 차수 항은 버린다: n² + 5n + 20 은 O(n²)</li>
+<li>로그의 밑은 신경 쓰지 않는다: log₂n 과 log₁₀n 은 상수 배 차이라 모두 O(log n)</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>표기</th>
+<th>이름</th>
+<th>대표 예</th>
+<th>n = 1,000,000 일 때 대략</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>O(1)</td>
+<td>상수</td>
+<td>배열 인덱스 접근, 해시 조회</td>
+<td>1</td>
+</tr>
+<tr>
+<td>O(log n)</td>
+<td>로그</td>
+<td>이분 탐색</td>
+<td>20</td>
+</tr>
+<tr>
+<td>O(n)</td>
+<td>선형</td>
+<td>배열 전체 훑기</td>
+<td>1,000,000</td>
+</tr>
+<tr>
+<td>O(n log n)</td>
+<td>선형 로그</td>
+<td>병합 정렬, 힙 정렬</td>
+<td>20,000,000</td>
+</tr>
+<tr>
+<td>O(n²)</td>
+<td>제곱</td>
+<td>이중 반복문, 버블 정렬</td>
+<td>10¹²</td>
+</tr>
+<tr>
+<td>O(2ⁿ)</td>
+<td>지수</td>
+<td>부분집합 전부 나열</td>
+<td>셀 수 없음</td>
+</tr>
+</tbody></table>
+<p>O(n log n) 과 O(n²) 사이의 간격이 실무에서 가장 자주 마주치는 벽이다. n 이 백만이면 5만 배 차이가 난다.</p>
+<h2>코드에서 복잡도 읽기</h2>
+<p>반복문이 중첩된 깊이와 각 반복의 횟수를 곱하면 된다.</p>
+<pre><code class="language-python">def has_duplicate(items):          # n = len(items)
+    for i in range(len(items)):    # n 번
+        for j in range(i + 1, len(items)):   # 평균 n/2 번
+            if items[i] == items[j]:
+                return True
+    return False                   # 전체 약 n²/2 → O(n²)
+</code></pre>
+<p>같은 문제를 집합(해시)으로 풀면 한 번만 훑으면 된다.</p>
+<pre><code class="language-python">def has_duplicate(items):
+    seen = set()
+    for x in items:                # n 번
+        if x in seen:              # 해시 조회 평균 O(1)
+            return True
+        seen.add(x)
+    return False                   # O(n)
+</code></pre>
+<p>반복 변수가 매번 절반으로 줄어들면 O(log n) 이다. <code>while n &gt; 1: n //= 2</code> 는 n 이 백만이어도 20번만 돈다.</p>
+<h2>최선·평균·최악</h2>
+<p>같은 알고리즘이라도 입력 모양에 따라 횟수가 달라진다. 선형 탐색은 찾는 값이 맨 앞에 있으면 1번(최선), 없으면 n 번(최악)이다. 보통 <strong>최악</strong>을 기준으로 말한다. 서비스가 느려지는 순간은 평균이 아니라 최악의 입력이 들어왔을 때이기 때문이다. 퀵 정렬처럼 최악 O(n²)이지만 평균 O(n log n)이고 최악이 매우 드물어서 실무에서 널리 쓰이는 예외도 있다.</p>
+<h2>공간 복잡도</h2>
+<p>시간뿐 아니라 <strong>추가로 쓰는 메모리</strong>도 같은 방식으로 적는다. 입력 자체는 세지 않고, 알고리즘이 새로 만든 공간만 센다.</p>
+<ul>
+<li>변수 몇 개만 쓰면 O(1) — 두 값을 바꾸는 swap, 반복문의 인덱스</li>
+<li>입력 크기만큼 새 배열을 만들면 O(n) — 위의 <code>seen</code> 집합, 병합 정렬의 임시 배열</li>
+<li>재귀는 호출 깊이만큼 스택이 쌓인다 — 깊이 n 인 재귀는 공간 O(n)</li>
+</ul>
+<p>시간과 공간은 흔히 맞바꾼다. 중복 검사 예에서 집합을 쓰면 시간은 O(n²) → O(n) 으로 줄지만 공간은 O(1) → O(n) 으로 는다.</p>
+<h2>점근 표기 정리</h2>
+<p>빅오 외에도 하한을 적는 Ω(오메가), 상한과 하한이 같을 때 쓰는 Θ(세타)가 있다. 교과서에서는 &quot;정확히 이만큼 자란다&quot;는 뜻으로 Θ 를 쓰지만, 실무 대화에서는 Θ 의 의미로 O 를 느슨하게 쓰는 경우가 대부분이다.</p>
+<pre><code class="language-mermaid">graph LR
+  A[&quot;O(1)&quot;] --&gt; B[&quot;O(log n)&quot;] --&gt; C[&quot;O(n)&quot;] --&gt; D[&quot;O(n log n)&quot;] --&gt; E[&quot;O(n²)&quot;] --&gt; F[&quot;O(2ⁿ)&quot;]
+</code></pre>
+<p>왼쪽일수록 입력이 커져도 느려지지 않는다. 알고리즘을 고를 때 먼저 묻는 것은 &quot;n 이 얼마나 커질 수 있는가&quot;이고, 그 답에 따라 허용되는 복잡도가 정해진다. n 이 10⁶ 이면 O(n log n) 까지, 10⁴ 이면 O(n²) 도 괜찮고, 20 정도면 O(2ⁿ) 도 된다.</p>

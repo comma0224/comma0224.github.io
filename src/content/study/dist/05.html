@@ -1,0 +1,127 @@
+<h2>일관성 모델이란</h2>
+<p>복제된 데이터를 읽을 때 &quot;어떤 값이 보여도 되는가&quot;를 정한 약속이 <strong>일관성 모델(consistency model)</strong> 이다. 사본이 하나뿐이면 고민이 없다 — 마지막에 쓴 값이 보인다. 사본이 여럿이고 복제에 시간이 걸리면 사본마다 다른 값을 가질 수 있고, 시스템은 그중 무엇을 보여 줄지 <strong>보장 수준</strong>을 정해야 한다.</p>
+<p>보장이 강할수록 프로그래머는 편하지만(한 대짜리처럼 생각하면 됨) 시스템은 느리고 장애에 약해진다. 보장이 약할수록 빠르고 가용성이 높지만 프로그래머가 이상한 읽기를 직접 다뤄야 한다. 일관성 모델은 이 스펙트럼 위의 한 점을 고르는 일이다.</p>
+<pre><code class="language-mermaid">graph LR
+  A[선형성&lt;br/&gt;가장 강함] --&gt; B[순차 일관성] --&gt; C[인과적 일관성] --&gt; D[최종적 일관성&lt;br/&gt;가장 약함]
+</code></pre>
+<p>주의할 점: 데이터베이스의 ACID 에서 말하는 C(일관성 — 제약 조건 만족)와 분산 시스템의 일관성(사본 간 일치)은 <strong>다른 개념</strong>이다. 이 과목에서는 후자만 다룬다.</p>
+<h2>선형성</h2>
+<p><strong>선형성(linearizability)</strong> 은 가장 강한 모델이다. 사본이 여러 개여도 <strong>마치 데이터가 딱 하나만 있는 것처럼</strong> 보여야 한다. 구체적으로</p>
+<ul>
+<li>어떤 쓰기가 끝나면(클라이언트가 성공 응답을 받으면) 그 뒤에 시작하는 <strong>모든</strong> 읽기는 그 값 또는 더 새 값을 본다</li>
+<li>한 번 새 값을 읽은 클라이언트가 있으면 그 이후 다른 클라이언트도 옛 값을 볼 수 없다 — 시간이 거꾸로 가지 않는다</li>
+</ul>
+<p>즉 각 연산이 시작과 끝 사이 어느 한 순간에 <strong>원자적으로 일어난 것처럼</strong> 전체 순서를 매길 수 있어야 한다. 실시간 순서를 존중한다는 점이 핵심이다.</p>
+<p>선형성이 꼭 필요한 곳은 <strong>하나만 있어야 하는 것</strong>을 정할 때다.</p>
+<ul>
+<li>분산 락·리더 선출: 두 노드가 동시에 &quot;내가 락을 쥐었다&quot;고 믿으면 안 된다</li>
+<li>유일성 제약: 같은 사용자 이름을 두 사람이 동시에 가져가면 안 된다</li>
+<li>계좌 잔액 같은 &quot;지금 값&quot;을 읽고 그에 따라 결정하는 CAS(compare-and-set)</li>
+</ul>
+<p>단일 리더 복제에서 리더에서만 읽으면 선형적일 수 있지만, 팔로워에서 읽거나 장애 조치 중 리더가 둘이면 깨진다. 리더 없는 쿼럼(w+r&gt;n)도 엄밀히는 선형적이지 않다 — 쓰기가 일부 노드에만 도착한 순간 두 읽기가 서로 다른 값을 볼 수 있다. 선형성을 제대로 보장하는 것은 합의 알고리즘(Raft·Paxos)을 쓰는 시스템(etcd·ZooKeeper)이다(ZooKeeper 는 쓰기가 선형적이고, 읽기는 접속한 서버가 바로 답해 조금 늦을 수 있어 최신이 필요하면 <code>sync</code> 를 먼저 부른다).</p>
+<p>비용은 크다. 모든 연산이 사실상 한 지점을 거쳐야 하므로 지역 간 지연이 그대로 응답 시간이 되고, 네트워크가 끊기면 <strong>멈추거나 거부</strong>해야 한다. 그래서 CPU 안의 멀티코어조차 성능을 위해 선형성을 포기한다(메모리 배리어 없이는 코어마다 다른 값을 본다).</p>
+<h2>약한 일관성 모델</h2>
+<p><strong>순차 일관성(sequential consistency)</strong>: 모든 노드가 <strong>같은 순서</strong>로 연산을 본다. 단 그 순서가 실시간과 일치할 필요는 없다. 선형성에서 &quot;실시간&quot; 조건만 뺀 것이다.</p>
+<p><strong>인과적 일관성(causal consistency)</strong>: 인과 관계(happens-before)가 있는 연산만 모두에게 같은 순서로 보이고, 동시 연산은 노드마다 다른 순서로 보여도 된다. &quot;질문보다 답이 먼저 보이는&quot; 일은 막지만, 서로 무관한 두 글의 순서는 사용자마다 다를 수 있다. 네트워크 분단 중에도 동작할 수 있는 모델 중 가장 강한 것으로 알려져 있어 실용적 가치가 크다.</p>
+<p><strong>최종적 일관성(eventual consistency)</strong>: 새 쓰기가 멈추면 <strong>언젠가는</strong> 모든 사본이 같은 값으로 수렴한다. 언제인지, 그 사이 무엇이 보일지는 약속하지 않는다. 사실상 &quot;일관성 없음 + 수렴 보장&quot;이다. 대부분의 비동기 복제·DNS·캐시가 이 모델이다. 복제 지연 장에서 본 read-your-writes·단조 읽기는 최종적 일관성 위에 덧붙이는 <strong>세션 보장</strong>으로, 한 사용자(세션) 안에서만 이상한 읽기를 막는다.</p>
+<table>
+<thead>
+<tr>
+<th>모델</th>
+<th>실시간 순서</th>
+<th>모든 노드 같은 순서</th>
+<th>인과 순서</th>
+<th>분단 중 동작</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>선형성</td>
+<td>지킴</td>
+<td>지킴</td>
+<td>지킴</td>
+<td>불가</td>
+</tr>
+<tr>
+<td>순차</td>
+<td>안 지킴</td>
+<td>지킴</td>
+<td>지킴</td>
+<td>불가</td>
+</tr>
+<tr>
+<td>인과</td>
+<td>안 지킴</td>
+<td>동시 연산은 달라도 됨</td>
+<td>지킴</td>
+<td>가능</td>
+</tr>
+<tr>
+<td>최종</td>
+<td>안 지킴</td>
+<td>안 지킴</td>
+<td>안 지킴</td>
+<td>가능</td>
+</tr>
+</tbody></table>
+<h2>CAP 정리</h2>
+<p>2000년 Brewer 가 제안하고 2002년 증명된 <strong>CAP 정리</strong>는 분산 저장소가 다음 셋을 동시에 만족할 수 없다고 말한다.</p>
+<ul>
+<li><strong>C</strong>onsistency — 여기서는 <strong>선형성</strong>을 뜻한다</li>
+<li><strong>A</strong>vailability — 죽지 않은 모든 노드가 <strong>모든 요청에 (오류 아닌) 응답</strong>한다</li>
+<li><strong>P</strong>artition tolerance — 네트워크 분단이 일어나도 시스템이 계속 동작한다</li>
+</ul>
+<p>흔히 &quot;셋 중 둘을 고른다&quot;고 말하지만 이는 오해다. 네트워크 분단은 <strong>선택이 아니라 현실</strong>이다 — 일어난다. 그러므로 실제 선택은 <strong>분단이 일어났을 때 C 와 A 중 무엇을 포기하느냐</strong>다.</p>
+<ul>
+<li><strong>CP</strong>: 분단되면 소수 쪽(또는 전체)이 요청을 거부하거나 멈춰 일관성을 지킨다 — ZooKeeper·etcd·HBase·단일 리더 DB 가 리더 못 찾으면 쓰기 거부</li>
+<li><strong>AP</strong>: 분단되어도 양쪽 모두 응답하되 사본이 갈라지는 것을 감수한다 — Cassandra·DynamoDB·CouchDB·DNS</li>
+</ul>
+<p>정리의 한계도 알아야 한다. ①분단이 <strong>없을 때</strong>의 지연-일관성 트레이드오프를 말하지 않는다 ②C 를 선형성 하나로, A 를 매우 엄격하게 정의해 현실 시스템을 CP·AP 로 딱 나누기 어렵다(같은 시스템도 설정에 따라 다르고, 어떤 시스템은 둘 다 아니다) ③&quot;CA&quot; 는 분단을 무시하겠다는 뜻이라 분산 시스템에 해당하지 않는다. 그래서 설계 토론에서 &quot;우리는 AP 다&quot; 한 마디로 끝내지 말고 <strong>어떤 연산이 분단 때 어떻게 동작하는가</strong>를 구체적으로 적어야 한다.</p>
+<h2>PACELC</h2>
+<p>CAP 의 빈틈을 메운 확장이 <strong>PACELC</strong> 다. 읽는 법은 &quot;if <strong>P</strong>artition then <strong>A</strong> or <strong>C</strong>, <strong>E</strong>lse <strong>L</strong>atency or <strong>C</strong>onsistency&quot;.</p>
+<ul>
+<li>분단이 <strong>일어났을 때</strong>: 가용성(A) vs 일관성(C) — CAP 와 같다</li>
+<li>분단이 <strong>없을 때(평소)</strong>: 지연(L) vs 일관성(C) — 매 쓰기마다 모든 사본 확인을 기다리면 일관되지만 느리고, 기다리지 않으면 빠르지만 사본이 어긋난다</li>
+</ul>
+<p>평소의 트레이드오프를 드러낸 것이 핵심이다. 대부분의 시간은 분단이 아니라 평소이므로, 사용자가 체감하는 것은 L/C 선택이다.</p>
+<table>
+<thead>
+<tr>
+<th>시스템</th>
+<th>분단 때</th>
+<th>평소</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>DynamoDB·Cassandra(기본)</td>
+<td>A</td>
+<td>L</td>
+</tr>
+<tr>
+<td>MongoDB(기본)</td>
+<td>C</td>
+<td>C (리더 읽기·쓰기)</td>
+</tr>
+<tr>
+<td>완전 동기 복제 RDB</td>
+<td>C</td>
+<td>C</td>
+</tr>
+<tr>
+<td>Spanner</td>
+<td>C</td>
+<td>C (TrueTime 으로 지연을 줄이려 애씀)</td>
+</tr>
+</tbody></table>
+<h2>모델 고르기</h2>
+<p>실무에서는 시스템 전체를 한 모델로 고정하기보다 <strong>연산별로</strong> 고른다.</p>
+<ul>
+<li>계정 잔액 차감·재고 차감·유일 ID 발급 → 선형성(리더 또는 합의)</li>
+<li>글·댓글 목록, 좋아요 수, 알림 → 최종적 일관성 + 세션 보장</li>
+<li>채팅·협업 편집 → 인과적 일관성(답글은 원글 뒤에)</li>
+</ul>
+<pre><code class="language-text">읽기 요청 라우팅 예
+  &quot;방금 내가 쓴 것&quot;      → 리더 (read-your-writes)
+  &quot;결제 전 잔액 확인&quot;    → 리더, 선형성 읽기
+  &quot;피드 목록&quot;            → 가까운 팔로워, 최종적 일관성
+</code></pre>
+<p>Cassandra 처럼 요청마다 일관성 수준(ONE·QUORUM·ALL)을 고르게 하는 시스템도 있고, MongoDB 의 readConcern·writeConcern, DynamoDB 의 ConsistentRead 플래그도 같은 생각이다. 강한 보장은 꼭 필요한 곳에만 쓰고 나머지는 느슨하게 두는 것이 지연·비용·가용성 모두에 이득이다.</p>

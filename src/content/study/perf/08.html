@@ -1,0 +1,117 @@
+<h2>N+1: 쿼리 하나가 N+1개로 불어나는 문제</h2>
+<p>글 목록 20개를 보여 주면서 글마다 작성자 이름을 함께 보여 준다고 하자. 코드는 이렇게 단순하다.</p>
+<pre><code class="language-java">List&lt;Post&gt; posts = postRepository.findTop20ByOrderByIdDesc();   // 쿼리 1번
+for (Post p : posts) {
+    dto.add(new PostRow(p.getTitle(), p.getAuthor().getName())); // 글마다 1번씩 → 20번
+}
+</code></pre>
+<p>JPA 에서 <code>author</code> 가 지연 로딩(LAZY)이면, 목록 쿼리 1번 뒤에 <code>getAuthor().getName()</code> 을 부를 때마다 작성자 조회 쿼리가 하나씩 나간다. 목록이 N개면 쿼리는 1 + N 개다. 이것이 <strong>N+1 문제</strong>다. 쿼리 하나하나는 1ms 로 빠르지만 왕복이 20번, 100번 쌓이면 응답이 느려지고, 그만큼 커넥션도 오래 잡는다.</p>
+<p>N+1 은 개발할 때 잘 드러나지 않는다. 개발 DB 에는 글이 몇 개 없고, 같은 PC 안의 DB 라 왕복이 짧다. 운영에서 목록이 길어지고 DB 가 네트워크 너머에 있으면 비로소 느려진다. 그래서 <strong>쿼리 개수</strong>를 직접 확인하는 습관이 필요하다.</p>
+<ul>
+<li>개발 중 SQL 로그를 켜고 화면 하나를 열 때 쿼리가 몇 개 나가는지 센다.</li>
+<li>Hibernate 통계(<code>hibernate.generate_statistics</code>)로 요청당 쿼리 수를 본다.</li>
+<li>추적 도구(03)의 폭포수에서 같은 짧은 쿼리가 줄줄이 반복되는 모양을 찾는다.</li>
+<li>중요한 목록 API 는 &quot;이 요청은 쿼리 3개 이하&quot; 같은 테스트를 둬서 회귀를 막는다.</li>
+</ul>
+<p>N+1 은 JPA 만의 문제가 아니다. 반복문 안에서 서비스·외부 API 를 하나씩 부르는 코드, 프론트엔드가 목록을 받은 뒤 항목마다 상세 API 를 부르는 코드도 같은 모양이다. 해법도 같다. <strong>한 번에 모아서 가져온다.</strong></p>
+<h2>N+1 고치기</h2>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>동작</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>페치 조인(<code>JOIN FETCH</code>)</td>
+<td>목록과 연관 엔티티를 조인 쿼리 1번으로</td>
+<td>컬렉션(1:N)을 페치 조인하면 행이 불어나고 페이지 나누기가 어긋남</td>
+</tr>
+<tr>
+<td><code>@EntityGraph</code></td>
+<td>어떤 연관을 함께 읽을지 메서드에 표시</td>
+<td>페치 조인과 같은 성질</td>
+</tr>
+<tr>
+<td>배치 페치(batch size)</td>
+<td>지연 로딩을 하나씩이 아니라 <code>IN (?, ?, …)</code> 으로 묶어</td>
+<td>1 + N 이 1 + N/배치크기 로 줄어듦</td>
+</tr>
+<tr>
+<td>DTO 조회</td>
+<td>화면에 필요한 칸만 조인해 바로 DTO 로</td>
+<td>엔티티 변경 감지가 필요 없을 때</td>
+</tr>
+<tr>
+<td>직접 모아 조회</td>
+<td>id 목록을 모아 <code>WHERE id IN (…)</code> 한 번, 맵으로 붙이기</td>
+<td>JdbcTemplate·외부 API 에도 통함</td>
+</tr>
+</tbody></table>
+<pre><code class="language-java">// 페치 조인: 글과 작성자를 한 쿼리로
+@Query(&quot;select p from Post p join fetch p.author order by p.id desc&quot;)
+List&lt;Post&gt; findRecentWithAuthor(Pageable pageable);
+</code></pre>
+<p>application.properties 에서 지연 로딩을 <code>IN</code> 으로 묶어 가져오게 설정한다.</p>
+<pre><code class="language-properties">spring.jpa.properties.hibernate.default_batch_fetch_size=100
+</code></pre>
+<p>배치 페치를 100으로 두면 작성자 1,000명을 읽을 때 쿼리가 1 + 1,000 개에서 1 + 10 개로 준다. 코드를 거의 고치지 않고 효과가 커서 기본값으로 켜 두는 경우가 많다.</p>
+<p>컬렉션 페치 조인은 조심한다. 글 하나에 댓글이 10개면 조인 결과는 글마다 10행이 되어, <code>LIMIT 20</code> 이 &#39;글 20개&#39;가 아니라 &#39;행 20개&#39;가 된다. Hibernate 는 이때 모든 행을 메모리로 가져와 페이지를 나누며 경고를 남긴다. 데이터가 크면 메모리를 크게 쓴다. 컬렉션은 목록 페이지를 먼저 읽고, 그 id 들로 컬렉션을 배치 페치하거나 <code>IN</code> 으로 따로 가져오는 편이 안전하다. 컬렉션 두 개를 한꺼번에 페치 조인하면 곱집합(카테시안 곱)으로 행이 폭발한다.</p>
+<p>연관을 즉시 로딩(EAGER)으로 바꾸는 것은 해법이 아니다. 필요 없는 화면에서도 항상 읽게 되고, 목록 조회에서는 여전히 N+1 이 날 수 있다. 기본은 지연 로딩으로 두고, 화면(쿼리)마다 필요한 것을 명시적으로 함께 읽는다.</p>
+<h2>OSIV 와 숨은 쿼리</h2>
+<p>Spring Boot 는 기본으로 <strong>OSIV</strong>(Open Session In View, <code>spring.jpa.open-in-view</code>)를 켠다. 요청이 끝날 때까지 영속성 컨텍스트와 DB 커넥션을 열어 두어, 컨트롤러나 JSON 변환 중에도 지연 로딩이 동작하게 한다. 편하지만 두 가지 문제가 있다.</p>
+<ul>
+<li>JSON 으로 바꾸는 중에 지연 로딩이 일어나 서비스 코드에 보이지 않는 N+1 이 숨는다.</li>
+<li>요청 처리 내내 커넥션을 잡고 있어, 응답 쓰기·외부 호출이 느리면 그동안 커넥션이 묶인다.</li>
+</ul>
+<p>OSIV 를 끄면(<code>false</code>) 트랜잭션 밖에서 지연 로딩을 하는 곳이 <code>LazyInitializationException</code> 으로 드러난다. 그 자리를 서비스 안에서 필요한 것을 미리 읽도록 고치면 쿼리가 눈에 보이고 커넥션 점유도 짧아진다.</p>
+<h2>커넥션 풀은 왜 있고 왜 모자라나</h2>
+<p>DB 연결 하나를 새로 맺는 데는 TCP 연결·인증·세션 준비로 수 ms 이상이 든다. 요청마다 새로 맺으면 낭비라서, 미리 몇 개를 열어 두고 빌려 쓰고 돌려주는 <strong>커넥션 풀</strong>을 쓴다. Spring Boot 의 기본은 HikariCP 다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  T1[요청 스레드] --&gt;|빌림| P[(커넥션 풀&lt;br/&gt;최대 10개)]
+  T2[요청 스레드] --&gt;|빌림| P
+  T3[요청 스레드 ...] -.-&gt;|비면 기다림&lt;br/&gt;시간 초과면 오류| P
+  P --&gt; D[(DB)]
+</code></pre>
+<p>풀이 모두 빌려 나가면 다음 요청은 <code>connectionTimeout</code> 동안 기다리다가 실패한다. 이것이 <strong>풀 고갈</strong>이다. 증상은 이렇다.</p>
+<ul>
+<li>CPU 는 한가한데 응답이 느리다.</li>
+<li>스레드 덤프에서 요청 스레드들이 <code>HikariPool.getConnection</code> 에서 기다린다(03).</li>
+<li>로그에 &quot;Connection is not available, request timed out&quot; 같은 오류가 보인다.</li>
+<li>Hikari 지표에서 활성(active) 연결이 최대치에 붙어 있고 대기(pending) 스레드가 쌓인다.</li>
+</ul>
+<p>원인은 대개 풀이 작아서가 아니라 <strong>커넥션을 오래 잡아서</strong>다.</p>
+<table>
+<thead>
+<tr>
+<th>커넥션을 오래 잡는 원인</th>
+<th>고치는 방법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>트랜잭션 안에서 외부 API·파일 처리</td>
+<td>외부 호출은 트랜잭션 밖으로, DB 작업만 짧게</td>
+</tr>
+<tr>
+<td>느린 쿼리</td>
+<td>07 의 방법으로 쿼리 자체를 빠르게</td>
+</tr>
+<tr>
+<td>N+1 로 왕복이 많음</td>
+<td>위의 방법으로 쿼리 수 줄이기</td>
+</tr>
+<tr>
+<td>OSIV 로 응답 끝까지 점유</td>
+<td>OSIV 끄기</td>
+</tr>
+<tr>
+<td>돌려주지 않는 연결(누수)</td>
+<td><code>leakDetectionThreshold</code> 로 오래 안 돌아온 연결의 빌린 위치를 로그로</td>
+</tr>
+</tbody></table>
+<h2>풀 크기는 크다고 좋지 않다</h2>
+<p>필요한 연결 수는 리틀의 법칙(10)으로 어림할 수 있다. 초당 요청 200개가 각각 커넥션을 평균 20ms 잡는다면 동시에 필요한 연결은 200 × 0.02 = 4개 정도다. 같은 요청이 커넥션을 200ms 잡으면 40개가 필요하다. 풀을 늘리기 전에 점유 시간을 줄이는 것이 먼저인 이유다.</p>
+<p>풀을 무작정 키우면 문제가 DB 쪽으로 옮겨 간다. DB 도 CPU 코어와 디스크가 한정되어 있어, 동시에 도는 쿼리가 많아지면 서로 CPU·잠금·버퍼를 다투며 각각이 느려진다. 작은 풀에서 잠깐 줄을 서는 편이 큰 풀로 DB 를 붐비게 하는 것보다 전체 처리량이 높은 경우가 많다. 흔히 쓰는 출발점은 &#39;DB 서버 코어 수 × 2 + 디스크 수&#39; 정도이고, 거기서 측정하며 조정한다.</p>
+<p>또 하나 지킬 것은 <strong>합계</strong>다. 앱 인스턴스가 3대이고 각 풀이 최대 30개면 DB 는 90개 연결을 받아야 한다. DB 의 <code>max_connections</code> 를 넘으면 새 연결이 거부되고, 연결마다 DB 메모리도 쓴다. 메모리가 작은 서버라면 연결 수 자체가 메모리 부담이 된다(12).</p>
+<p>가상 스레드처럼 요청 스레드를 아주 많이 만들 수 있는 환경에서는 풀이 사실상 동시 DB 작업 수를 정하는 제한 장치가 된다. 스레드 1만 개가 풀 10개를 기다리는 것은 정상이며, 그 대기 시간이 짧도록 점유 시간을 줄이는 것이 핵심이다.</p>

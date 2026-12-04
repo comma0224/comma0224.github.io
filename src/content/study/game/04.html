@@ -1,0 +1,98 @@
+<h2>위치·속도·가속도</h2>
+<p>게임 속 물체의 움직임은 세 값으로 설명한다. <strong>위치</strong>(어디 있나), <strong>속도</strong>(1초에 위치가 얼마나 바뀌나), <strong>가속도</strong>(1초에 속도가 얼마나 바뀌나). 단위를 맞춰 두면 헷갈리지 않는다. 위치는 픽셀, 속도는 픽셀/초, 가속도는 픽셀/초² 다.</p>
+<p>매 갱신마다 가속도로 속도를 바꾸고, 속도로 위치를 바꾼다. 이렇게 작은 시간 조각씩 앞으로 계산해 나가는 것을 <strong>적분</strong>(integration)이라 하고, 가장 간단한 방법이 오일러(Euler) 방법이다.</p>
+<pre><code class="language-ts">// 준암시적 오일러: 속도를 먼저 바꾸고, 바뀐 속도로 위치를 바꾼다
+vy += GRAVITY * dt;   // GRAVITY 예: 1500 px/s²
+x += vx * dt;
+y += vy * dt;
+</code></pre>
+<p>순서를 바꿔 위치를 먼저 바꾸고 속도를 나중에 바꾸는 방식(명시적 오일러)도 있다. 둘 다 짧은 dt 에서는 비슷하지만, 용수철이나 궤도처럼 되돌아오는 움직임에서 명시적 오일러는 에너지가 조금씩 늘어나 점점 크게 흔들리다 터진다. 속도를 먼저 바꾸는 <strong>준암시적 오일러</strong>(semi-implicit Euler)는 같은 계산량으로 훨씬 안정적이라 게임에서 기본으로 쓴다. 고정 시간 간격(01 게임 루프)과 함께 쓰면 결과도 늘 같다.</p>
+<p>캔버스는 y 가 아래로 커지므로 중력은 <strong>+y 방향</strong>, 점프는 <strong>−y 속도</strong>다. 수학책 그림과 반대인 것을 늘 의식한다(벡터·삼각함수 자체는 math 과목).</p>
+<h2>점프를 만드는 숫자</h2>
+<p>점프는 &quot;위로 처음 속도를 주고 중력이 끌어내리게&quot; 하는 것이다. 처음 속도 <code>v0</code>, 중력 <code>g</code> 일 때 최고 높이는 <code>v0² / (2g)</code>, 최고점까지 걸리는 시간은 <code>v0 / g</code> 다. 그래서 숫자를 거꾸로 정할 수 있다. &quot;높이 96픽셀, 0.35초에 최고점&quot;을 원하면 <code>g = 2h / t²</code>, <code>v0 = 2h / t</code> 로 계산한다.</p>
+<pre><code class="language-ts">const H = 96, T = 0.35;
+const GRAVITY = (2 * H) / (T * T);   // 약 1567 px/s²
+const JUMP_V = (2 * H) / T;          // 약 549 px/s
+
+if (pressed(&#39;jump&#39;) &amp;&amp; onGround) vy = -JUMP_V;
+</code></pre>
+<p>실제 게임이 &quot;손맛이 좋다&quot;고 느껴지는 데는 몇 가지 장치가 더 들어간다.</p>
+<table>
+<thead>
+<tr>
+<th>장치</th>
+<th>하는 일</th>
+<th>없으면</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>가변 점프 높이</td>
+<td>버튼을 일찍 떼면 위로 가는 속도를 줄인다(<code>vy *= 0.5</code>)</td>
+<td>늘 같은 높이라 섬세한 조작이 안 된다</td>
+</tr>
+<tr>
+<td>내려올 때 더 큰 중력</td>
+<td>떨어질 때 중력을 1.5~2배</td>
+<td>둥실 떠 있다 내려오는 느낌</td>
+</tr>
+<tr>
+<td>코요테 타임</td>
+<td>발판 끝을 벗어난 뒤 0.1초 정도는 점프를 허용</td>
+<td>&quot;분명 눌렀는데 안 뛴다&quot;</td>
+</tr>
+<tr>
+<td>점프 버퍼</td>
+<td>땅에 닿기 0.1초 전에 누른 점프를 기억</td>
+<td>착지 직전 입력이 씹힌다</td>
+</tr>
+<tr>
+<td>최대 낙하 속도</td>
+<td><code>vy = Math.min(vy, MAX_FALL)</code></td>
+<td>높이 떨어지면 너무 빨라 바닥을 뚫는다</td>
+</tr>
+</tbody></table>
+<p>코요테 타임과 점프 버퍼는 둘 다 <strong>작은 타이머</strong>다. &quot;땅을 떠난 뒤 흐른 시간&quot;, &quot;점프를 누른 뒤 흐른 시간&quot;을 기록하고, 둘 다 기준 안이면 점프한다.</p>
+<pre><code class="language-ts">coyote = onGround ? 0.1 : coyote - dt;
+jumpBuf = pressed(&#39;jump&#39;) ? 0.1 : jumpBuf - dt;
+if (coyote &gt; 0 &amp;&amp; jumpBuf &gt; 0) {
+  vy = -JUMP_V;
+  coyote = 0; jumpBuf = 0;   // 한 번 썼으면 비운다
+}
+</code></pre>
+<h2>마찰과 감쇠는 시간에 맞춘다</h2>
+<p>미끄러지는 얼음, 서서히 멈추는 공처럼 속도를 줄이는 것을 <strong>감쇠</strong>(damping)라 한다. 흔한 첫 구현은 <code>vx *= 0.9</code> 다. 그런데 이 코드는 <strong>프레임마다</strong> 10% 를 줄이므로, 144Hz 화면에서는 60Hz 보다 두 배 넘게 빨리 멈춘다. dt 를 곱해 이동을 맞춘 것처럼 감쇠도 시간에 맞춰야 한다.</p>
+<pre><code class="language-ts">// 1초에 속도가 원래의 k 배로 남게(예: k = 0.002 면 1초 뒤 0.2%)
+vx *= Math.pow(K_PER_SEC, dt);
+// 같은 뜻: vx *= Math.exp(-DAMP * dt)
+</code></pre>
+<p><code>0.9</code> 를 그대로 쓰고 싶다면 &quot;60Hz 에서 한 프레임에 0.9&quot; 라는 뜻이므로 <code>Math.pow(0.9, dt * 60)</code> 으로 바꾼다. 이렇게 하면 프레임이 몇 번이든 1초 뒤 남는 속도가 같다.</p>
+<p>카메라가 캐릭터를 부드럽게 따라가게 하는 <code>cam += (target - cam) * 0.1</code> 도 같은 함정이 있다. 매 프레임 남은 거리의 10% 씩 가까워지므로 주사율에 따라 따라오는 빠르기가 다르다. <code>cam += (target - cam) * (1 - Math.pow(0.9, dt * 60))</code> 처럼 고친다. 이 식은 &quot;남은 거리를 1초에 일정 비율로 줄인다&quot;는 뜻이라 어떤 화면에서도 같게 보인다.</p>
+<h2>방향과 속력: 대각선과 반사</h2>
+<p>위아래로 내려다보는 게임에서 오른쪽(+1, 0)과 아래(0, +1)를 동시에 누르면 방향 벡터가 (1, 1) 이 되고 길이는 √2 ≈ 1.41 이다. 그대로 속력을 곱하면 <strong>대각선이 41% 빠르다</strong>. 방향 벡터를 길이로 나눠 길이 1 로 만드는 <strong>정규화</strong>(normalize)를 하고 속력을 곱한다.</p>
+<pre><code class="language-ts">let dx = (isDown(&#39;right&#39;) ? 1 : 0) - (isDown(&#39;left&#39;) ? 1 : 0);
+let dy = (isDown(&#39;down&#39;) ? 1 : 0) - (isDown(&#39;up&#39;) ? 1 : 0);
+const len = Math.hypot(dx, dy);
+if (len &gt; 0) { dx /= len; dy /= len; }   // 0 으로 나누지 않게
+x += dx * SPEED * dt;
+y += dy * SPEED * dt;
+</code></pre>
+<p>벽돌 깨기의 공은 벽에 닿으면 튕긴다. 좌우 벽이면 <code>vx = -vx</code>, 천장이면 <code>vy = -vy</code> 처럼 그 벽에 수직인 성분만 뒤집는다. 튕길 때 속도에 0.8 같은 <strong>반발 계수</strong>(restitution)를 곱하면 점점 낮게 튀는 공이 된다. 벽돌 깨기처럼 공의 빠르기가 일정해야 하는 게임은 반대로, 패들에 맞은 위치에 따라 각도를 바꾼 뒤 속력을 다시 일정하게 맞춘다.</p>
+<pre><code class="language-ts">// 패들 가운데서 얼마나 떨어져 맞았나(-1 ~ 1) → 각도
+const hit = (ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2);
+const angle = hit * (Math.PI / 3);         // 최대 60도
+ball.vx = BALL_SPEED * Math.sin(angle);
+ball.vy = -BALL_SPEED * Math.cos(angle);   // 늘 위로
+</code></pre>
+<p>튕긴 뒤 공이 벽 안쪽에 아직 걸쳐 있으면 다음 프레임에 또 뒤집혀 벽에 붙어 떨리는 버그가 생긴다. 뒤집을 때 공을 벽 바깥으로 밀어내거나, &quot;벽 쪽으로 움직이는 중일 때만&quot; 뒤집는다(<code>if (ball.x &lt; r &amp;&amp; ball.vx &lt; 0)</code>).</p>
+<h2>타이머와 시간에 따라 바뀌는 값</h2>
+<p>게임에는 시간이 지나면 일어나는 일이 많다. 무적 시간 1초, 총알 재사용 0.2초, 버프 30초, 블록이 바닥에 닿은 뒤 고정까지 0.5초. 이런 것은 모두 <strong>남은 시간 숫자를 dt 만큼 줄이는</strong> 타이머로 만든다. <code>setTimeout</code> 은 일시 정지·게임 속도와 맞지 않으므로 게임 규칙에는 쓰지 않는다. 게임을 멈추면 게임 시간도 멈춰야 하는데, <code>setTimeout</code> 은 실제 시간으로 흐른다.</p>
+<pre><code class="language-ts">invincible = Math.max(0, invincible - dt);
+const visible = invincible === 0 || Math.floor(invincible * 10) % 2 === 0;  // 깜빡임
+</code></pre>
+<p>값을 시간에 따라 부드럽게 바꾸는 것은 <strong>보간</strong>(lerp, linear interpolation)과 <strong>이징</strong>(easing)이다. <code>lerp(a, b, t) = a + (b - a) * t</code> 에서 t 가 0 에서 1 로 갈 때 a 에서 b 로 간다. t 를 그대로 쓰면 일정한 빠르기, <code>t * t</code> 처럼 바꾸면 천천히 시작해 빨라지는(ease-in) 움직임, <code>1 - (1 - t) ** 2</code> 는 빨리 시작해 부드럽게 멈추는(ease-out) 움직임이다. 점수가 오를 때 숫자가 튀어 오르는 연출, 메뉴가 미끄러져 들어오는 효과에 쓴다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  T[경과 시간 / 전체 시간 = t] --&gt; E[이징 함수 f t]
+  E --&gt; L[lerp 시작값, 끝값, f t]
+  L --&gt; V[이번 프레임 값]
+</code></pre>
+<p>이런 연출은 그리기에만 영향을 주므로 가변 시간으로 계산해도 괜찮지만, 게임 결과에 영향을 주는 값(위치·충돌·점수)은 갱신 단계에서 고정 간격으로 계산하는 것이 안전하다.</p>

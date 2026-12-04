@@ -1,0 +1,203 @@
+<h2>람다와 함수형 인터페이스</h2>
+<p>람다는 <strong>추상 메서드가 하나뿐인 인터페이스</strong>(함수형 인터페이스)의 구현을 짧게 쓰는 문법이다. 함수형 프로그래밍의 생각(순수 함수·불변·고차 함수)은 lang 09 에서 다뤘고, 여기서는 Java 의 도구와 함정을 본다. <code>java.util.function</code> 패키지에 자주 쓰는 모양이 미리 있다.</p>
+<table>
+<thead>
+<tr>
+<th>인터페이스</th>
+<th>모양</th>
+<th>메서드</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Function&lt;T, R&gt;</code></td>
+<td>T → R</td>
+<td><code>apply</code></td>
+<td><code>Post::title</code></td>
+</tr>
+<tr>
+<td><code>Predicate&lt;T&gt;</code></td>
+<td>T → boolean</td>
+<td><code>test</code></td>
+<td><code>p -&gt; p.views() &gt; 100</code></td>
+</tr>
+<tr>
+<td><code>Consumer&lt;T&gt;</code></td>
+<td>T → 없음</td>
+<td><code>accept</code></td>
+<td><code>System.out::println</code></td>
+</tr>
+<tr>
+<td><code>Supplier&lt;T&gt;</code></td>
+<td>없음 → T</td>
+<td><code>get</code></td>
+<td><code>ArrayList::new</code></td>
+</tr>
+<tr>
+<td><code>UnaryOperator&lt;T&gt;</code></td>
+<td>T → T</td>
+<td><code>apply</code></td>
+<td><code>String::trim</code></td>
+</tr>
+<tr>
+<td><code>BiFunction&lt;T, U, R&gt;</code></td>
+<td>(T, U) → R</td>
+<td><code>apply</code></td>
+<td><code>String::repeat</code></td>
+</tr>
+<tr>
+<td><code>Runnable</code></td>
+<td>없음 → 없음</td>
+<td><code>run</code></td>
+<td><code>() -&gt; log.info(&quot;끝&quot;)</code></td>
+</tr>
+</tbody></table>
+<p>기본형 전용 판(<code>IntPredicate</code>·<code>ToIntFunction</code>·<code>IntUnaryOperator</code> 등)은 박싱을 피한다. 직접 만들 때는 <code>@FunctionalInterface</code> 를 붙이면 추상 메서드가 둘이 되는 실수를 컴파일러가 잡는다.</p>
+<p><strong>메서드 참조</strong>는 람다가 메서드 하나를 부르기만 할 때 더 짧게 쓰는 표기다.</p>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>표기</th>
+<th>같은 람다</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>static 메서드</td>
+<td><code>Integer::parseInt</code></td>
+<td><code>s -&gt; Integer.parseInt(s)</code></td>
+</tr>
+<tr>
+<td>특정 객체의 메서드</td>
+<td><code>System.out::println</code></td>
+<td><code>x -&gt; System.out.println(x)</code></td>
+</tr>
+<tr>
+<td>임의 객체의 메서드</td>
+<td><code>String::length</code></td>
+<td><code>s -&gt; s.length()</code></td>
+</tr>
+<tr>
+<td>생성자</td>
+<td><code>ArrayList::new</code></td>
+<td><code>() -&gt; new ArrayList&lt;&gt;()</code></td>
+</tr>
+</tbody></table>
+<p>람다는 바깥 지역 변수를 <strong>사실상 final</strong>(effectively final)일 때만 읽을 수 있다. 한 번 대입한 뒤 바꾸지 않는 변수여야 한다. 람다 안에서 바깥 카운터를 <code>count++</code> 하려 하면 컴파일 오류가 나는데, 이것은 버그를 막는 장치다. 세려면 스트림의 <code>count()</code> 나 <code>sum()</code> 을 쓴다. <code>Function</code> 은 <code>andThen</code>(뒤에 잇기)·<code>compose</code>(앞에 잇기)로, <code>Predicate</code> 는 <code>and</code>·<code>or</code>·<code>negate</code> 로 조합한다.</p>
+<h2>스트림 파이프라인</h2>
+<p>스트림은 <strong>소스 → 중간 연산 여러 개 → 최종 연산 하나</strong>로 이루어진다. 중간 연산(<code>filter</code>·<code>map</code>·<code>sorted</code>…)은 새 스트림을 돌려줄 뿐 아무것도 계산하지 않고, 최종 연산(<code>toList</code>·<code>count</code>·<code>forEach</code>·<code>collect</code>…)을 부르는 순간 원소가 하나씩 파이프라인을 <strong>세로로</strong> 지나간다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  S[&quot;posts.stream()&quot;] --&gt; F[&quot;filter(views ≥ 10)&quot;] --&gt; M[&quot;map(author)&quot;] --&gt; D[&quot;distinct()&quot;] --&gt; T[&quot;toList() 최종&quot;]
+</code></pre>
+<pre><code class="language-java">Stream.of(1, 2, 3, 4, 5)
+      .filter(x -&gt; { System.out.print(&quot;f&quot; + x); return x % 2 == 1; })
+      .map(x -&gt; { System.out.print(&quot;m&quot; + x); return x * 10; })
+      .limit(2)
+      .forEach(x -&gt; System.out.print(&quot;[&quot; + x + &quot;]&quot;));
+// f1m1[10]f2f3m3[30] — 원소마다 끝까지 가고, 두 개를 얻으면 4·5 는 보지도 않는다
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>성질</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>게으름</td>
+<td>최종 연산이 없으면 아무 일도 안 한다</td>
+</tr>
+<tr>
+<td>한 번만</td>
+<td>다 쓴 스트림을 다시 쓰면 <code>IllegalStateException</code></td>
+</tr>
+<tr>
+<td>원본 불변</td>
+<td><code>filter</code> 는 원본 리스트에서 지우지 않는다</td>
+</tr>
+<tr>
+<td>짧게 끊기</td>
+<td><code>limit</code>·<code>findFirst</code>·<code>anyMatch</code> 는 답이 나오면 멈춘다</td>
+</tr>
+</tbody></table>
+<p><code>peek</code> 은 디버깅용이다. <code>count()</code> 처럼 원소를 보지 않고도 답을 아는 최종 연산은 파이프라인을 건너뛸 수 있어서(Java 9부터) <code>peek</code> 안의 출력이 아예 안 찍히기도 한다. 업무 로직을 <code>peek</code>·<code>map</code> 안의 부수 효과에 두지 않는다.</p>
+<h2>자주 쓰는 연산</h2>
+<pre><code class="language-java">record Post(String author, String cat, int views) {}
+
+posts.stream().filter(p -&gt; p.views() &gt;= 10).map(Post::author).distinct().toList();
+posts.stream().sorted(Comparator.comparingInt(Post::views).reversed()).limit(3).toList();  // 조회수 상위 3
+posts.stream().mapToInt(Post::views).sum();                     // IntStream: sum·average·max
+posts.stream().max(Comparator.comparingInt(Post::views));        // Optional&lt;Post&gt;
+List.of(List.of(1, 2), List.of(3)).stream().flatMap(List::stream).toList();   // [1, 2, 3] 펼치기
+posts.stream().anyMatch(p -&gt; p.views() &gt; 1000);                 // 하나라도
+Stream.of(1, 2, 3, 4).reduce(0, Integer::sum);                  // 10
+IntStream.rangeClosed(1, 5);                                     // 1…5
+</code></pre>
+<p><code>IntStream.average()</code> 는 빈 스트림이면 값이 없을 수 있어 <code>OptionalDouble</code> 을 돌려준다. <code>Stream.toList()</code>(Java 16)는 <strong>바꿀 수 없는</strong> 리스트를 돌려주고, <code>Collectors.toList()</code> 는 지금 구현에서 <code>ArrayList</code> 를 돌려주지만 그 성질은 약속되지 않았다. 결과를 고쳐야 하면 <code>Collectors.toCollection(ArrayList::new)</code> 로 받는 것이 확실하다.</p>
+<h2>모으기 — Collectors</h2>
+<table>
+<thead>
+<tr>
+<th>하고 싶은 일</th>
+<th>코드</th>
+<th>결과 예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>분류별 개수</td>
+<td><code>groupingBy(Post::cat, counting())</code></td>
+<td><code>{db=2, java=2}</code></td>
+</tr>
+<tr>
+<td>분류별 합</td>
+<td><code>groupingBy(Post::cat, summingInt(Post::views))</code></td>
+<td><code>{db=25, java=40}</code></td>
+</tr>
+<tr>
+<td>분류별 이름 목록</td>
+<td><code>groupingBy(Post::cat, mapping(Post::author, toList()))</code></td>
+<td><code>{db=[kim, park], …}</code></td>
+</tr>
+<tr>
+<td>둘로 나누기</td>
+<td><code>partitioningBy(p -&gt; p.views() &gt; 15)</code></td>
+<td><code>{false=[…], true=[…]}</code></td>
+</tr>
+<tr>
+<td>키 → 값 맵</td>
+<td><code>toMap(Post::author, Post::views, Integer::sum)</code></td>
+<td>같은 키는 더하기</td>
+</tr>
+<tr>
+<td>글자로 잇기</td>
+<td><code>map(Post::author).collect(joining(&quot;, &quot;, &quot;[&quot;, &quot;]&quot;))</code></td>
+<td><code>[kim, lee]</code></td>
+</tr>
+</tbody></table>
+<p><code>toMap</code> 에 합치는 함수(세 번째 인자)를 주지 않았는데 키가 겹치면 <code>IllegalStateException</code>(Duplicate key)이 난다. 시험 데이터에는 겹치는 키가 없다가 운영에서 터지기 쉬운 곳이다. <code>groupingBy</code> 의 결과 맵 순서는 약속되지 않으므로 정렬이 필요하면 <code>groupingBy(Post::cat, TreeMap::new, counting())</code> 처럼 맵을 만드는 함수를 준다.</p>
+<h2>스트림을 쓰지 않는 편이 나을 때</h2>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>까닭</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>반복 중에 바깥 상태를 바꾼다(<code>forEach(list::add)</code>)</td>
+<td>부수 효과는 읽기 어렵고 병렬이면 값을 잃는다 — <code>toList()</code> 로 모은다</td>
+</tr>
+<tr>
+<td>검사 예외를 던지는 메서드를 부른다</td>
+<td>람다 안에서 감싸야 해 지저분하다 — for 문이 낫다</td>
+</tr>
+<tr>
+<td>중간에 <code>break</code>·<code>return</code> 이 여러 번 필요하다</td>
+<td>흐름이 복잡하면 for 문이 읽기 쉽다</td>
+</tr>
+<tr>
+<td><code>parallel()</code> 로 빠르게 하고 싶다</td>
+<td>작은 데이터·I/O 작업에서는 더 느리고, 공용 풀을 함께 써 다른 작업을 막는다 — 측정 뒤에만</td>
+</tr>
+</tbody></table>
+<p><code>ArrayList</code> 를 <code>parallel().forEach(list::add)</code> 로 채우면 여러 스레드가 동시에 넣어 원소가 사라지거나 예외가 난다. 결과는 실행마다 달라 보장되지 않는다. 스트림은 &#39;무엇을 구할지&#39;가 또렷할 때 가장 읽기 좋고, 그렇지 않을 때 for 문을 쓰는 것은 잘못이 아니다.</p>

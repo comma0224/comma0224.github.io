@@ -1,0 +1,127 @@
+<h2>제네릭이 막아 주는 것</h2>
+<p>제네릭은 &quot;무엇을 담는 상자인지&quot;를 타입으로 적어 <strong>컴파일 때</strong> 잘못 넣는 것을 막는다. 제네릭이 없던 시절에는 <code>List</code> 에 아무것이나 넣고 꺼낼 때 형 변환을 했고, 틀리면 실행 중에 <code>ClassCastException</code> 이 났다. 개념(타입 매개변수·경계)은 lang 10 에서 다뤘고, 여기서는 Java 코드에서 마주치는 모양과 함정을 본다.</p>
+<pre><code class="language-java">List&lt;String&gt; names = new ArrayList&lt;&gt;();   // &lt;&gt; 다이아몬드: 오른쪽 타입은 추론
+names.add(&quot;kim&quot;);
+names.add(1);                              // 컴파일 오류 — 잘못 넣기를 미리 막는다
+String first = names.get(0);               // 형 변환이 필요 없다
+
+static &lt;T&gt; T first(List&lt;T&gt; xs) { return xs.get(0); }      // 제네릭 메서드: &lt;T&gt; 를 반환 타입 앞에
+record Page&lt;T&gt;(List&lt;T&gt; items, int page, long total) {}    // 제네릭 record — API 응답 묶음
+</code></pre>
+<p>타입 인자에는 기본형을 쓸 수 없다. <code>List&lt;int&gt;</code> 는 안 되고 <code>List&lt;Integer&gt;</code> 로 쓰며 박싱 비용이 든다. 많은 숫자를 다룰 때는 <code>int[]</code> 나 <code>IntStream</code> 이 낫다.</p>
+<p><strong>원시 타입</strong>(raw type)은 <code>List</code> 처럼 타입 인자를 빼고 쓴 것이다. 옛 코드와의 호환을 위해 남아 있지만, 컴파일러가 검사를 포기해 <code>unchecked</code> 경고만 내고 잘못 넣은 값은 꺼내는 순간에 터진다. 경고를 무시하지 말고 타입 인자를 채운다.</p>
+<pre><code class="language-java">List raw = new ArrayList&lt;String&gt;();
+raw.add(1);                    // 경고만 — 들어간다
+List&lt;String&gt; typed = raw;      // 경고만
+String s = typed.get(0);       // 실행 중 ClassCastException — 문제가 생긴 곳과 멀리서 터진다
+</code></pre>
+<h2>타입 소거 — 실행 중에는 타입 인자가 없다</h2>
+<p>Java 제네릭은 <strong>타입 소거</strong>(type erasure)로 구현된다. 컴파일러가 타입을 검사한 뒤 바이트코드에서는 <code>T</code> 를 경계(없으면 <code>Object</code>)로 바꾸고 필요한 곳에 형 변환을 끼워 넣는다. 그래서 실행 중에는 <code>List&lt;String&gt;</code> 과 <code>List&lt;Integer&gt;</code> 가 같은 클래스다.</p>
+<table>
+<thead>
+<tr>
+<th>소거 때문에 안 되는 것</th>
+<th>까닭·대신</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>new T()</code>, <code>new T[10]</code></td>
+<td>실행 중에 T 가 무엇인지 모른다 — <code>Class&lt;T&gt;</code> 나 <code>Supplier&lt;T&gt;</code> 를 받는다</td>
+</tr>
+<tr>
+<td><code>x instanceof List&lt;String&gt;</code></td>
+<td>타입 인자를 확인할 수 없다 — <code>instanceof List&lt;?&gt;</code> 만 된다</td>
+</tr>
+<tr>
+<td><code>void f(List&lt;String&gt;)</code> 와 <code>void f(List&lt;Integer&gt;)</code> 를 함께 선언</td>
+<td>소거하면 둘 다 <code>f(List)</code> 라 충돌한다</td>
+</tr>
+<tr>
+<td><code>static T value;</code></td>
+<td>static 은 모든 타입 인자가 공유한다</td>
+</tr>
+<tr>
+<td><code>new ArrayList&lt;String&gt;().getClass() == new ArrayList&lt;Integer&gt;().getClass()</code></td>
+<td><code>true</code> — 같은 클래스</td>
+</tr>
+</tbody></table>
+<p>소거는 JSON 을 읽을 때도 드러난다. <code>objectMapper.readValue(json, List.class)</code> 는 원소 타입을 몰라 원소가 <code>LinkedHashMap</code> 이 된다. 그래서 Jackson 의 <code>new TypeReference&lt;List&lt;Member&gt;&gt;() {}</code>, Spring 의 <code>ParameterizedTypeReference</code> 처럼 <strong>익명 하위 클래스</strong>를 만들어 타입 정보를 클래스 선언에 남기는 기법을 쓴다(클래스 선언의 타입 인자는 지워지지 않는다).</p>
+<h2>불공변과 와일드카드</h2>
+<p><code>Integer</code> 는 <code>Number</code> 의 하위 타입이지만 <code>List&lt;Integer&gt;</code> 는 <code>List&lt;Number&gt;</code> 의 하위 타입이 <strong>아니다</strong>(불공변). 만약 그렇다면 <code>List&lt;Number&gt;</code> 로 받아 <code>Double</code> 을 넣을 수 있어 정수 리스트가 깨지기 때문이다. 반대로 배열은 공변이라 <code>Object[] arr = new String[1]</code> 이 컴파일되고, <code>arr[0] = 1</code> 은 실행 중에 <code>ArrayStoreException</code> 으로 막힌다. 제네릭은 이 문제를 컴파일 때 막는 쪽을 골랐다.</p>
+<p>타입을 유연하게 받으려면 <strong>와일드카드</strong>를 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>모양</th>
+<th>받는 것</th>
+<th>꺼내기</th>
+<th>넣기</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>List&lt;?&gt;</code></td>
+<td>아무 타입 리스트</td>
+<td><code>Object</code> 로</td>
+<td>null 만</td>
+<td>크기 세기·출력</td>
+</tr>
+<tr>
+<td><code>List&lt;? extends Number&gt;</code></td>
+<td>Number 와 그 하위 타입 리스트</td>
+<td><code>Number</code> 로</td>
+<td>안 됨(null 만)</td>
+<td>읽기 전용 입력(생산자)</td>
+</tr>
+<tr>
+<td><code>List&lt;? super Integer&gt;</code></td>
+<td>Integer 와 그 상위 타입 리스트</td>
+<td><code>Object</code> 로만</td>
+<td><code>Integer</code> 됨</td>
+<td>쓰기 대상(소비자)</td>
+</tr>
+</tbody></table>
+<p>외우는 말은 <strong>PECS</strong>(Producer Extends, Consumer Super)다. 값을 꺼내 주는 쪽(생산자)은 <code>extends</code>, 값을 받아 담는 쪽(소비자)은 <code>super</code> 로 받는다. <code>Collections.copy(List&lt;? super T&gt; dest, List&lt;? extends T&gt; src)</code> 가 대표 예다.</p>
+<pre><code class="language-java">static double sum(List&lt;? extends Number&gt; xs) {   // List&lt;Integer&gt;·List&lt;Double&gt; 모두 받는다
+    double s = 0;
+    for (Number n : xs) s += n.doubleValue();
+    return s;
+}
+static void fill(List&lt;? super Integer&gt; out) {     // List&lt;Integer&gt;·List&lt;Number&gt;·List&lt;Object&gt; 모두 받는다
+    out.add(1); out.add(2);
+}
+</code></pre>
+<h2>경계와 제네릭 메서드</h2>
+<p><code>&lt;T extends Comparable&lt;T&gt;&gt;</code> 처럼 타입 매개변수에 <strong>상한 경계</strong>를 주면 T 의 메서드(<code>compareTo</code>)를 부를 수 있다. 표준 라이브러리는 한 걸음 더 나아가 <code>&lt;T extends Comparable&lt;? super T&gt;&gt;</code> 로 쓴다. 상위 클래스가 <code>Comparable</code> 을 구현하고 하위 클래스는 그것을 물려받은 경우도 받기 위해서다. <code>&lt;T extends A &amp; B&gt;</code> 처럼 여러 경계도 가능하다(클래스는 맨 앞에 하나만).</p>
+<p>제네릭 메서드의 타입 인자는 대개 추론되지만, 추론이 안 될 때는 <code>Collections.&lt;String&gt;emptyList()</code> 처럼 직접 적는다.</p>
+<p>오버로딩은 <strong>컴파일 때</strong> 정해진다는 점도 기억할 만하다. 제네릭 메서드 안에서 <code>T</code> 값으로 <code>p(String)</code>·<code>p(Object)</code> 중 하나를 부르면, T 의 경계가 Object 이므로 실제 값이 문자열이어도 <code>p(Object)</code> 가 불린다.</p>
+<h2>가변 인자와 힙 오염</h2>
+<p><code>static &lt;T&gt; List&lt;T&gt; listOf(T... items)</code> 같은 제네릭 가변 인자는 속으로 <code>T[]</code> 배열을 만든다. 제네릭 배열은 소거 때문에 타입 검사가 불완전해, 배열을 밖으로 내보내거나 다른 타입 값을 넣으면 <strong>힙 오염</strong>(heap pollution)이 생겨 멀리서 <code>ClassCastException</code> 이 난다. 배열을 읽기만 하는 안전한 메서드라면 <code>@SafeVarargs</code> 를 붙여 경고를 끈다. 실무에서 자주 쓰는 제네릭 규칙을 정리하면 다음과 같다.</p>
+<table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>까닭</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>원시 타입 쓰지 않기, unchecked 경고 없애기</td>
+<td>검사를 잃고 멀리서 터진다</td>
+</tr>
+<tr>
+<td>입력 매개변수는 PECS 로 넓게 받기</td>
+<td>쓰는 쪽이 편해진다</td>
+</tr>
+<tr>
+<td>반환 타입에는 와일드카드 쓰지 않기</td>
+<td>받는 쪽이 <code>List&lt;? extends X&gt;</code> 를 다루기 불편하다</td>
+</tr>
+<tr>
+<td>배열보다 리스트</td>
+<td>제네릭과 배열은 잘 섞이지 않는다</td>
+</tr>
+<tr>
+<td><code>@SuppressWarnings(&quot;unchecked&quot;)</code> 는 가장 좁은 곳에, 까닭을 주석으로</td>
+<td>진짜 문제를 가리지 않게</td>
+</tr>
+</tbody></table>

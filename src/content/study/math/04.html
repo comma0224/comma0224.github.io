@@ -1,0 +1,211 @@
+<h2>위치 기수법과 진법 변환</h2>
+<p>우리가 쓰는 십진법은 자리마다 10 의 거듭제곱을 곱해 더하는 <strong>위치 기수법</strong>이다. 345 = 3·10² + 4·10¹ + 5·10⁰. 밑(base)을 10 대신 다른 수로 바꾸면 다른 진법이 된다. 컴퓨터는 켜짐·꺼짐 두 상태로 정보를 저장하므로 <strong>이진법</strong>(밑 2)이 기본이고, 이진수를 사람이 읽기 좋게 묶은 <strong>8진법</strong>(밑 8)과 <strong>16진법</strong>(밑 16)을 함께 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>십진</th>
+<th>이진</th>
+<th>8진</th>
+<th>16진</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>0000</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>7</td>
+<td>0111</td>
+<td>7</td>
+<td>7</td>
+</tr>
+<tr>
+<td>8</td>
+<td>1000</td>
+<td>10</td>
+<td>8</td>
+</tr>
+<tr>
+<td>10</td>
+<td>1010</td>
+<td>12</td>
+<td>A</td>
+</tr>
+<tr>
+<td>15</td>
+<td>1111</td>
+<td>17</td>
+<td>F</td>
+</tr>
+<tr>
+<td>16</td>
+<td>10000</td>
+<td>20</td>
+<td>10</td>
+</tr>
+<tr>
+<td>255</td>
+<td>11111111</td>
+<td>377</td>
+<td>FF</td>
+</tr>
+</tbody></table>
+<p>16진법은 0<del>9 다음에 A</del>F 로 10~15 를 적는다. 코드에서는 접두사로 구분한다: <code>0b1010</code>(이진), <code>0o12</code>(8진), <code>0xA</code>(16진).</p>
+<p><strong>다른 진법 → 십진</strong>은 자리값을 곱해 더한다. 1101₂ = 8 + 4 + 0 + 1 = 13. <strong>십진 → 다른 진법</strong>은 밑으로 계속 나누며 나머지를 거꾸로 읽는다. 13 을 2 로 나누면 나머지가 차례로 1, 0, 1, 1 이고 거꾸로 읽어 1101 이다.</p>
+<pre><code class="language-python">def to_base(n, b):
+    digits = &quot;&quot;
+    while n &gt; 0:
+        digits = &quot;0123456789ABCDEF&quot;[n % b] + digits   # 나머지를 앞에 붙인다
+        n //= b
+    return digits or &quot;0&quot;
+
+to_base(255, 2)    # &#39;11111111&#39;
+to_base(255, 16)   # &#39;FF&#39;
+int(&quot;FF&quot;, 16)      # 255 — 파이썬 내장
+</code></pre>
+<p>이진과 16진은 변환이 특별히 쉽다. 16 = 2⁴ 이므로 <strong>이진수 4자리가 16진수 한 자리</strong>에 정확히 대응한다. 1011 0110₂ 는 B6₁₆, 8 = 2³ 이므로 이진수 3자리가 8진수 한 자리다. 긴 비트열을 16진으로 적는 이유가 이것이다 — 색상 코드 <code>#FF8800</code>, 메모리 주소, 해시값이 모두 16진이다.</p>
+<p>n 비트로 나타낼 수 있는 서로 다른 값은 2ⁿ 가지이고, 부호 없는 정수라면 0 부터 2ⁿ − 1 까지다. 8 비트는 0<del>255, 16 비트는 0</del>65535, 32 비트는 약 43 억이다. 반대로 십진수 N 을 이진으로 적는 데 필요한 자릿수는 ⌊log₂N⌋ + 1 이다.</p>
+<h2>음수 표현: 2의 보수</h2>
+<p>컴퓨터는 빼기 회로를 따로 두지 않고 <strong>더하기로 빼기를 처리</strong>하기 위해 2의 보수(two&#39;s complement)를 쓴다. n 비트에서 −x 는 2ⁿ − x 로 나타낸다. 실제 계산은 &quot;비트를 모두 뒤집고 1 을 더한다&quot;로 한다.</p>
+<p>8 비트에서 5 = 0000 0101 이면, 뒤집어 1111 1010, 1 을 더해 1111 1011 이 −5 다. 확인: 5 + (−5) = 0000 0101 + 1111 1011 = 1 0000 0000 이고 9번째 비트(올림)를 버리면 0 이다.</p>
+<table>
+<thead>
+<tr>
+<th>표현</th>
+<th>8비트 범위</th>
+<th>0 의 표현</th>
+<th>문제</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>부호·절댓값</td>
+<td>−127 ~ 127</td>
+<td>두 개(+0, −0)</td>
+<td>덧셈 회로가 복잡</td>
+</tr>
+<tr>
+<td>1의 보수</td>
+<td>−127 ~ 127</td>
+<td>두 개</td>
+<td>끝자리 올림 처리 필요</td>
+</tr>
+<tr>
+<td><strong>2의 보수</strong></td>
+<td><strong>−128 ~ 127</strong></td>
+<td>하나</td>
+<td>없음 — 표준</td>
+</tr>
+</tbody></table>
+<p>2의 보수에서 <strong>맨 왼쪽 비트(MSB)가 1 이면 음수</strong>다. 양수 범위가 음수보다 하나 적은 것(127 vs −128)은 0 이 양수 쪽 한 자리를 차지하기 때문이다. 최대 양수 127 에 1 을 더하면 1000 0000 = −128 이 되는 것이 <strong>오버플로</strong>다. 32 비트 <code>int</code> 의 2147483647 + 1 이 음수가 되는 현상, 게임 점수가 갑자기 마이너스로 바뀌는 버그가 모두 이것이다.</p>
+<p>비트 폭을 늘릴 때는 <strong>부호 확장</strong>을 한다. 8 비트 1111 1011(−5)을 16 비트로 늘리면 앞을 0 이 아니라 부호 비트 1 로 채워 1111 1111 1111 1011 이어야 −5 가 유지된다.</p>
+<h2>비트 연산</h2>
+<table>
+<thead>
+<tr>
+<th>연산</th>
+<th>기호(C·Java·Python)</th>
+<th>규칙</th>
+<th>예 (4비트)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AND</td>
+<td><code>&amp;</code></td>
+<td>둘 다 1 이면 1</td>
+<td>1100 &amp; 1010 = 1000</td>
+</tr>
+<tr>
+<td>OR</td>
+<td><code>|</code></td>
+<td>하나라도 1 이면 1</td>
+<td>1100 | 1010 = 1110</td>
+</tr>
+<tr>
+<td>XOR</td>
+<td><code>^</code></td>
+<td>다르면 1</td>
+<td>1100 ^ 1010 = 0110</td>
+</tr>
+<tr>
+<td>NOT</td>
+<td><code>~</code></td>
+<td>뒤집기</td>
+<td>~1100 = 0011</td>
+</tr>
+<tr>
+<td>왼쪽 시프트</td>
+<td><code>&lt;&lt;</code></td>
+<td>비트를 왼쪽으로, 오른쪽은 0</td>
+<td>0011 &lt;&lt; 1 = 0110</td>
+</tr>
+<tr>
+<td>오른쪽 시프트</td>
+<td><code>&gt;&gt;</code></td>
+<td>비트를 오른쪽으로</td>
+<td>0110 &gt;&gt; 1 = 0011</td>
+</tr>
+</tbody></table>
+<p>왼쪽으로 1 비트 시프트는 <strong>2 를 곱하는 것</strong>, 오른쪽 시프트는 <strong>2 로 나누어 내림</strong>과 같다. <code>x &lt;&lt; 3</code> 은 x × 8 이다. 오른쪽 시프트는 음수에서 두 종류로 갈린다. <strong>산술 시프트</strong>는 부호 비트를 복사해 채우고(−8 &gt;&gt; 1 = −4), <strong>논리 시프트</strong>는 0 으로 채운다(Java 의 <code>&gt;&gt;&gt;</code>). Java 에서 <code>-8 &gt;&gt; 1</code> 은 −4, <code>-8 &gt;&gt;&gt; 1</code> 은 큰 양수가 된다.</p>
+<p>2의 보수와 NOT 의 관계도 알아 두면 좋다. <code>~x</code> 는 비트를 뒤집은 것이고 −x 는 거기에 1 을 더한 것이므로 <strong>~x = −x − 1</strong> 이다. <code>~5</code> 는 −6 이다.</p>
+<pre><code class="language-mermaid">graph LR
+  X[&quot;x = 5 = 0101&quot;] --&gt;|&quot;~ (뒤집기)&quot;| N[&quot;1010 = −6&quot;]
+  N --&gt;|&quot;+1&quot;| M[&quot;1011 = −5&quot;]
+</code></pre>
+<h2>비트 마스크 기법</h2>
+<p>비트 연산은 플래그 집합·권한·상태를 정수 하나에 담을 때 쓴다. i 번째 비트 하나만 1 인 수 <code>1 &lt;&lt; i</code> 를 <strong>마스크</strong>로 삼는다.</p>
+<pre><code class="language-python">READ, WRITE, EXEC = 1 &lt;&lt; 0, 1 &lt;&lt; 1, 1 &lt;&lt; 2   # 001, 010, 100
+
+perm = READ | WRITE      # 켜기: 011
+perm &amp; WRITE != 0        # 검사: WRITE 가 켜져 있는가 → True
+perm &amp;= ~WRITE           # 끄기: AND NOT → 001
+perm ^= EXEC             # 토글: 꺼져 있으면 켜고 켜져 있으면 끈다 → 101
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>하려는 것</th>
+<th>식</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>i 번째 비트 켜기</td>
+<td><code>x | (1 &lt;&lt; i)</code></td>
+</tr>
+<tr>
+<td>i 번째 비트 끄기</td>
+<td><code>x &amp; ~(1 &lt;&lt; i)</code></td>
+</tr>
+<tr>
+<td>i 번째 비트 뒤집기</td>
+<td><code>x ^ (1 &lt;&lt; i)</code></td>
+</tr>
+<tr>
+<td>i 번째 비트 검사</td>
+<td><code>(x &gt;&gt; i) &amp; 1</code></td>
+</tr>
+<tr>
+<td>가장 낮은 1 비트만 남기기</td>
+<td><code>x &amp; -x</code></td>
+</tr>
+<tr>
+<td>가장 낮은 1 비트 끄기</td>
+<td><code>x &amp; (x - 1)</code></td>
+</tr>
+<tr>
+<td>2 의 거듭제곱인지</td>
+<td><code>x &gt; 0 and x &amp; (x - 1) == 0</code></td>
+</tr>
+</tbody></table>
+<p><code>x &amp; (x − 1)</code> 이 가장 낮은 1 비트를 끄는 이유: x − 1 은 가장 낮은 1 비트 자리부터 아래를 모두 뒤집으므로 AND 하면 그 자리 위쪽만 남는다. 2 의 거듭제곱은 1 비트가 하나뿐이라 그 결과가 0 이다. 1 비트의 개수(popcount)를 세는 고전적 방법도 이 식을 0 이 될 때까지 반복하는 것이다.</p>
+<p>XOR 의 성질 <strong>a ^ a = 0, a ^ 0 = a, 교환·결합 법칙</strong>은 여러 트릭의 바탕이다. 배열에서 한 번만 나오는 수를 찾을 때 모두 XOR 하면 짝수 번 나온 수는 서로 지워지고 하나만 남는다. 임시 변수 없이 두 변수를 바꾸는 <code>a ^= b; b ^= a; a ^= b</code> 도 같은 성질이고, 같은 키로 두 번 XOR 하면 원문이 돌아오는 것이 XOR 암호와 패리티 검사의 원리다.</p>
+<h2>부동소수점의 함정</h2>
+<p>정수가 아닌 실수는 IEEE 754 <strong>부동소수점</strong>으로 저장한다. 수를 부호 · 가수(유효숫자) · 지수로 나눠 1.xxx × 2ⁿ 꼴로 두는 <strong>이진 과학적 표기법</strong>이다. 32 비트 <code>float</code> 는 부호 1 + 지수 8 + 가수 23 비트, 64 비트 <code>double</code> 은 1 + 11 + 52 비트다.</p>
+<p>문제는 십진 소수 대부분이 이진으로 <strong>유한하게 표현되지 않는다</strong>는 점이다. 0.1 은 이진으로 0.0001100110011… 로 무한히 반복되어 가장 가까운 값으로 반올림된다. 그래서 <code>0.1 + 0.2 == 0.3</code> 은 거짓이고 결과는 0.30000000000000004 다. 십진에서 1/3 이 0.333… 으로 끝나지 않는 것과 같은 이유다.</p>
+<pre><code class="language-python">0.1 + 0.2 == 0.3                   # False
+abs((0.1 + 0.2) - 0.3) &lt; 1e-9      # True — 오차 범위로 비교
+from decimal import Decimal
+Decimal(&quot;0.1&quot;) + Decimal(&quot;0.2&quot;)    # Decimal(&#39;0.3&#39;) — 돈 계산은 십진 타입
+</code></pre>
+<p>실수 비교는 <code>==</code> 대신 <strong>허용 오차</strong> 안에 드는지 보고, 금액처럼 정확해야 하는 값은 십진 자료형(<code>Decimal</code>, <code>BigDecimal</code>)이나 정수(원 단위·센트 단위)로 다룬다. 또 아주 큰 수와 아주 작은 수를 더하면 작은 수가 사라지므로(가수 자릿수 한계) 여러 수를 더할 때는 작은 것부터 더하는 편이 오차가 적다.</p>

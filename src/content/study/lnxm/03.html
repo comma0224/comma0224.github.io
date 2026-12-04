@@ -1,0 +1,283 @@
+<blockquote>
+<p>실제 시험 문항이 아닌 연습용 문항이다. 출제 기준은 KAIT(한국정보통신진흥협회) 공지로 확인한다(기준 2026년 10월).</p>
+</blockquote>
+<h2>디렉터리 구조(FHS)와 파일 종류</h2>
+<p>리눅스 디렉터리 배치는 FHS(파일 시스템 계층 표준)를 따른다.</p>
+<table>
+<thead>
+<tr>
+<th>디렉터리</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/bin</code>, <code>/sbin</code></td>
+<td>기본 명령, 관리자 명령 (요즘은 <code>/usr/bin</code>·<code>/usr/sbin</code> 링크인 경우가 많다)</td>
+</tr>
+<tr>
+<td><code>/etc</code></td>
+<td>시스템 설정 파일</td>
+</tr>
+<tr>
+<td><code>/home</code></td>
+<td>일반 사용자 홈. root 의 홈은 <code>/root</code></td>
+</tr>
+<tr>
+<td><code>/boot</code></td>
+<td>커널·initramfs·부트 로더 파일</td>
+</tr>
+<tr>
+<td><code>/dev</code></td>
+<td>장치 파일</td>
+</tr>
+<tr>
+<td><code>/proc</code>, <code>/sys</code></td>
+<td>커널·프로세스 정보를 보여 주는 가상 파일 시스템</td>
+</tr>
+<tr>
+<td><code>/var</code></td>
+<td>바뀌는 자료 — 로그(<code>/var/log</code>), 메일·인쇄 스풀, 캐시</td>
+</tr>
+<tr>
+<td><code>/tmp</code></td>
+<td>누구나 쓰는 임시 파일 (sticky 비트)</td>
+</tr>
+<tr>
+<td><code>/usr</code></td>
+<td>프로그램·라이브러리·문서. 직접 컴파일한 것은 <code>/usr/local</code></td>
+</tr>
+<tr>
+<td><code>/lib</code>, <code>/lib64</code></td>
+<td>공유 라이브러리, 커널 모듈(<code>/lib/modules</code>)</td>
+</tr>
+<tr>
+<td><code>/opt</code></td>
+<td>따로 설치한 큰 응용 프로그램</td>
+</tr>
+<tr>
+<td><code>/mnt</code>, <code>/media</code></td>
+<td>임시 마운트 지점, 이동식 매체 자동 마운트</td>
+</tr>
+</tbody></table>
+<p><code>ls -l</code> 의 맨 앞 글자가 파일 종류다.</p>
+<pre><code class="language-text">-rw-r--r--. 1 kim dev 1204 10월 23 09:10 notes.txt
+│└──┬────┘  │  │   │    │
+│   권한   링크 소유자 그룹 크기
+종류
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>글자</th>
+<th>종류</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>-</code></td>
+<td>일반 파일</td>
+</tr>
+<tr>
+<td><code>d</code></td>
+<td>디렉터리</td>
+</tr>
+<tr>
+<td><code>l</code></td>
+<td>심볼릭 링크</td>
+</tr>
+<tr>
+<td><code>b</code></td>
+<td>블록 장치 (디스크 <code>/dev/sda</code>)</td>
+</tr>
+<tr>
+<td><code>c</code></td>
+<td>문자 장치 (터미널 <code>/dev/tty</code>, <code>/dev/null</code>)</td>
+</tr>
+<tr>
+<td><code>s</code></td>
+<td>소켓</td>
+</tr>
+<tr>
+<td><code>p</code></td>
+<td>이름 있는 파이프(FIFO)</td>
+</tr>
+</tbody></table>
+<h2>기본 명령과 링크</h2>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>자주 쓰는 옵션</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ls</code></td>
+<td><code>-l</code> 자세히, <code>-a</code> 숨김(점) 파일까지, <code>-d</code> 디렉터리 자체, <code>-R</code> 하위까지, <code>-i</code> 아이노드 번호, <code>-h</code> 읽기 쉬운 크기, <code>-t</code> 시간순</td>
+</tr>
+<tr>
+<td><code>cp</code></td>
+<td><code>-r</code>(<code>-R</code>) 디렉터리째, <code>-p</code> 권한·소유자·시간 유지, <code>-a</code> 보관 모드(<code>-dpR</code>), <code>-i</code> 덮어쓰기 전에 묻기, <code>-f</code> 강제</td>
+</tr>
+<tr>
+<td><code>mv</code></td>
+<td>이동과 이름 바꾸기, <code>-i</code>, <code>-f</code>, <code>-b</code> 덮어쓸 파일 백업</td>
+</tr>
+<tr>
+<td><code>rm</code></td>
+<td><code>-r</code> 디렉터리째, <code>-f</code> 묻지 않고, <code>-i</code> 하나씩 묻기</td>
+</tr>
+<tr>
+<td><code>mkdir</code></td>
+<td><code>-p</code> 중간 디렉터리까지, <code>-m 700</code> 권한 지정</td>
+</tr>
+<tr>
+<td><code>rmdir</code></td>
+<td>빈 디렉터리만 지운다</td>
+</tr>
+<tr>
+<td><code>touch</code></td>
+<td>빈 파일 만들기 또는 시간 바꾸기, <code>-t 202610230900</code></td>
+</tr>
+<tr>
+<td><code>file</code></td>
+<td>내용을 보고 종류 판별</td>
+</tr>
+<tr>
+<td><code>cat</code>·<code>head</code>·<code>tail</code>·<code>more</code>·<code>less</code></td>
+<td>내용 보기 (<code>head -n 5</code>, <code>tail -f</code> 늘어나는 로그 계속 보기)</td>
+</tr>
+<tr>
+<td><code>wc</code></td>
+<td><code>-l</code> 줄 수, <code>-w</code> 단어 수, <code>-c</code> 바이트 수</td>
+</tr>
+</tbody></table>
+<p><strong>하드 링크</strong>(<code>ln 원본 링크</code>)는 같은 아이노드에 이름을 하나 더 붙인다. 원본을 지워도 내용이 남고, 디렉터리나 다른 파일 시스템에는 만들 수 없다. <strong>심볼릭 링크</strong>(<code>ln -s 원본 링크</code>)는 경로를 담은 작은 파일이라 다른 파일 시스템·디렉터리도 가리킬 수 있지만, 원본을 지우면 깨진다. <code>ls -l</code> 의 둘째 칸이 하드 링크 수이며, 새 디렉터리는 자기 이름과 안의 <code>.</code> 때문에 2 로 시작한다.</p>
+<h2>권한과 chmod·umask</h2>
+<p>권한은 소유자(u)·그룹(g)·기타(o) 세 묶음에 읽기(r=4)·쓰기(w=2)·실행(x=1)을 준다. 디렉터리에서 r 은 목록 보기, w 는 안에 파일 만들기·지우기, x 는 그 안으로 들어가기(<code>cd</code>)·안의 파일 접근이다.</p>
+<pre><code class="language-bash">$ chmod 754 run.sh          # rwxr-xr--
+$ chmod u+x,g-w,o= run.sh   # 기호 방식: 더하기 + 빼기 - 정확히 =
+$ chmod -R 750 project      # 하위까지
+$ chown kim:dev report.txt  # 소유자와 그룹
+$ chown -R kim project      # 하위까지
+$ chgrp dev report.txt      # 그룹만
+</code></pre>
+<p>소유자 변경(<code>chown</code>)은 root 만 할 수 있다. 그룹 변경은 소유자가 자기가 속한 그룹으로는 할 수 있다.</p>
+<p><strong>umask</strong> 는 새로 만드는 파일에서 <strong>뺄</strong> 권한이다. 기본값은 파일 666, 디렉터리 777 이고 umask 비트를 꺼서 정한다. 파일은 처음부터 실행 비트를 주지 않는다.</p>
+<table>
+<thead>
+<tr>
+<th>umask</th>
+<th>새 파일</th>
+<th>새 디렉터리</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>022</td>
+<td>644 (rw-r--r--)</td>
+<td>755</td>
+</tr>
+<tr>
+<td>002</td>
+<td>664</td>
+<td>775</td>
+</tr>
+<tr>
+<td>027</td>
+<td>640</td>
+<td>750</td>
+</tr>
+<tr>
+<td>077</td>
+<td>600</td>
+<td>700</td>
+</tr>
+<tr>
+<td>033</td>
+<td>644</td>
+<td>744</td>
+</tr>
+</tbody></table>
+<p>umask 033 을 &quot;666 − 033 = 633&quot; 처럼 빼면 틀린다. 비트를 끄는 것이므로 원래 없는 x 비트는 그대로 없어 644 가 된다. 현재 값은 <code>umask</code>, 기호로는 <code>umask -S</code>(<code>u=rwx,g=rx,o=rx</code>) 로 본다.</p>
+<h2>특수 권한</h2>
+<table>
+<thead>
+<tr>
+<th>권한</th>
+<th>숫자</th>
+<th>표시</th>
+<th>효과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>SetUID</td>
+<td>4000</td>
+<td>소유자 x 자리 <code>s</code></td>
+<td>실행하는 동안 <strong>파일 소유자</strong> 권한으로 돈다 (<code>/usr/bin/passwd</code>)</td>
+</tr>
+<tr>
+<td>SetGID</td>
+<td>2000</td>
+<td>그룹 x 자리 <code>s</code></td>
+<td>파일: 그룹 권한으로 실행. 디렉터리: 안에 만든 파일이 디렉터리 그룹을 물려받음</td>
+</tr>
+<tr>
+<td>Sticky</td>
+<td>1000</td>
+<td>기타 x 자리 <code>t</code></td>
+<td>디렉터리 안 파일은 <strong>소유자(와 root)만</strong> 지우거나 이름을 바꿀 수 있음 (<code>/tmp</code>)</td>
+</tr>
+</tbody></table>
+<p>x 비트 없이 특수 권한만 있으면 대문자 <code>S</code>·<code>T</code> 로 보인다. 예를 들어 <code>chmod 4644</code> 는 <code>-rwSr--r--</code>, <code>chmod 1776</code> 디렉터리는 <code>drwxrwxrwT</code> 다. SetUID 파일 찾기는 <code>find / -perm -4000</code> 이다.</p>
+<h2>find 로 파일 찾기</h2>
+<pre><code class="language-bash">$ find /home -name &quot;*.log&quot;            # 이름 (글롭은 따옴표로)
+$ find . -iname &quot;readme*&quot;             # 대소문자 무시
+$ find /var -type f -size +100M       # 일반 파일, 100MiB 초과
+$ find . -type d -empty               # 빈 디렉터리
+$ find /tmp -mtime +7                 # 수정한 지 7일 넘은 것
+$ find . -user kim -perm 644          # 소유자 kim, 권한 정확히 644
+$ find / -perm -4000                  # SetUID 비트가 켜진 것 (-: 적힌 비트 모두 포함)
+$ find . -name &quot;*.bak&quot; -exec rm {} \; # 찾은 것마다 명령
+$ find . -name &quot;*.tmp&quot; -delete
+</code></pre>
+<p><code>-mtime +7</code> 은 7일 초과, <code>-mtime -7</code> 은 7일 미만, <code>-mtime 7</code> 은 정확히 7일째다. <code>-size</code> 단위는 <code>c</code>(바이트)·<code>k</code>·<code>M</code>·<code>G</code> 이다. <code>-exec … {} \;</code> 는 찾은 파일마다 실행하고, <code>-ok</code> 는 실행 전에 묻는다. 시간은 <code>-atime</code>(읽음)·<code>-mtime</code>(내용 수정)·<code>-ctime</code>(아이노드 정보 변경)으로 나뉜다.</p>
+<p>이름만 빨리 찾을 때는 미리 만든 색인을 쓰는 <code>locate</code>(색인 갱신 <code>updatedb</code>), 실행 파일 위치는 <code>which</code>, 명령의 실행 파일·매뉴얼 위치는 <code>whereis</code> 로 본다.</p>
+<h2>마운트와 디스크 관리</h2>
+<p>장치를 디렉터리에 붙이는 것이 마운트다.</p>
+<pre><code class="language-bash">$ mount -t ext4 /dev/sdb1 /data   # 붙이기
+$ mount -o remount,ro /data       # 읽기 전용으로 다시 붙이기
+$ mount -t iso9660 -o loop disk.iso /mnt
+$ umount /data                    # 떼기 (쓰는 중이면 busy)
+</code></pre>
+<p>부팅 때 자동으로 붙일 목록은 <strong><code>/etc/fstab</code></strong> 이고 한 줄에 여섯 칸이다.</p>
+<pre><code class="language-text">UUID=3f1c…  /data  ext4  defaults  0  2
+장치         마운트 지점  종류  옵션    dump  fsck 순서
+</code></pre>
+<p>다섯째 칸은 dump 백업 여부(0 안 함), 여섯째 칸은 부팅 때 fsck 검사 순서(루트 1, 나머지 2, 0 은 검사 안 함)다. <code>defaults</code> 는 rw·suid·dev·exec·auto·nouser·async 묶음이다. <code>noauto</code> 는 부팅 때 붙이지 않고, <code>user</code> 는 일반 사용자도 마운트하게 한다. 현재 마운트 목록은 <code>mount</code>, <code>/proc/mounts</code>, <code>findmnt</code> 로 본다. 장치의 UUID 와 종류는 <code>blkid</code> 로 확인한다.</p>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>mkfs -t ext4 /dev/sdb1</code> (<code>mkfs.ext4</code>)</td>
+<td>파일 시스템 만들기</td>
+</tr>
+<tr>
+<td><code>fsck /dev/sdb1</code> (<code>e2fsck</code>)</td>
+<td>검사·복구 (마운트 해제 상태에서)</td>
+</tr>
+<tr>
+<td><code>tune2fs</code></td>
+<td>ext 파일 시스템 설정 변경 (<code>-j</code> ext2 에 저널 추가, <code>-c</code> 검사 주기)</td>
+</tr>
+<tr>
+<td><code>df -h</code></td>
+<td>파일 시스템별 사용량, <code>-i</code> 아이노드 사용량, <code>-T</code> 종류</td>
+</tr>
+<tr>
+<td><code>du -sh 디렉터리</code></td>
+<td>디렉터리가 차지한 용량 합계</td>
+</tr>
+</tbody></table>
+<p><strong>디스크 쿼터</strong>는 사용자·그룹마다 쓸 수 있는 용량을 제한한다. fstab 옵션에 <code>usrquota</code>·<code>grpquota</code> 를 넣고 다시 마운트 → <code>quotacheck</code> 로 쿼터 파일 생성 → <code>quotaon</code> 으로 켜기 → <code>edquota 사용자</code> 로 한도 편집 → <code>repquota</code> 로 전체 보고, <code>quota</code> 로 내 사용량을 본다. 한도에는 넘어도 유예 기간 동안 경고만 하는 <strong>소프트 리밋</strong>과 절대 넘을 수 없는 <strong>하드 리밋</strong>이 있다.</p>

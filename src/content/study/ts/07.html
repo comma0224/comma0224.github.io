@@ -1,0 +1,119 @@
+<h2>tsconfig.json 이 정하는 것</h2>
+<p><code>tsconfig.json</code> 은 &quot;어떤 파일을, 얼마나 엄격하게 검사하고, 어떤 JS 로 내보낼지&quot; 를 정한다. 옵션이 백 개가 넘지만 실무에서 손대는 것은 몇 개뿐이다. Next.js 프로젝트를 만들면 만들어지는 설정을 기준으로 읽어 보자(값은 글 쓴 때 기준이며 버전마다 조금씩 다르다).</p>
+<pre><code class="language-json">{
+  &quot;compilerOptions&quot;: {
+    &quot;target&quot;: &quot;ES2017&quot;,
+    &quot;lib&quot;: [&quot;dom&quot;, &quot;dom.iterable&quot;, &quot;esnext&quot;],
+    &quot;strict&quot;: true,
+    &quot;noEmit&quot;: true,
+    &quot;module&quot;: &quot;esnext&quot;,
+    &quot;moduleResolution&quot;: &quot;bundler&quot;,
+    &quot;isolatedModules&quot;: true,
+    &quot;jsx&quot;: &quot;react-jsx&quot;,
+    &quot;skipLibCheck&quot;: true,
+    &quot;incremental&quot;: true,
+    &quot;paths&quot;: { &quot;@/*&quot;: [&quot;./*&quot;] }
+  },
+  &quot;include&quot;: [&quot;next-env.d.ts&quot;, &quot;**/*.ts&quot;, &quot;**/*.tsx&quot;],
+  &quot;exclude&quot;: [&quot;node_modules&quot;]
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>묶음</th>
+<th>옵션</th>
+<th>한 줄 뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>검사</td>
+<td><code>strict</code></td>
+<td>엄격 검사 묶음 켜기(12 목차)</td>
+</tr>
+<tr>
+<td>검사</td>
+<td><code>skipLibCheck</code></td>
+<td><code>.d.ts</code> 안의 오류는 검사하지 않음</td>
+</tr>
+<tr>
+<td>환경</td>
+<td><code>lib</code></td>
+<td>쓸 수 있는 내장 API 의 타입(dom, es2022 …)</td>
+</tr>
+<tr>
+<td>내보내기</td>
+<td><code>target</code></td>
+<td>내보낼 JS 문법 수준</td>
+</tr>
+<tr>
+<td>내보내기</td>
+<td><code>noEmit</code></td>
+<td>JS 를 만들지 않고 검사만</td>
+</tr>
+<tr>
+<td>모듈</td>
+<td><code>module</code>·<code>moduleResolution</code></td>
+<td>import 를 어떻게 쓰고 찾는가</td>
+</tr>
+<tr>
+<td>모듈</td>
+<td><code>paths</code></td>
+<td><code>@/lib/x</code> 같은 경로 별칭</td>
+</tr>
+<tr>
+<td>파일</td>
+<td><code>include</code>·<code>exclude</code></td>
+<td>검사할 파일 범위</td>
+</tr>
+</tbody></table>
+<h2>검사기와 변환기는 따로 일한다</h2>
+<p>Next.js 에서 코드를 브라우저용 JS 로 바꾸는 것은 <code>tsc</code> 가 아니라 SWC 같은 빠른 변환기다. 변환기는 파일 하나씩 <strong>타입 표기를 지우기만</strong> 하고 타입 검사는 하지 않는다. 그래서 <code>noEmit: true</code> 로 두고, 타입 검사는 <code>next build</code> 가 따로 돌리는 검사나 <code>tsc --noEmit</code> 명령에 맡긴다. 타입 오류가 있어도 개발 서버 화면은 뜨는 이유가 이것이다. 이 구조(타입 지우기·내보내기)는 compiler 과목 &#39;코드 생성&#39; 과 &#39;실전 쓰임&#39; 에서 다뤘다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[&quot;.ts/.tsx&quot;] --&gt;|SWC: 타입 지우기·JSX 변환| B[브라우저용 JS]
+  A --&gt;|tsc --noEmit: 타입 검사만| C[오류 목록]
+</code></pre>
+<p>파일 하나씩 변환하면 <strong>다른 파일을 봐야만 알 수 있는 것</strong>을 처리할 수 없다. 대표적인 예가 타입을 다시 내보내는 코드다.</p>
+<pre><code class="language-ts">// b.ts
+export { T } from &#39;./a&#39;;      // T 가 타입인지 값인지 a.ts 를 봐야 안다
+export type { T } from &#39;./a&#39;; // 타입이라고 적어 주면 지워도 된다는 것을 안다
+</code></pre>
+<p><code>isolatedModules: true</code> 는 이런 코드를 미리 오류로 알려 준다(&quot;Re-exporting a type when &#39;isolatedModules&#39; is enabled requires using &#39;export type&#39;&quot;). 한 걸음 더 나간 <code>verbatimModuleSyntax</code> 는 타입만 가져올 때 <code>import type</code> 을 쓰도록 강제하고, <code>import type</code> 이 아닌 가져오기는 <strong>그대로 남긴다</strong>는 단순한 규칙을 준다. 값과 타입을 섞어 가져올 때는 <code>import { type Member, fetchMember } from &#39;./api&#39;</code> 처럼 쓴다.</p>
+<p><code>enum</code> 도 이 맥락에서 조심한다. <code>enum F { X, Y }</code> 는 타입이 아니라 <strong>실행 코드(객체)를 만든다</strong>. 문자열 리터럴 유니온(<code>type Role = &#39;MEMBER&#39; | &#39;STAFF&#39;</code>)은 아무 코드도 남기지 않는다. 그래서 요즘 프로젝트는 enum 대신 리터럴 유니온이나 <code>as const</code> 객체를 많이 쓴다(11 목차).</p>
+<h2>target 과 lib 는 다르다</h2>
+<p><code>target</code> 은 <strong>문법</strong>을 어느 수준으로 내보낼지, <code>lib</code> 는 <strong>어떤 내장 API 가 있다고 볼지</strong>를 정한다. <code>lib</code> 를 적지 않으면 target 에 맞는 기본값이 쓰인다.</p>
+<pre><code class="language-ts">[1, 2].includes(1);    // lib 가 es5 면 &quot;Property &#39;includes&#39; does not exist … Try changing the &#39;lib&#39;&quot;
+&#39;a&#39;.padStart(3);       // es2017 부터
+</code></pre>
+<p>여기서 중요한 함정은 <strong>target 을 낮춰도 폴리필은 생기지 않는다</strong>는 것이다. target 은 <code>?.</code>·<code>async</code> 같은 문법을 옛 문법으로 바꿀 뿐, <code>Array.prototype.includes</code> 같은 없는 함수를 만들어 주지 않는다. 반대로 <code>lib</code> 에 <code>esnext</code> 를 넣으면 최신 API 타입을 쓸 수 있지만, 실제로 그 API 가 없는 브라우저에서는 실행 중에 터진다. 지원 브라우저 범위와 폴리필은 번들러 쪽 설정(browserslist 등)의 일이다.</p>
+<h2>모듈 찾기와 경로 별칭</h2>
+<p><code>moduleResolution</code> 은 <code>import x from &#39;y&#39;</code> 의 y 를 어떤 규칙으로 찾는지 정한다.</p>
+<table>
+<thead>
+<tr>
+<th>값</th>
+<th>쓰는 곳</th>
+<th>특징</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>bundler</code></td>
+<td>Next.js·Vite 같은 번들러 프로젝트</td>
+<td>확장자 없는 상대 경로 허용, package.json <code>exports</code> 읽음</td>
+</tr>
+<tr>
+<td><code>nodenext</code></td>
+<td>Node 가 직접 실행하는 코드</td>
+<td>ESM 에서 상대 경로에 <code>.js</code> 확장자 필요</td>
+</tr>
+</tbody></table>
+<p><code>paths</code> 의 <code>&quot;@/*&quot;: [&quot;./*&quot;]</code> 는 <code>@/lib/api</code> 를 프로젝트 루트의 <code>lib/api</code> 로 읽게 한다. 주의할 점은 이것이 <strong>타입 검사기에게만</strong> 알리는 설정이라는 것이다. 실제로 파일을 찾는 번들러나 Node·테스트 도구도 같은 별칭을 알아야 한다. Next.js 는 tsconfig 의 paths 를 읽어 주지만, 따로 돌리는 스크립트나 테스트 도구는 별도 설정이 필요할 수 있다. &quot;편집기에선 멀쩡한데 실행하면 모듈을 못 찾는다&quot; 의 흔한 원인이다.</p>
+<h2>검사 속도와 범위</h2>
+<ul>
+<li><code>skipLibCheck: true</code> — <code>node_modules</code> 등의 <code>.d.ts</code> 내부를 검사하지 않는다. 라이브러리끼리 타입이 조금 어긋나 생기는 오류를 피하고 빌드가 빨라진다. 자기 코드 검사는 그대로다.</li>
+<li><code>incremental: true</code> — 지난 검사 결과를 <code>.tsbuildinfo</code> 파일에 남겨 다음 검사 때 바뀐 부분만 다시 본다.</li>
+<li><code>include</code>·<code>exclude</code> — 검사 범위. <code>exclude</code> 는 <code>include</code> 로 고른 것에서 빼는 것이라, 다른 파일이 import 하면 제외한 파일도 검사에 끌려 들어온다.</li>
+<li><code>resolveJsonModule</code> — <code>import data from &#39;./data.json&#39;</code> 을 허용하고 JSON 모양대로 타입을 잡는다.</li>
+<li><code>jsx</code> — JSX 를 어떤 함수 호출로 볼지 정한다. 요즘 Next.js 는 <code>react-jsx</code>(React 17 이후 방식 — 파일마다 <code>import React</code> 가 필요 없음)를 쓰고, 옛 Next.js 는 <code>preserve</code>(그대로 두고 변환은 SWC 에 맡김)를 썼다(글 쓴 때 기준). <code>noEmit</code> 이라 어느 쪽이든 실제 변환은 Next.js 가 한다.</li>
+</ul>
+<p>CI 에서는 <code>tsc --noEmit</code> 을 따로 돌려 타입 오류가 있으면 배포를 막는다. 개발 서버가 오류 없이 떠도 타입 검사를 통과했다는 뜻은 아니기 때문이다. 큰 저장소에서 여러 tsconfig 를 나눠 서로 참조하게 하는 프로젝트 참조(<code>references</code>)도 있지만, 예시 서비스 규모에서는 하나로 충분하다.</p>

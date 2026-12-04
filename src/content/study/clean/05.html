@@ -1,0 +1,112 @@
+<h2>깊은 중첩을 보호 구문으로 편다</h2>
+<p>조건문이 겹겹이 쌓이면 읽는 사람은 지금 어느 조건 안에 있는지 머릿속에 쌓아 두어야 한다. 가장 효과가 큰 정리는 <strong>보호 구문(guard clause)</strong> 이다. 예외적인 경우를 함수 첫머리에서 바로 돌려보내고(early return), 정상 흐름은 들여쓰기 없이 아래로 흐르게 한다.</p>
+<pre><code class="language-ts">// 고치기 전 — 세 겹 중첩, 결과가 맨 아래에서 모인다
+function roleLabel(m: Member) {
+  let r;
+  if (m.active) {
+    if (!m.banned) {
+      if (m.admin) r = &#39;admin&#39;;
+      else r = &#39;member&#39;;
+    } else r = &#39;banned&#39;;
+  } else r = &#39;inactive&#39;;
+  return r;
+}
+
+// 고친 뒤 — 예외부터 돌려보낸다
+function roleLabel(m: Member) {
+  if (!m.active) return &#39;inactive&#39;;
+  if (m.banned) return &#39;banned&#39;;
+  return m.admin ? &#39;admin&#39; : &#39;member&#39;;
+}
+</code></pre>
+<p>두 함수는 참·거짓 8가지 조합 모두에서 같은 값을 돌려준다. 보호 구문으로 바꿀 때는 <strong>조건을 뒤집는 것</strong>이 핵심인데, 뒤집기에서 실수가 가장 많이 난다. <code>!(a &amp;&amp; b)</code> 는 <code>!a || !b</code> 이고 <code>!(a || b)</code> 는 <code>!a &amp;&amp; !b</code> 다(드모르간 법칙). <code>!(a &amp;&amp; b)</code> 를 <code>!a &amp;&amp; !b</code> 로 쓰면 네 조합 중 두 개에서 결과가 달라진다.</p>
+<p>&quot;함수에는 return 이 하나만 있어야 한다&quot;는 옛 규칙은 자원 해제를 손으로 하던 시절의 것이다. try-with-resources·finally·자동 메모리 관리가 있는 지금은 보호 구문의 여러 return 이 더 읽기 쉽다는 것이 널리 받아들여진다.</p>
+<h2>조건에 이름을 붙이고 합친다</h2>
+<p>복잡한 조건식은 그 자체로 하나의 개념이다. 이름을 붙이면 if 문이 문장처럼 읽힌다(03 설명 변수).</p>
+<pre><code class="language-java">// 고치기 전
+if (order.total() &gt;= 50_000 &amp;&amp; !order.isOverseas() &amp;&amp; order.coupon() == null) shippingFee = 0;
+
+// 고친 뒤 — 조건 분해(Decompose Conditional)
+if (qualifiesForFreeShipping(order)) shippingFee = 0;
+</code></pre>
+<p>같은 결과로 가는 조건 여러 개는 하나로 합친다(Consolidate Conditional Expression).</p>
+<pre><code class="language-java">if (m.isBanned()) return 0;
+if (m.isDormant()) return 0;
+if (m.points() &lt; 0) return 0;
+// ↓
+if (isNotEligible(m)) return 0;   // m.isBanned() || m.isDormant() || m.points() &lt; 0
+</code></pre>
+<p>참·거짓을 돌려주는 if 는 식 하나로 줄인다. Java 에서 <code>if (x &gt; 0) return true; else return false;</code> 는 <code>return x &gt; 0;</code> 과 같다. 다만 <strong>TypeScript 에서 조건이 참·거짓 값이 아닐 때</strong>는 다르다. <code>if (u.name) return true; return false;</code> 를 <code>return u.name;</code> 으로 바꾸면 boolean 이 아니라 문자열(<code>&#39;kim&#39;</code>, <code>&#39;&#39;</code>)이 나온다. <code>return Boolean(u.name)</code> 이나 <code>!!u.name</code> 으로 써야 같다.</p>
+<h2>else if 순서와 겹치는 조건</h2>
+<p>조건이 겹칠 때 <code>else if</code> 의 <strong>순서가 곧 의미</strong>다. 아래 왼쪽은 95점도 첫 조건(<code>&gt;= 60</code>)에 걸려 &#39;C&#39; 가 된다.</p>
+<pre><code class="language-ts">// 순서가 틀림 — 95점도 &#39;C&#39;
+if (s &gt;= 60) return &#39;C&#39;;
+else if (s &gt;= 80) return &#39;B&#39;;
+else if (s &gt;= 90) return &#39;A&#39;;
+
+// 순서가 맞음 — 좁은 조건부터
+if (s &gt;= 90) return &#39;A&#39;;
+if (s &gt;= 80) return &#39;B&#39;;
+if (s &gt;= 60) return &#39;C&#39;;
+</code></pre>
+<p>리팩터링 중 가지 순서를 바꾸면 겹치는 값에서 결과가 바뀐다. 조건이 서로 겹치지 않는지(배타적인지) 먼저 확인하고, 겹친다면 순서를 지킨다. 경계값(정확히 60, 80, 90)을 테스트에 넣는다.</p>
+<h2>switch·조회표·다형성</h2>
+<p>같은 값에 따라 갈리는 긴 if 사슬은 <code>switch</code> 식이나 <strong>조회표</strong>로 바꾼다.</p>
+<pre><code class="language-ts">// if 사슬
+function statusLabel(s: string) {
+  if (s === &#39;ACTIVE&#39;) return &#39;활동&#39;;
+  if (s === &#39;BANNED&#39;) return &#39;정지&#39;;
+  return &#39;알 수 없음&#39;;
+}
+
+// 조회표 — 기본값을 잊지 않는다
+const STATUS_LABEL: Record&lt;string, string&gt; = { ACTIVE: &#39;활동&#39;, BANNED: &#39;정지&#39; };
+const statusLabel = (s: string) =&gt; STATUS_LABEL[s] ?? &#39;알 수 없음&#39;;
+</code></pre>
+<p>조회표로 바꿀 때 기본값(<code>?? &#39;알 수 없음&#39;</code>)을 빠뜨리면 없는 키에서 <code>undefined</code> 가 나와 동작이 바뀐다. 또 일반 객체는 <code>toString</code> 같은 상속된 속성이 있어 <code>STATUS_LABEL[&#39;toString&#39;]</code> 이 함수를 돌려준다. 바깥 입력을 키로 쓰면 <code>Map</code> 이나 <code>Object.hasOwn</code> 검사를 쓴다.</p>
+<p><strong>타입으로 가지를 빠짐없이</strong> 만드는 것이 더 좋다. TypeScript 의 판별 유니온과 <code>never</code> 검사, Java 의 enum·sealed 와 switch 식은 새 경우가 추가되면 처리하지 않은 곳을 컴파일러가 알려 준다.</p>
+<pre><code class="language-ts">type Status = &#39;ACTIVE&#39; | &#39;BANNED&#39; | &#39;LEFT&#39;;
+function label(s: Status): string {
+  switch (s) {
+    case &#39;ACTIVE&#39;: return &#39;활동&#39;;
+    case &#39;BANNED&#39;: return &#39;정지&#39;;
+    case &#39;LEFT&#39;: return &#39;탈퇴&#39;;
+    default: { const never: never = s; return never; }   // 경우가 빠지면 컴파일 오류
+  }
+}
+</code></pre>
+<p>Java 의 옛 <code>switch</code> 문은 <code>break</code> 를 빠뜨리면 아래 가지로 <strong>흘러 내려간다(fall-through)</strong>. 화살표 모양 <code>case X -&gt;</code> 의 switch 식은 흘러내림이 없고, enum·sealed 에서 가지가 빠지면 컴파일 오류를 낸다. 옛 switch 를 switch 식으로 바꿀 때 원래 코드가 흘러내림에 기대고 있었다면(break 없는 case) 결과가 달라진다.</p>
+<p>같은 타입 검사 switch 가 여러 곳에 반복되면, 각 경우를 클래스로 만들고 메서드로 동작을 넣는 <strong>다형성으로 바꾸기</strong>를 생각한다(lang 06·08 전략 패턴). 경우가 몇 개 안 되고 한 곳에서만 갈린다면 switch 가 더 단순하다.</p>
+<h2>참·거짓 같은 값과 React 조건부 렌더링</h2>
+<p>TypeScript 조건은 boolean 이 아니어도 된다. <code>0</code>, <code>&#39;&#39;</code>, <code>NaN</code>, <code>null</code>, <code>undefined</code> 는 거짓 같은 값이고, <code>[]</code>·<code>{}</code>·<code>&#39;0&#39;</code> 은 <strong>참 같은 값</strong>이다. 이 차이가 조건문 정리에서 버그를 만든다.</p>
+<table>
+<thead>
+<tr>
+<th>식</th>
+<th>결과</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>count || 10</code></td>
+<td>count 가 0 이면 10</td>
+<td>0 도 &#39;없음&#39;으로 본다</td>
+</tr>
+<tr>
+<td><code>count ?? 10</code></td>
+<td>count 가 0 이면 0</td>
+<td>null·undefined 만 &#39;없음&#39;</td>
+</tr>
+<tr>
+<td><code>u.profile?.city ?? &#39;미입력&#39;</code></td>
+<td>중간이 없어도 오류 없이 &#39;미입력&#39;</td>
+<td>선택적 연결</td>
+</tr>
+<tr>
+<td><code>{count &amp;&amp; &lt;Badge /&gt;}</code></td>
+<td>count 가 0 이면 화면에 <strong>0</strong> 이 그려진다</td>
+<td><code>{count &gt; 0 &amp;&amp; &lt;Badge /&gt;}</code></td>
+</tr>
+</tbody></table>
+<p>React 는 <code>false</code>·<code>null</code>·<code>undefined</code> 는 그리지 않지만 숫자 <code>0</code> 은 그린다. <code>&amp;&amp;</code> 의 결과는 앞 값 그대로이므로 <code>0 &amp;&amp; &lt;Badge /&gt;</code> 는 <code>0</code> 이다. 조건부 렌더링에는 참·거짓 값이 나오는 조건(<code>count &gt; 0</code>)이나 삼항(<code>cond ? &lt;A /&gt; : null</code>)을 쓴다.</p>
+<p>Java 에서는 <code>Boolean</code> 포장 타입이 null 이면 <code>if (agreed)</code> 에서 언박싱 NPE 가 난다. 값이 없을 수 있으면 <code>Boolean.TRUE.equals(agreed)</code> 로 비교하거나, 처음부터 원시 <code>boolean</code> 에 기본값을 둔다(java 01).</p>

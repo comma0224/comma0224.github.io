@@ -1,0 +1,165 @@
+<h2>record — 값을 담는 클래스</h2>
+<p><code>record</code>(Java 16 정식)는 &quot;이 클래스는 값 몇 개를 담는다&quot;를 한 줄로 선언한다. 02 목차에서 본 것처럼 생성자·접근자·<code>equals</code>·<code>hashCode</code>·<code>toString</code> 이 자동으로 생긴다. API 요청·응답 DTO, 조회 결과 한 줄, 맵의 키, 메서드가 값 두 개를 돌려줄 때 쓰기 좋다.</p>
+<pre><code class="language-java">public record Money(long amount, String currency) {
+    public Money {                                  // 간결한 생성자: 검사·정리만
+        if (amount &lt; 0) throw new IllegalArgumentException(&quot;음수&quot;);
+        currency = currency.toUpperCase();          // 매개변수를 고치면 그 값이 필드에 들어간다
+    }
+    public static Money won(long amount) { return new Money(amount, &quot;KRW&quot;); }   // static 메서드 가능
+    public Money plus(Money o) { return new Money(amount + o.amount, currency); } // 새 객체를 돌려준다
+}
+Money m = Money.won(1000);
+m.amount();          // 접근자 이름은 getAmount() 가 아니라 amount()
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>할 수 있는 것</th>
+<th>할 수 없는 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>인터페이스 구현, static 필드·메서드, 인스턴스 메서드</td>
+<td>다른 클래스 상속(이미 <code>Record</code> 를 물려받음)</td>
+</tr>
+<tr>
+<td>간결한 생성자로 검사, 다른 생성자 추가(결국 정식 생성자를 부름)</td>
+<td>인스턴스 필드 추가(컴포넌트만 필드)</td>
+</tr>
+<tr>
+<td>접근자·equals 재정의</td>
+<td>필드 다시 대입(모두 <code>final</code>)</td>
+</tr>
+<tr>
+<td>메서드 안에 지역 record 선언</td>
+<td>하위 클래스 만들기(record 는 <code>final</code>)</td>
+</tr>
+</tbody></table>
+<p>record 는 <strong>얕게</strong> 불변이다. 컴포넌트가 <code>List</code> 라면 참조는 못 바꾸지만 그 리스트의 내용은 바뀐다. 간결한 생성자에서 <code>list = List.copyOf(list);</code> 로 복사해 두면 깊게 불변에 가까워진다. 접근자를 재정의해도 자동 <code>toString</code>·<code>equals</code> 는 필드를 직접 읽는다는 점도 알아 둔다. JPA 엔티티는 기본 생성자와 바뀌는 필드가 필요해 record 로 만들 수 없지만, 조회 전용 DTO 는 record 가 알맞다. Jackson 은 record 를 생성자로 만들어 읽을 수 있다.</p>
+<h2>enum — 정해진 상수의 집합</h2>
+<p><code>enum</code> 은 값이 몇 개로 정해진 타입이다(회원 등급, 글 상태, 요일). 각 상수는 그 enum 클래스의 <strong>유일한 객체</strong>라 <code>==</code> 로 비교해도 된다. <code>new</code> 로 만들 수 없다.</p>
+<pre><code class="language-java">public enum Grade {
+    BRONZE(0), SILVER(1000), GOLD(3000);         // 상수마다 생성자 인자
+    private final int min;
+    Grade(int min) { this.min = min; }           // 생성자는 늘 private
+    public static Grade of(int score) {
+        Grade g = BRONZE;
+        for (Grade x : values()) if (score &gt;= x.min) g = x;
+        return g;
+    }
+}
+Grade.of(1500);            // SILVER
+Grade.valueOf(&quot;GOLD&quot;);     // 이름으로 찾기 — 없는 이름(&quot;gold&quot;)이면 IllegalArgumentException
+Grade.GOLD.ordinal();      // 2 — 선언 순서 번호
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>메서드·도구</th>
+<th>쓰임</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>values()</code></td>
+<td>모든 상수 배열(선언 순서)</td>
+<td>부를 때마다 새 배열</td>
+</tr>
+<tr>
+<td><code>valueOf(String)</code></td>
+<td>이름 → 상수</td>
+<td>대소문자까지 같아야 함, 없으면 예외</td>
+</tr>
+<tr>
+<td><code>name()</code></td>
+<td>선언한 이름 그대로</td>
+<td><code>toString</code> 은 재정의될 수 있으니 저장·비교엔 <code>name()</code></td>
+</tr>
+<tr>
+<td><code>ordinal()</code></td>
+<td>선언 순서 번호</td>
+<td><strong>DB 에 저장하지 않는다</strong> — 가운데에 상수를 넣으면 번호가 밀린다</td>
+</tr>
+<tr>
+<td><code>compareTo</code></td>
+<td>선언 순서로 비교</td>
+<td></td>
+</tr>
+<tr>
+<td><code>EnumMap</code>·<code>EnumSet</code></td>
+<td>enum 키 맵·집합</td>
+<td>배열·비트라 빠르다</td>
+</tr>
+</tbody></table>
+<p>DB 에는 <code>name()</code> 문자열(<code>&#39;GOLD&#39;</code>)을 저장한다. <code>ordinal</code> 로 저장하면 <code>BRONZE, SILVER, GOLD</code> 사이에 <code>PLATINUM</code> 을 끼워 넣는 순간 기존 행의 뜻이 모두 바뀐다. 상수마다 동작이 다르면 <code>switch</code> 를 여러 곳에 흩는 대신 enum 안에 메서드를 두거나, 상수별 몸체로 추상 메서드를 구현한다.</p>
+<pre><code class="language-java">enum Op {
+    PLUS  { int apply(int a, int b) { return a + b; } },
+    TIMES { int apply(int a, int b) { return a * b; } };
+    abstract int apply(int a, int b);
+}
+</code></pre>
+<h2>sealed — 하위 타입을 닫아 두기</h2>
+<p><code>sealed</code> 클래스·인터페이스(Java 17)는 <strong>누가 자기를 물려받을 수 있는지</strong> 정해 둔다. <code>permits</code> 에 적은 타입만 구현할 수 있고, 각 하위 타입은 <code>final</code>(더는 못 물려받음)·<code>sealed</code>(다시 닫음)·<code>non-sealed</code>(다시 엶) 중 하나를 밝혀야 한다. record 는 원래 final 이라 따로 적지 않아도 된다.</p>
+<pre><code class="language-java">public sealed interface Shape permits Circle, Square, Rect {}
+public record Circle(double r) implements Shape {}
+public record Square(double side) implements Shape {}
+public record Rect(double w, double h) implements Shape {}
+</code></pre>
+<p>닫아 두면 컴파일러가 <strong>모든 경우</strong>를 안다. 그래서 switch 패턴이 모든 하위 타입을 다루면 <code>default</code> 없이도 컴파일되고, 나중에 <code>Triangle</code> 을 더하면 그것을 다루지 않은 switch 가 모두 <strong>컴파일 오류</strong>로 드러난다. <code>default</code> 를 넣어 두면 이 도움을 잃는다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  S[&quot;sealed interface Shape&quot;] --&gt; C[&quot;record Circle&quot;]
+  S --&gt; Q[&quot;record Square&quot;]
+  S --&gt; R[&quot;record Rect&quot;]
+  S -. 목록에 없는 타입은 구현 불가 .-&gt; X[&quot;class Triangle ✗&quot;]
+</code></pre>
+<h2>패턴 매칭으로 묶어 쓰기</h2>
+<p>Java 21 은 record 를 <strong>분해</strong>하는 record 패턴과 switch 패턴을 정식으로 넣었다. sealed + record + switch 를 합치면 &quot;가능한 모양이 몇 가지로 정해진 값&quot;을 안전하게 다룰 수 있다.</p>
+<pre><code class="language-java">static double area(Shape s) {
+    return switch (s) {
+        case Circle c -&gt; Math.PI * c.r() * c.r();
+        case Square q -&gt; q.side() * q.side();
+        case Rect(double w, double h) -&gt; w * h;      // record 패턴: 컴포넌트를 바로 꺼낸다
+    };                                               // default 없음 — sealed 라 다 덮었다
+}
+
+sealed interface Result&lt;T&gt; permits Ok, Err {}
+record Ok&lt;T&gt;(T value) implements Result&lt;T&gt; {}
+record Err&lt;T&gt;(String message) implements Result&lt;T&gt; {}
+
+String text = switch (result) {
+    case Ok&lt;Integer&gt;(var v) -&gt; &quot;성공 &quot; + v;
+    case Err&lt;Integer&gt;(var msg) -&gt; &quot;실패 &quot; + msg;
+};
+
+if (obj instanceof Line(Point(var x1, var y1), Point end)) { … }   // 겹친 분해
+</code></pre>
+<h2>무엇을 고를까</h2>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>고를 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>값 몇 개를 묶어 옮긴다(DTO·키·반환값 둘)</td>
+<td><code>record</code></td>
+</tr>
+<tr>
+<td>값의 종류가 고정된 이름 목록이다(등급·상태)</td>
+<td><code>enum</code></td>
+</tr>
+<tr>
+<td>종류마다 <strong>담는 값이 다르다</strong>(원은 반지름, 사각형은 가로·세로)</td>
+<td><code>sealed interface</code> + <code>record</code> 하위 타입</td>
+</tr>
+<tr>
+<td>결과가 성공 값 또는 오류 정보다</td>
+<td><code>sealed</code> Result 또는 예외(06 목차)</td>
+</tr>
+<tr>
+<td>바뀌는 상태를 가진 객체(엔티티·서비스)</td>
+<td>보통 클래스</td>
+</tr>
+</tbody></table>
+<p>enum 은 상수마다 같은 모양의 데이터를 가질 때, sealed 는 하위 타입마다 다른 모양의 데이터를 가질 때 쓴다고 기억하면 된다. 상속·다형성의 일반 원리는 lang 06 에서 다뤘다.</p>

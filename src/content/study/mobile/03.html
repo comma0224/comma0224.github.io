@@ -1,0 +1,112 @@
+<h2>휴대폰 화면의 크기와 뷰포트</h2>
+<p>반응형 레이아웃의 기본(미디어 쿼리, 유동 너비, flex·grid)은 web 과목에서 다뤘다. 여기서는 휴대폰에서만 생기는 문제를 본다. 첫째는 <strong>뷰포트</strong>(viewport)다. 휴대폰 브라우저는 예전 데스크톱 사이트를 보여 주려고, 아무 설정이 없으면 화면을 980px 안팎의 가상 너비로 그린 뒤 축소해 보여 준다. 그래서 휴대폰용 화면은 반드시 다음 메타 태그로 &quot;기기 너비 그대로 그려라&quot;라고 알린다.</p>
+<pre><code class="language-html">&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1, viewport-fit=cover&quot;&gt;
+</code></pre>
+<p>Next.js App Router 에서는 <code>export const viewport = { width: &#39;device-width&#39;, initialScale: 1, viewportFit: &#39;cover&#39; }</code> 처럼 적는다.</p>
+<p>둘째는 <strong>CSS 픽셀과 기기 픽셀</strong>의 차이다. 휴대폰 화면이 실제로 1080개의 점(기기 픽셀)을 가져도, CSS 에서는 360px 처럼 작게 잡힌다. 그 비율이 <code>devicePixelRatio</code>(DPR)이고, 이 예에서는 3이다. 그래서 CSS 로 100px 짜리 그림을 또렷하게 보이려면 실제로 300px 짜리 그림이 필요하다. <code>srcset</code> 으로 여러 해상도를 주면 브라우저가 DPR 에 맞는 것을 고른다.</p>
+<p>셋째는 <strong>주소창 높이가 변하는 것</strong>이다. 모바일 브라우저는 스크롤하면 주소창이 숨었다 나타나므로 &quot;화면 높이&quot;가 하나로 정해지지 않는다. 예전 <code>100vh</code> 는 주소창이 숨은 상태의 큰 높이로 잡혀, 꽉 찬 화면을 만들면 아래가 잘렸다. 지금은 새 단위를 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>단위</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>svh</code></td>
+<td>주소창이 다 보일 때의 작은 높이</td>
+</tr>
+<tr>
+<td><code>lvh</code></td>
+<td>주소창이 숨은 때의 큰 높이</td>
+</tr>
+<tr>
+<td><code>dvh</code></td>
+<td>지금 실제 높이(주소창에 따라 변함)</td>
+</tr>
+</tbody></table>
+<p>꽉 찬 첫 화면은 <code>min-height: 100dvh</code> 처럼 쓰되, <code>dvh</code> 는 스크롤 중 계속 변해 레이아웃이 흔들릴 수 있으므로 자주 바뀌면 안 되는 곳에는 <code>svh</code> 를 쓴다.</p>
+<h2>노치와 안전 영역</h2>
+<p>요즘 휴대폰은 화면 위에 카메라 구멍(노치), 아래에 홈 표시 막대가 있다. 화면을 끝까지 쓰면(<code>viewport-fit=cover</code>, 또는 설치된 PWA·앱) 이 부분에 버튼이 가려진다. 브라우저는 가려지는 두께를 <code>env()</code> 값으로 알려 준다.</p>
+<pre><code class="language-css">.bottom-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+}
+header { padding-top: env(safe-area-inset-top); }
+</code></pre>
+<p><code>safe-area-inset-top/right/bottom/left</code> 는 가려지지 않는 안전 영역까지의 거리다. 노치가 없는 기기에서는 0 이 되므로 늘 써 두어도 손해가 없다. 가로로 돌리면 좌우에 노치가 오므로 <code>left</code>·<code>right</code> 도 챙긴다. 화면 아래에 고정한 탭 막대가 홈 표시 막대와 겹쳐 눌리지 않는 것이 이 영역을 빠뜨렸을 때의 대표적인 증상이다.</p>
+<h2>손가락은 마우스가 아니다</h2>
+<p>마우스는 1픽셀을 정확히 가리키고 &quot;올려 두기&quot;(hover)가 있다. 손가락은 크고 부정확하며 hover 가 없다. 이 차이에서 몇 가지 규칙이 나온다.</p>
+<table>
+<thead>
+<tr>
+<th>차이</th>
+<th>화면에서 할 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>손가락이 크다</td>
+<td>누르는 대상을 충분히 크게(대략 44에서 48 CSS px 이상, 기준은 각 OS 지침 확인), 대상 사이 간격</td>
+</tr>
+<tr>
+<td>hover 가 없다</td>
+<td>정보·메뉴를 hover 에만 숨기지 않는다</td>
+</tr>
+<tr>
+<td>손가락이 화면을 가린다</td>
+<td>누른 곳 바로 아래에 결과를 띄우지 않는다, 누른 표시를 크게</td>
+</tr>
+<tr>
+<td>한 손으로 쓴다</td>
+<td>자주 누르는 버튼은 엄지가 닿는 아래쪽에</td>
+</tr>
+</tbody></table>
+<p>기기에 맞춰 스타일을 나눌 때는 화면 너비보다 <strong>입력 방식</strong>을 묻는 미디어 쿼리가 정확하다.</p>
+<pre><code class="language-css">@media (hover: hover) and (pointer: fine) {
+  .card:hover { background: var(--hover); }   /* 마우스가 있는 기기만 */
+}
+@media (pointer: coarse) {
+  .icon-button { min-width: 48px; min-height: 48px; }
+}
+</code></pre>
+<p>터치 기기에서 <code>:hover</code> 스타일을 그냥 두면, 누른 뒤 손을 떼도 hover 모양이 남는 &quot;끈적이는 hover&quot; 가 생긴다. 위처럼 <code>hover: hover</code> 안에 넣으면 사라진다. 태블릿에 마우스를 연결하는 경우도 있으므로 &quot;작은 화면 = 터치&quot;라고 가정하지 않는 것이 좋다.</p>
+<h2>터치 이벤트와 포인터 이벤트</h2>
+<p>브라우저에는 마우스 이벤트(<code>mousedown</code>), 터치 이벤트(<code>touchstart</code>), 그리고 둘을 합친 <strong>포인터 이벤트</strong>(<code>pointerdown</code>·<code>pointermove</code>·<code>pointerup</code>)가 있다. 새로 짜는 코드는 포인터 이벤트 하나로 마우스·손가락·펜을 함께 다루는 것이 간단하다. <code>event.pointerType</code> 이 <code>&#39;mouse&#39;</code>·<code>&#39;touch&#39;</code>·<code>&#39;pen&#39;</code> 중 무엇인지 알려 준다.</p>
+<p>옛 모바일 브라우저는 두 번 눌러 확대하기를 기다리느라 클릭을 약 300ms 늦게 보냈다. 지금은 뷰포트 메타가 <code>width=device-width</code> 이면 대부분 지연이 없고, 필요하면 <code>touch-action: manipulation</code> 으로 두 번 눌러 확대를 끄면 확실하다.</p>
+<p><code>touch-action</code> 은 손가락 동작 중 브라우저가 기본으로 처리할 것을 고른다. 예를 들어 가로로 미는 사진 넘기기 영역은 <code>touch-action: pan-y</code> 로 세로 스크롤만 브라우저에 맡기고 가로 이동은 직접 처리한다. 스크롤을 막을 일이 없는 터치·휠 리스너는 <code>{ passive: true }</code> 로 등록해 브라우저가 기다리지 않고 바로 스크롤하게 한다.</p>
+<p>화면 가장자리에서 미는 제스처는 조심한다. iOS 는 왼쪽 끝에서 밀면 뒤로 가기, 안드로이드도 양 끝 밀기가 시스템 뒤로 가기다. 앱의 서랍 메뉴를 같은 자리 밀기로 열면 서로 부딪힌다. 또 목록 끝에서 더 당길 때 페이지 전체가 튕기거나 새로고침되는 것은 <code>overscroll-behavior: contain</code> 으로 그 영역 안에 가둘 수 있다.</p>
+<h2>화면 키보드와 입력</h2>
+<p>휴대폰에서는 입력칸을 누르면 화면 키보드가 올라와 화면의 절반 가까이를 덮는다. 데스크톱에는 없는 일이라 다음을 챙긴다.</p>
+<pre><code class="language-html">&lt;input type=&quot;email&quot; autocomplete=&quot;email&quot; enterkeyhint=&quot;next&quot;&gt;
+&lt;input type=&quot;text&quot; inputmode=&quot;numeric&quot; autocomplete=&quot;one-time-code&quot;&gt;
+&lt;input type=&quot;search&quot; enterkeyhint=&quot;search&quot;&gt;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>속성</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>type</code></td>
+<td><code>email</code>·<code>tel</code>·<code>url</code>·<code>number</code> 마다 알맞은 키보드 배열</td>
+</tr>
+<tr>
+<td><code>inputmode</code></td>
+<td>형식 검사 없이 키보드만 바꿈(<code>numeric</code>·<code>decimal</code>·<code>tel</code>) — 카드 번호처럼 숫자지만 number 가 아닌 값</td>
+</tr>
+<tr>
+<td><code>autocomplete</code></td>
+<td>저장된 이메일·주소·문자 인증 번호(<code>one-time-code</code>) 자동 채우기</td>
+</tr>
+<tr>
+<td><code>enterkeyhint</code></td>
+<td>키보드 엔터 키 글자(다음·검색·보내기)</td>
+</tr>
+</tbody></table>
+<p>iOS Safari 는 글자 크기가 16px 보다 작은 입력칸을 누르면 화면을 자동으로 확대한다. 입력칸 글자를 16px 이상으로 두면 이 확대가 생기지 않는다. 확대를 막겠다고 뷰포트에 <code>user-scalable=no</code> 를 넣는 것은 글자를 키워 보는 사용자를 막으므로 피한다.</p>
+<p>키보드가 올라오면 화면 아래에 고정한 버튼이 키보드에 가려지거나 이상한 위치로 뜬다. 보이는 영역 크기는 <code>window.visualViewport</code> 로 알 수 있어, 그 높이에 맞춰 버튼 위치를 옮기는 식으로 처리한다. 입력칸이 많은 폼은 한 화면에 몰아 두기보다 단계를 나누는 편이 휴대폰에서 덜 답답하다.</p>

@@ -1,0 +1,175 @@
+<h2>스키마도 코드처럼 관리하기</h2>
+<p><strong>스키마</strong>는 DB 의 구조 — 테이블, 칸(컬럼), 인덱스, 제약 조건이다. 기능이 늘면 스키마도 바뀐다. 이것을 DB 에 접속해 <code>ALTER TABLE</code> 을 손으로 실행하는 방식으로 관리하면 곧 문제가 생긴다.</p>
+<ul>
+<li>개발 DB 에는 칸을 추가했는데 운영 DB 에는 깜빡했다 → 배포하자마자 오류.</li>
+<li>새 서버에 DB 를 다시 만들려는데 지금 구조가 어떤 명령들로 만들어졌는지 모른다.</li>
+<li>누가 언제 왜 이 인덱스를 만들었는지 기록이 없다.</li>
+</ul>
+<p><strong>스키마 마이그레이션</strong>은 스키마 변경을 <strong>차례로 번호 붙인 파일</strong>로 저장소에 두고, 도구가 DB 마다 &quot;어디까지 적용했는지&quot;를 기억해 아직 안 한 파일만 순서대로 실행하는 방식이다. Java 에서는 <strong>Flyway</strong>, Liquibase 가 흔하고, 다른 언어에도 같은 생각의 도구가 있다.</p>
+<h2>Flyway 의 동작</h2>
+<p>Flyway 는 <code>db/migration</code> 폴더의 SQL 파일을 이름 규칙으로 읽는다.</p>
+<pre><code class="language-text">db/migration/
+  V1__init.sql
+  V2__add_member_nickname.sql
+  V3__create_notes.sql
+  V4__index_notes_member.sql
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>부분</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>V</code></td>
+<td>버전 마이그레이션(한 번만 실행)</td>
+</tr>
+<tr>
+<td><code>4</code></td>
+<td>버전 번호 — 이 순서로 실행</td>
+</tr>
+<tr>
+<td><code>__</code></td>
+<td>밑줄 두 개로 번호와 설명을 나눔</td>
+</tr>
+<tr>
+<td><code>index_notes_member</code></td>
+<td>설명(사람이 읽는 용도)</td>
+</tr>
+</tbody></table>
+<p>앱이 시작할 때 Flyway 가 DB 의 <strong>기록 테이블</strong>(<code>flyway_schema_history</code>)을 본다. 이 테이블에는 적용한 버전, 설명, 파일 내용의 <strong>체크섬</strong>(내용에서 계산한 지문), 적용 시각, 성공 여부가 있다. 기록에 없는 버전만 번호 순으로 실행하고, 하나씩 끝날 때마다 기록을 남긴다.</p>
+<pre><code class="language-mermaid">flowchart LR
+  A[앱 시작] --&gt; B[기록 테이블 읽기]
+  B --&gt; C{적용 안 한 파일?}
+  C -- 있음 --&gt; D[번호 순 실행·기록]
+  D --&gt; E{체크섬 검사 통과?}
+  C -- 없음 --&gt; E
+  E -- 통과 --&gt; F[앱 계속 시작]
+  E -- 다름 --&gt; G[시작 실패]
+</code></pre>
+<p><strong>이미 적용한 파일은 절대 고치지 않는다.</strong> 내용을 고치면 체크섬이 기록과 달라져 Flyway 가 시작을 거부한다(검증 실패). 고친 내용이 이미 적용된 DB 에는 반영되지도 않는다. 잘못된 것을 바로잡으려면 <strong>새 번호의 파일</strong>로 고친다. 그래서 JPA 를 쓴다면 <code>ddl-auto=validate</code> 로 두어 엔티티와 실제 스키마가 맞는지만 검사하고, 구조 변경은 마이그레이션으로만 하는 조합이 흔하다(<code>update</code> 는 운영에서 예측할 수 없는 변경을 만든다).</p>
+<h2>되돌리기</h2>
+<p>배포한 앱이 문제가 있어 직전 버전으로 되돌렸다고 하자. 앱은 되돌아갔는데 <strong>스키마는 되돌아가지 않는다.</strong> 마이그레이션 도구 대부분은 자동 되돌리기가 없거나(Flyway 무료판의 undo 는 지원하지 않음) 있어도 믿기 어렵다. 칸을 지운 마이그레이션은 데이터까지 지웠으니 거꾸로 실행해도 데이터가 돌아오지 않는다.</p>
+<p>그래서 실무의 원칙은 <strong>&quot;앞으로만 고친다&quot;(roll forward)</strong> 와 <strong>&quot;옛 앱도 새 스키마에서 돌게 한다&quot;</strong> 이다.</p>
+<table>
+<thead>
+<tr>
+<th>변경</th>
+<th>옛 앱과 함께 돌 수 있나</th>
+<th>안전하게 하는 법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>칸 추가(NULL 허용 또는 기본값)</td>
+<td>된다 — 옛 앱은 모르는 칸을 무시</td>
+<td>그대로</td>
+</tr>
+<tr>
+<td>NOT NULL 칸 추가(기본값 없음)</td>
+<td>안 된다 — 옛 앱의 INSERT 가 실패</td>
+<td>기본값을 두거나 NULL 로 넣고 나중에 조인다</td>
+</tr>
+<tr>
+<td>칸 이름 바꾸기</td>
+<td>안 된다 — 옛 앱이 옛 이름을 찾음</td>
+<td>새 칸 추가 → 둘 다 쓰기 → 옮기기 → 옛 칸 제거</td>
+</tr>
+<tr>
+<td>칸·테이블 지우기</td>
+<td>안 된다</td>
+<td>코드에서 먼저 안 쓰게 배포한 뒤, 다음 배포에서 지우기</td>
+</tr>
+<tr>
+<td>인덱스 추가</td>
+<td>된다</td>
+<td>큰 테이블이면 잠금 시간 확인</td>
+</tr>
+</tbody></table>
+<p>이렇게 한 번에 바꾸지 않고 여러 배포에 나눠 바꾸는 것을 <strong>확장-축소</strong>(expand and contract) 방식이라 한다. 먼저 새 구조를 <strong>추가</strong>(확장)하고, 앱을 새 구조로 옮긴 뒤, 아무도 옛 구조를 안 쓰게 되면 <strong>제거</strong>(축소)한다. 그러면 어느 시점에 앱을 되돌려도 스키마와 맞는다.</p>
+<p>그래도 위험한 마이그레이션 전에는 <strong>백업</strong>을 받는다(10 목차). 데이터를 지우거나 바꾸는 마이그레이션은 백업이 유일한 되돌리기다.</p>
+<h2>큰 테이블과 운영 중 변경</h2>
+<p>작은 테이블에서는 <code>ALTER TABLE</code> 이 순식간이지만, 수백만 줄 테이블에서는 몇 분이 걸리고 그동안 <strong>테이블이 잠겨</strong> 읽기·쓰기가 막힐 수 있다. MariaDB·MySQL 은 많은 변경을 잠그지 않고 하는 방식(<code>ALGORITHM=INPLACE, LOCK=NONE</code>, 일부는 <code>INSTANT</code>)을 지원하지만, 변경 종류마다 다르므로 운영 크기의 복사본에서 먼저 시간을 재 본다.</p>
+<table>
+<thead>
+<tr>
+<th>주의</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>한 파일에 큰 변경 여러 개를 넣지 않는다</td>
+<td>중간에 실패하면 어디까지 됐는지 애매</td>
+</tr>
+<tr>
+<td>MySQL·MariaDB 의 DDL 은 트랜잭션으로 되돌려지지 않는다</td>
+<td>파일 중간에서 실패하면 앞 문장은 이미 적용 — 손으로 정리 필요</td>
+</tr>
+<tr>
+<td>대량 데이터 수정(UPDATE 수백만 줄)은 나눠서</td>
+<td>긴 잠금·복제 지연·로그 폭증</td>
+</tr>
+<tr>
+<td>실패한 마이그레이션은 기록에 실패로 남는다</td>
+<td>원인을 고치고 기록을 정리(repair)한 뒤 다시</td>
+</tr>
+</tbody></table>
+<p>PostgreSQL 은 DDL 도 트랜잭션 안에서 되돌릴 수 있어 이 점에서 편하다. 쓰는 DB 의 성질을 알아 두어야 한다.</p>
+<h2>여러 사람이 동시에 만들 때 — 번호 충돌</h2>
+<p>두 사람(또는 같은 저장소에서 동시에 일하는 두 작업)이 각자 브랜치에서 최신 번호가 <code>V7</code> 인 것을 보고 둘 다 <code>V8__...sql</code> 을 만들었다. 둘 다 병합하면 같은 버전이 두 개가 되어 Flyway 가 시작을 거부한다. 한쪽이 먼저 운영에 나갔다면 더 꼬인다.</p>
+<table>
+<thead>
+<tr>
+<th>대처</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>파일을 만들기 직전에 최신 번호 확인</td>
+<td>저장소 최신과 운영 기록 테이블 둘 다</td>
+</tr>
+<tr>
+<td>병합 전 CI 에서 마이그레이션 검사</td>
+<td>빈 DB 에 처음부터 모두 적용해 보기 — 충돌·문법 오류를 병합 전에</td>
+</tr>
+<tr>
+<td>번호 대신 시각을 버전으로</td>
+<td><code>V20261022_1530__...</code> 처럼 겹칠 일이 거의 없음</td>
+</tr>
+<tr>
+<td>순서 어긋남 허용 설정(<code>outOfOrder</code>)</td>
+<td>낮은 번호가 나중에 들어와도 적용 — 서로 독립적일 때만, 남용 금지</td>
+</tr>
+</tbody></table>
+<p>이미 운영에 적용된 번호와 겹쳤다면, 아직 적용 안 된 쪽의 파일 <strong>번호를 바꾼다</strong>(아직 어디에도 적용되지 않았으므로 바꿔도 된다). 이미 적용된 파일은 건드리지 않는다.</p>
+<h2>마이그레이션 파일 정리와 운영 습관</h2>
+<p>파일이 수백 개 쌓이면 새 DB 를 만들 때 처음부터 모두 실행하느라 느려진다. 이때 지금 스키마를 하나의 파일로 <strong>합치는</strong>(baseline, squash) 정리를 한다. 운영 DB 는 이미 다 적용되어 있으므로, 합친 파일이 다시 실행되지 않게 기준선(baseline)을 표시하거나 새 DB 로 옮기는 계획이 필요하다. 함부로 하면 운영 DB 와 기록이 어긋나므로 백업과 함께 신중히 한다.</p>
+<table>
+<thead>
+<tr>
+<th>습관</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>마이그레이션은 앱과 같은 저장소·같은 커밋에</td>
+<td>코드와 스키마가 함께 움직임</td>
+</tr>
+<tr>
+<td>운영과 같은 DB 종류·버전으로 테스트</td>
+<td>H2 같은 다른 DB 에서 통과해도 운영에서 실패</td>
+</tr>
+<tr>
+<td>데이터를 지우는 변경은 별도 배포로, 백업 뒤에</td>
+<td>되돌릴 수 없음</td>
+</tr>
+<tr>
+<td>운영 DB 에 손으로 DDL 을 치지 않음</td>
+<td>기록과 실제가 어긋남 — 꼭 했다면 같은 내용을 마이그레이션으로 남김</td>
+</tr>
+<tr>
+<td>시작 시 자동 적용 vs 따로 실행</td>
+<td>서버 한 대면 시작 시 자동이 단순, 여러 대면 한 곳에서만 따로 실행</td>
+</tr>
+</tbody></table>
+<p>앱 서버가 여러 대일 때 모두가 시작하면서 동시에 마이그레이션을 실행하려 하면 서로 부딪힌다. Flyway 는 잠금으로 하나만 실행하게 하지만, 배포 파이프라인에서 마이그레이션을 <strong>한 번만, 앱 교체 전에</strong> 실행하는 단계로 빼는 편이 명확하다.</p>

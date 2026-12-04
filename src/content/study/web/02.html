@@ -1,0 +1,180 @@
+<h2>의미 있는 HTML</h2>
+<p>HTML 태그는 모양이 아니라 <strong>의미</strong>를 적는 도구다. 전부 <code>&lt;div&gt;</code> 로 만들어도 CSS 로 똑같이 보이게 할 수 있지만, 스크린 리더·검색 엔진·브라우저 기본 동작은 태그의 의미를 보고 움직인다(16 접근성).</p>
+<table>
+<thead>
+<tr>
+<th>쓰임</th>
+<th>알맞은 태그</th>
+<th>div 로 만들면 잃는 것</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>누르면 동작</td>
+<td><code>&lt;button&gt;</code></td>
+<td>키보드 Enter·Space, 포커스, 역할 안내</td>
+</tr>
+<tr>
+<td>다른 페이지로 이동</td>
+<td><code>&lt;a href&gt;</code></td>
+<td>새 탭 열기, 주소 복사, 검색 엔진 링크 수집</td>
+</tr>
+<tr>
+<td>입력 묶음</td>
+<td><code>&lt;form&gt;</code> + <code>&lt;label&gt;</code></td>
+<td>Enter 로 제출, 라벨 누르면 입력칸 포커스</td>
+</tr>
+<tr>
+<td>페이지 구획</td>
+<td><code>&lt;header&gt;</code> <code>&lt;nav&gt;</code> <code>&lt;main&gt;</code> <code>&lt;footer&gt;</code></td>
+<td>스크린 리더의 구획 이동</td>
+</tr>
+<tr>
+<td>표 데이터</td>
+<td><code>&lt;table&gt;</code> <code>&lt;th&gt;</code></td>
+<td>행·열 머리글 읽어 주기</td>
+</tr>
+</tbody></table>
+<p>클릭 가능한 <code>&lt;div onClick&gt;</code> 은 마우스로는 되지만 키보드로는 닿지 않는다. &quot;버튼처럼 생긴 링크&quot;·&quot;링크처럼 생긴 버튼&quot; 은 모양만 바꾸고 태그는 동작에 맞춘다.</p>
+<h2>상자 모델과 display</h2>
+<p>모든 요소는 <strong>상자</strong>다. 안쪽부터 내용(content) → 안쪽 여백(padding) → 테두리(border) → 바깥 여백(margin) 순으로 감싼다. 기본값 <code>box-sizing: content-box</code> 에서 <code>width: 200px</code> 은 내용 폭만 뜻해, padding 20px·border 1px 을 더하면 실제 폭은 242px 이 된다. 그래서 대부분의 프로젝트는 처음에 다음 한 줄을 둔다.</p>
+<pre><code class="language-css">*, *::before, *::after { box-sizing: border-box; }   /* width 에 padding·border 포함 */
+</code></pre>
+<p><code>display</code> 는 상자가 흐름에서 어떻게 놓이는지 정한다.</p>
+<table>
+<thead>
+<tr>
+<th>값</th>
+<th>줄 차지</th>
+<th>width·height 적용</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>block</code></td>
+<td>한 줄 전체</td>
+<td>된다</td>
+<td>div, p, h1</td>
+</tr>
+<tr>
+<td><code>inline</code></td>
+<td>글자처럼 옆으로</td>
+<td>안 된다</td>
+<td>span, a, strong</td>
+</tr>
+<tr>
+<td><code>inline-block</code></td>
+<td>옆으로 놓이되</td>
+<td>된다</td>
+<td>배지, 아이콘 버튼</td>
+</tr>
+<tr>
+<td><code>flex</code> / <code>grid</code></td>
+<td>자신은 block, 자식 배치 방식을 바꿈</td>
+<td>된다</td>
+<td>레이아웃 틀</td>
+</tr>
+</tbody></table>
+<p>위아래로 이웃한 block 의 margin 은 더해지지 않고 큰 쪽 하나만 남는다(<strong>마진 상쇄</strong>). flex·grid 자식끼리는 상쇄되지 않으므로 간격은 <code>gap</code> 으로 주는 편이 예측하기 쉽다.</p>
+<h2>Flexbox 와 Grid</h2>
+<p><strong>Flexbox</strong> 는 한 방향(가로 또는 세로)으로 늘어놓는 도구, <strong>Grid</strong> 는 행과 열 두 방향을 함께 짜는 도구다.</p>
+<pre><code class="language-css">.toolbar { display: flex; align-items: center; gap: 8px; }
+.toolbar .spacer { flex: 1; }                 /* 남은 공간을 모두 차지 → 뒤 버튼이 오른쪽 끝으로 */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+</code></pre>
+<ul>
+<li><code>justify-content</code> 는 <strong>주축</strong>(flex-direction 방향), <code>align-items</code> 는 <strong>교차축</strong> 정렬이다. <code>flex-direction: column</code> 이면 둘의 방향이 바뀐다.</li>
+<li><code>flex: 1</code> 은 &quot;남는 공간을 나눠 가진다&quot; 는 뜻이다. 그런데 긴 글자가 든 flex 자식은 기본 <code>min-width: auto</code> 때문에 내용보다 줄어들지 않아 부모를 뚫고 나간다. 말줄임(<code>text-overflow: ellipsis</code>)이 안 먹으면 그 자식에 <code>min-width: 0</code> 을 준다. 실무에서 가장 자주 만나는 flex 함정이다.</li>
+<li>Grid 의 <code>repeat(auto-fill, minmax(220px, 1fr))</code> 는 미디어 쿼리 없이 &quot;220px 이상인 칸을 들어가는 만큼&quot; 만들어 폭에 따라 3열·2열·1열로 바뀐다.</li>
+</ul>
+<h2>position 과 쌓임 순서</h2>
+<table>
+<thead>
+<tr>
+<th>값</th>
+<th>기준</th>
+<th>흐름에서 자리</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>static</code></td>
+<td>—</td>
+<td>차지</td>
+<td>기본값</td>
+</tr>
+<tr>
+<td><code>relative</code></td>
+<td>원래 자리</td>
+<td>차지</td>
+<td>자식 absolute 의 기준점 만들기</td>
+</tr>
+<tr>
+<td><code>absolute</code></td>
+<td>position 이 static 이 아닌 가장 가까운 조상</td>
+<td>빠짐</td>
+<td>배지, 드롭다운</td>
+</tr>
+<tr>
+<td><code>fixed</code></td>
+<td>화면(뷰포트)</td>
+<td>빠짐</td>
+<td>상단 고정 바, 토스트</td>
+</tr>
+<tr>
+<td><code>sticky</code></td>
+<td>스크롤 부모</td>
+<td>차지</td>
+<td>스크롤하면 붙는 표 머리글</td>
+</tr>
+</tbody></table>
+<p><code>z-index</code> 는 같은 <strong>쌓임 맥락(stacking context)</strong> 안에서만 비교된다. 부모에 <code>transform</code>·<code>opacity &lt; 1</code>·<code>position + z-index</code> 가 있으면 새 맥락이 생겨, 자식의 <code>z-index: 9999</code> 도 부모 밖의 요소 위로 올라가지 못한다. 모달이 다른 요소 아래로 깔리면 숫자를 올리기 전에 조상의 쌓임 맥락부터 본다. 그래서 모달·토스트는 보통 <code>&lt;body&gt;</code> 바로 아래(React 의 portal)에 그린다. <code>sticky</code> 가 안 붙으면 조상 중 <code>overflow: hidden</code> 이 있는지 확인한다.</p>
+<h2>반응형과 단위</h2>
+<p>휴대폰 브라우저는 <code>&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;</code> 가 없으면 980px 화면인 척 그린 뒤 축소해 보여 준다. 반응형의 출발점이 이 한 줄이다(Next.js 는 기본으로 넣어 준다).</p>
+<pre><code class="language-css">.layout { display: grid; grid-template-columns: 240px 1fr; }
+@media (max-width: 768px) {            /* 768px 이하 화면에서만 */
+  .layout { grid-template-columns: 1fr; }
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>단위</th>
+<th>기준</th>
+<th>알맞은 곳</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>px</code></td>
+<td>고정</td>
+<td>테두리, 아주 작은 간격</td>
+</tr>
+<tr>
+<td><code>rem</code></td>
+<td>루트 글자 크기(보통 16px)</td>
+<td>글자 크기·여백 — 사용자가 브라우저 글자 크기를 키우면 함께 커진다</td>
+</tr>
+<tr>
+<td><code>em</code></td>
+<td>자기(부모) 글자 크기</td>
+<td>글자에 비례하는 아이콘·패딩</td>
+</tr>
+<tr>
+<td><code>%</code></td>
+<td>부모 크기</td>
+<td>폭</td>
+</tr>
+<tr>
+<td><code>vw</code>·<code>vh</code>·<code>dvh</code></td>
+<td>화면 크기</td>
+<td>전체 화면 영역 — 모바일 주소창 때문에 <code>100vh</code> 가 넘칠 때 <code>100dvh</code></td>
+</tr>
+</tbody></table>
+<h2>캐스케이드와 테마 변수</h2>
+<p>같은 요소에 규칙이 여러 개 걸리면 <strong>명시도</strong>(id &gt; class·속성·가상 클래스 &gt; 태그)와 뒤에 온 순서로 이긴 쪽이 정해진다. <code>!important</code> 로 이기면 다음에 또 <code>!important</code> 를 써야 해 끝이 없으므로, 선택자를 단순하게 유지하는 편이 낫다.</p>
+<p>색·간격은 <strong>CSS 변수(사용자 정의 속성)</strong> 로 한곳에 두면 다크 모드 같은 테마 전환이 쉬워진다.</p>
+<pre><code class="language-css">:root { --bg: #ffffff; --text: #1f2328; }
+@media (prefers-color-scheme: dark) { :root { --bg: #16181d; --text: #e6e6e6; } }
+:root[data-theme=&quot;dark&quot;] { --bg: #16181d; --text: #e6e6e6; }   /* 사용자가 직접 고른 경우 */
+body { background: var(--bg); color: var(--text); }
+</code></pre>
+<p>컴포넌트는 <code>var(--text)</code> 만 쓰고 실제 색은 몰라도 된다. 테마 값을 바꾸면 페이지 전체가 한 번에 바뀐다.</p>
