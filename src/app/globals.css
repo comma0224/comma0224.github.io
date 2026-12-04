@@ -1,0 +1,620 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* 다크 모드: <html class="dark">(lib/theme.ts 가 기기 설정·사용자 선택에 따라 붙인다). 그 안에서 한 부분만 밝게 그릴 땐 class="light" */
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.light, .light *)));
+
+@theme inline {
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  /* 코드 글꼴 — 한글(주석·이름표)은 고정폭 글꼴에 없어서 Pretendard 로 이어 받는다(없으면 네모로 깨짐) */
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", "Pretendard Variable", Pretendard, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-text: var(--primary-text);
+  --color-logo-1: var(--logo-1);
+  --color-logo-2: var(--logo-2);
+  --color-logo-3: var(--logo-3);
+  --color-primary-icon: var(--c-icon);
+  --color-tint: var(--tint);
+  --color-tint-soft: var(--tint-soft);
+  --color-tint-text: var(--tint-text);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-disabled-foreground: var(--disabled-foreground);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-border: var(--warning-border);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  /* 메이플 잠재 등급(게임 색 — 테마와 상관없이 같음). 상태 색과 같은 값을 빌리지만 '상태'가 아니라 이름을 따로 둔다 */
+  --color-grade-rare: var(--info);
+  --color-grade-rare-border: var(--info-border);
+  --color-grade-epic: var(--grade-epic);
+  --color-grade-unique: var(--warning);
+  --color-grade-unique-border: var(--warning-border);
+  --color-grade-legendary: var(--grade-legendary);
+  --color-grade-legendary-border: var(--chart-3);
+  /* 메이플 보스 난이도 배지 — 게임 보스 고르기 창 색(사용자 11-03), 모드·테마와 상관없이 그대로(채움·테두리·글자) */
+  --color-boss-easy: #8b9196;
+  --color-boss-easy-border: #5e6468;
+  --color-boss-normal: #3b9db8;
+  --color-boss-normal-border: #2b7f95;
+  --color-boss-hard: #d14c74;
+  --color-boss-hard-border: #a83357;
+  --color-boss-chaos: #3d3939;
+  --color-boss-chaos-border: #1e1c1c;
+  --color-boss-chaos-text: #f2e2c2;
+  --color-boss-extreme: #3a2f2f;
+  --color-boss-extreme-border: #e0482f;
+  --color-boss-extreme-text: #ff6b4e;
+
+  /* 모서리는 어디서나 4px(사용자 결정) — shadcn 부품이 쓰는 크기 이름을 모두 4px 로 묶는다. 동그라미(rounded-full)만 예외 */
+  --radius-xs: 4px;
+  --radius-sm: 4px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --radius-3xl: 4px;
+  --radius-4xl: 4px;
+
+  /* 그림자 없음(사용자 결정) — 구분은 테두리로. 부품이 shadow-* 를 써도 그려지지 않게 */
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
+  --shadow-lg: 0 0 #0000;
+  --shadow-xl: 0 0 #0000;
+  --shadow-2xl: 0 0 #0000;
+
+  /* 아주 작은 글자(10px) — 아이콘 위 숫자·배지·그래프 눈금처럼 자리가 좁은 곳만. 그보다 작게도, 9·11px 처럼 따로도 적지 않는다 */
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: 0.875rem;
+
+  /* 간격은 4·8·16·24px 네 단계(이름으로 쓴다: gap-inline, p-group …) */
+  --spacing-tight: 4px;
+  --spacing-inline: 8px;
+  --spacing-group: 16px;
+  --spacing-section: 24px;
+}
+
+/* 색 테마(사용자 11-17) — 라벤더(기본)·하늘·새싹·복숭아·모노, 쨍한 파스텔. <html data-color="…"> 로 고르고(lib/theme.ts), 없으면 라벤더. 테마 메뉴의 색 점은 점마다 data-color 를 붙여 여기 값을 그대로 쓴다(그래서 라벤더도 이름으로 고를 수 있게 둠).
+   채움(버튼·배지 바탕)과 안 채운 글자(링크·강조 글자·포커스 테두리)의 색을 나눈다 — 명암 4.5:1 은 밝기로 정해져서 채도를 올려도 지켜진다.
+   --c 밝은 화면 채움(파스텔 — 위에 검은 글자, 10:1 남짓) · --c-text 밝은 화면 글자(흰 바탕에서 4.5:1 을 넘는 가장 밝은 값, 그 밝기에서 가장 쨍하게)
+   --c-dark·--c-text-dark 어두운 화면(검은 글자도, 어두운 바탕 위 글자로도 4.5:1) · --c-soft·--c-soft-dark 고른 칸 바탕
+   색상(끝 숫자)은 로고 시작색 --logo-1 의 색상과 같다(사용자 11-18 — 메인 색을 로고에 맞춤)
+   --c-icon 도구 아이콘·테마 메뉴의 색 점(사용자 11-18) — 로고 시작색 그대로. 라벤더·모노만 흰 바탕에서 흐려 조금 진한 색을 따로 골랐다(모노는 어두운 화면에서 은색). 연해서 글자엔 못 쓴다
+   --logo-1·2·3 헤더 로고·사이트 이름의 그라데이션(왼쪽 위 → 오른쪽 아래, 옛 사이트 색 — 사용자 11-18). 2 는 가운데 색 — 따로 안 적으면 1·3 을 섞은 색 */
+:root,
+[data-color="lavender"] {
+  --c: oklch(0.84 0.089 295.7);
+  --c-text: oklch(0.595 0.25 295.7);
+  --c-dark: oklch(0.8 0.113 295.7);
+  --c-text-dark: oklch(0.8 0.113 295.7);
+  --c-soft: oklch(0.96 0.019 295.7);
+  --c-soft-dark: oklch(0.28 0.05 295.7);
+  --logo-1: #b79bff;
+  --c-icon: #b26bf0;
+  --logo-3: #ff81bd;
+}
+/* 가운데 색은 1·3 을 섞은 색 — 색 점처럼 data-color 를 붙인 곳에서도 그 테마의 1·3 으로 다시 계산되게 여기 따로(복숭아만 아래에서 덮는다) */
+:root,
+[data-color] {
+  --logo-2: color-mix(in srgb, var(--logo-1), var(--logo-3));
+}
+[data-color="sky"] {
+  --c: oklch(0.84 0.084 245.6);
+  --c-text: oklch(0.565 0.144 245.6);
+  --c-dark: oklch(0.8 0.107 245.6);
+  --c-text-dark: oklch(0.8 0.107 245.6);
+  --c-soft: oklch(0.96 0.019 245.6);
+  --c-soft-dark: oklch(0.28 0.05 245.6);
+  --logo-1: #37aaff;
+  --c-icon: var(--logo-1);
+  --logo-3: #b79bff;
+}
+[data-color="sprout"] {
+  --c: oklch(0.84 0.13 134.4);
+  --c-text: oklch(0.55 0.158 134.4);
+  --c-dark: oklch(0.8 0.14 134.4);
+  --c-text-dark: oklch(0.8 0.18 134.4);
+  --c-soft: oklch(0.96 0.025 134.4);
+  --c-soft-dark: oklch(0.28 0.05 134.4);
+  --logo-1: #6bc01a;
+  --c-icon: var(--logo-1);
+  --logo-3: #37aaff;
+}
+[data-color="peach"] {
+  --c: oklch(0.84 0.097 48.9);
+  --c-text: oklch(0.58 0.155 48.9);
+  --c-dark: oklch(0.8 0.125 48.9);
+  --c-text-dark: oklch(0.8 0.125 48.9);
+  --c-soft: oklch(0.96 0.021 48.9);
+  --c-soft-dark: oklch(0.28 0.05 48.9);
+  --logo-1: #f4925b;
+  --c-icon: var(--logo-1);
+  --logo-2: color-mix(in srgb, #f4925b 65%, #ff81bd); /* 주황 → 분홍 → 보라 */
+  --logo-3: #b79bff;
+}
+[data-color="mono"] {
+  --c: oklch(0.84 0 0);
+  --c-text: oklch(0.3 0 0);
+  --c-dark: oklch(0.8 0 0);
+  --c-text-dark: oklch(0.8 0 0);
+  --c-soft: oklch(0.95 0 0);
+  --c-soft-dark: oklch(0.28 0 0);
+  --logo-1: #c4c9d2;
+  --c-icon: #4b5563;
+  --logo-3: #4b5563;
+}
+/* 모노 로고는 어두운 화면에서 거꾸로(진회색 → 은색) — 끝이 어두우면 바탕에 묻힌다 */
+.dark[data-color="mono"],
+.dark [data-color="mono"] {
+  --logo-1: #6b7280;
+  --c-icon: #c4c9d2;
+  --logo-3: #e1e4e9;
+}
+
+/* 요소에 붙인 색(data-color 를 그 요소에만 — 메모 카드·일정 막대·색 칸): 화면 모드에 맞는 값을 그 요소에서 골라 둔다.
+   화면은 bg-tint(채움)·bg-tint-soft(옅은 바탕)·border-tint-text(글자·테두리) 만 쓴다 — --c-* 와 dark: 를 직접 고르지 않는다(사용자 11-21).
+   --primary 를 여기서 다시 풀지 않는 까닭: 그 요소 안의 버튼·링크(메모 편집기 도구 줄)까지 그 색으로 바뀐다.
+   순서가 뜻이다 — 뒤 줄이 앞 줄을 이긴다(어두운 화면 안의 .light 상자는 밝은 값) */
+:root,
+.light,
+[data-color] {
+  --tint: var(--c);
+  --tint-soft: var(--c-soft);
+  --tint-text: var(--c-text);
+}
+.dark,
+.dark [data-color] {
+  --tint: var(--c-dark);
+  --tint-soft: var(--c-soft-dark);
+  --tint-text: var(--c-text-dark);
+}
+.light[data-color],
+.light [data-color] {
+  --tint: var(--c);
+  --tint-soft: var(--c-soft);
+  --tint-text: var(--c-text);
+}
+
+/* 색 — 글자는 배경과 명암비 4.5:1 이상(WCAG AA). 메인 색은 화면의 10% 정도만(60-30-10) */
+:root,
+.light {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.21 0 0);
+  /* 같은 색은 값을 한 번만 적고 나머지는 가리킨다(사용자 11-18 — 따로 적으면 어긋남) */
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --primary: var(--c);
+  --primary-foreground: var(--foreground); /* 파스텔 채움 위는 검은 글자 */
+  --primary-soft: var(--c-soft); /* 고른 칸 바탕 */
+  --primary-text: var(--c-text); /* 안 채운 곳(링크·강조 글자·포커스 테두리)의 메인 색 — 흰 바탕에서 4.5:1 */
+  --muted: oklch(0.97 0 0); /* 회색 채움은 hover·비활성 같은 상태에만 */
+  --muted-foreground: oklch(0.5 0 0); /* 흰 바탕에서 6:1 */
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  /* 상태 색 — 위험·경고·알림(사용자 11-18, 옛 사이트 값). 테마와 상관없이 같다. 글자(바탕에서 4.5:1)·옅은 바탕·테두리 셋 */
+  --danger: #d30d35;
+  --danger-soft: #fee8ed;
+  --danger-border: #fbc7d1;
+  --warning: #916006;
+  --warning-soft: #fdeccc;
+  --warning-border: #face7d;
+  --info: #116cbd;
+  --info-soft: #e1effc;
+  --info-border: #b5d8f8;
+  /* 그래프 선 색 셋(파랑·주황·청록) — 테마와 상관없이 같다. 색약에서도 서로 구분되는 묶음이라 순서대로만 쓰고 넷째는 만들지 않는다(그래프를 나눈다) */
+  --chart-1: #2a78d6;
+  --chart-2: #eb6834;
+  --chart-3: #1baf7a;
+  --grade-legendary: #15865e; /* 메이플 잠재 레전드리 글자 — chart-3 과 같은 색감, 흰 바탕 4.5:1(사용자 11-21) */
+  --grade-epic: oklch(0.595 0.25 295.7); /* 에픽 보라 — 라벤더 글자색, 테마를 바꿔도 보라(메인 색을 쓰면 하늘 테마에서 레어와 같은 파랑) */
+  --destructive: var(--danger); /* shadcn 부품이 쓰는 이름 — 위험 색과 같다 */
+  --border: oklch(0.91 0 0);
+  --input: oklch(0.65 0 0); /* 입력칸 테두리는 칸을 알아볼 수 있게 3:1(WCAG 1.4.11) — 구분선(--border)은 꾸밈이라 연하게 */
+  --ring: var(--primary-text);
+  --disabled-foreground: oklch(0.72 0 0); /* 못 누르는·못 고치는 칸 글자 — 연한 회색(옛 사이트처럼, 사용자 11-18). 바탕은 --muted */
+}
+
+.dark {
+  --background: oklch(0.17 0 0);
+  --foreground: oklch(0.95 0 0);
+  --popover: oklch(0.2 0 0); /* 메뉴·고르기 펼침은 바탕보다 살짝 밝게(떠 보이게) */
+  --primary: var(--c-dark);
+  --primary-foreground: var(--background); /* 밝은 파스텔 채움 위는 어두운 글자 */
+  --primary-soft: var(--c-soft-dark);
+  --primary-text: var(--c-text-dark);
+  --muted: oklch(0.25 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --danger: #faabbb;
+  --danger-soft: #3f2127;
+  --danger-border: #7e434e;
+  --warning: #f7b53a;
+  --warning-soft: #312819;
+  --warning-border: #635233;
+  --info: #92c6f5;
+  --info-soft: #1e2b37;
+  --info-border: #3d576f;
+  --chart-1: #3987e5;
+  --chart-2: #d95926;
+  --chart-3: #199e70;
+  --grade-legendary: var(--chart-3);
+  --grade-epic: oklch(0.8 0.113 295.7);
+  --destructive: var(--danger);
+  --border: oklch(0.3 0 0);
+  --input: oklch(0.5 0 0);
+  --disabled-foreground: oklch(0.48 0 0);
+  /* 다른 색을 가리키는 이름은 여기서 다시 적어야 어두운 값을 따른다(가리키는 값은 적힌 곳에서 정해져 물려받기 때문) */
+  --popover-foreground: var(--foreground);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --ring: var(--primary-text);
+}
+
+/* 테마를 바꾸는 순간만 요소의 색 애니메이션을 끈다(lib/theme.ts apply) — 안 끄면 그 요소만 천천히 따라와 늦게 바뀜 */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
+/* 사이드바 화면(components/layout/side-layout.tsx)·윈도우 앱 창용 화면(data-bare) — 가운데 폭 제한·안쪽 여백 없이 화면을 다 쓴다(여백은 사이드바·내용이 저마다).
+   세로로도 늘려 사이드바 세로선이 헤더 아래선부터 푸터 위선까지 이어진다.
+   숨긴 화면은 빼고 본다 — cacheComponents 는 떠난 화면을 지우지 않고 display: none 으로 숨겨 두어서(React Activity),
+   메일에서 첫 화면으로 가면 숨은 메일 화면 때문에 첫 화면까지 폭이 풀렸다(11-20, 새로고침하면 나음) */
+main:has([data-full]:not([style*="display: none"], [style*="display: none"] *)),
+html[data-bare] body > main {
+  display: flex;
+  max-width: none;
+  flex-direction: column;
+  padding: 0;
+}
+@media (width >= 48rem) {
+  /* 접기(옛 사이트처럼 스르륵) — 칸이 좁아지면서(손잡이가 왼쪽 끝에서 8px 떨어져 선 가운데에 걸치는 폭 = 8 + 손잡이 반 12) 안의 메뉴는 왼쪽으로 미끄러져 들어가고, 다 들어간 뒤 visibility 로 감춘다(펼 땐 바로 보이게).
+     세로선은 남아 화살표가 펼쳤을 때처럼 선 가운데에 걸친다(사용자 11-19 — 왼쪽 끝 탭·아이콘 줄과 비교해 고름). 메뉴는 폭을 고정해(w-48) 줄바꿈 없이 통째로 움직인다 */
+  .side-bar {
+    transition:
+      width 200ms ease,
+      padding 200ms ease;
+  }
+  .side-bar > * {
+    transition:
+      transform 200ms ease,
+      visibility 0s;
+  }
+  html[data-sidebar="collapsed"] .side-bar {
+    width: calc(var(--spacing-inline) + 0.75rem);
+    padding-right: 0;
+    padding-left: 0;
+    overflow: hidden;
+  }
+  html[data-sidebar="collapsed"] .side-bar > * {
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 200ms ease,
+      visibility 0s 200ms;
+  }
+}
+/* 사이드바 메뉴가 화면보다 길 때의 스크롤 막대(side-layout.tsx) — 얇게, 마우스를 올렸을 때만(사용자 11-20 — 기본 막대·페이지와 함께 스크롤과 비교해 고름) */
+.side-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.side-scroll:hover {
+  scrollbar-color: var(--color-border) transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .side-bar,
+  .side-bar > *,
+  html[data-sidebar="collapsed"] .side-bar > * {
+    transition: none;
+  }
+}
+
+/* 윈도우 앱 창용 화면(lib/desktop-app.ts BARE_PATH) — 사이트 틀(헤더·푸터·돌고 있는 도구 표시) 없이 창을 꽉 채운다 */
+html[data-bare] body > header,
+html[data-bare] body > footer,
+html[data-bare] [data-site-only] {
+  display: none;
+}
+/* 캘린더 위젯 — 바탕 없이(앱 창이 투명이라 바탕화면이 비친다). 바탕색은 위젯 상자가 투명도와 함께 칠한다 */
+html[data-bare="widget"],
+html[data-bare="widget"] body {
+  background: transparent;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* 범위 막대(components/range.tsx, 옛 사이트 모양 — 사용자 11-18): 트랙 6px·채운 만큼 메인 채움, 손잡이 16px 네모(바탕색 테두리 2px).
+   채운 비율은 --range-fill(0~100%) — 크롬·사파리는 트랙 그라데이션, 파이어폭스는 progress */
+@layer components {
+  .range {
+    width: 100%;
+    min-width: 0;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+    --range-fill: 0%;
+  }
+  .range:focus {
+    outline: none;
+  }
+  .range:disabled {
+    cursor: not-allowed;
+  }
+  .range::-webkit-slider-runnable-track {
+    height: 6px;
+    border: 1px solid var(--input);
+    border-radius: 1px; /* 높이 6px 막대라 4px 은 양 끝이 반원, 2px 도 둥글어 보인다 — 1px(사용자 11-18) */
+    background: linear-gradient(90deg, var(--primary) 0 var(--range-fill), var(--muted) var(--range-fill) 100%);
+  }
+  .range::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border: 2px solid var(--background);
+    border-radius: 4px;
+    background: var(--primary-text);
+    transition: transform 150ms ease;
+  }
+  .range::-moz-range-track {
+    height: 6px;
+    border: 1px solid var(--input);
+    border-radius: 1px;
+    background: var(--muted);
+  }
+  .range::-moz-range-progress {
+    height: 6px;
+    border-radius: 1px;
+    background: var(--primary);
+  }
+  .range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--background);
+    border-radius: 4px;
+    background: var(--primary-text);
+  }
+  .range:hover:not(:disabled)::-webkit-slider-thumb {
+    transform: scale(1.1);
+  }
+  .range:focus-visible::-webkit-slider-thumb {
+    outline: 3px solid color-mix(in oklch, var(--ring) 50%, transparent);
+    outline-offset: 1px;
+  }
+  .range:focus-visible::-moz-range-thumb {
+    outline: 3px solid color-mix(in oklch, var(--ring) 50%, transparent);
+  }
+  .range:disabled::-webkit-slider-thumb {
+    background: var(--disabled-foreground);
+  }
+  .range:disabled::-moz-range-thumb {
+    background: var(--disabled-foreground);
+  }
+}
+
+/* 서식 글(components/rich-text) — 보기와 편집기가 같은 모양 */
+@layer components {
+  .rich-text {
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .rich-text > * + * {
+    margin-top: var(--spacing-inline);
+  }
+  /* 문단끼리(Enter 로 이어 쓴 줄)는 좁게 — 제목·목록·표·인용 앞뒤는 inline 그대로 */
+  .rich-text > p + p {
+    margin-top: var(--spacing-tight);
+  }
+  .rich-text h2 {
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .rich-text a {
+    color: var(--primary-text);
+    text-decoration: underline;
+  }
+  .rich-text ul {
+    list-style: disc;
+    padding-left: var(--spacing-group);
+  }
+  .rich-text ol {
+    list-style: decimal;
+    padding-left: var(--spacing-group);
+  }
+  .rich-text li + li,
+  .rich-text li > ul,
+  .rich-text li > ol {
+    margin-top: var(--spacing-tight);
+  }
+  .rich-text ul:has(> li > input[type="checkbox"]:first-child) {
+    list-style: none;
+    padding-left: 0;
+  }
+  .rich-text input[type="checkbox"] {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin-right: var(--spacing-inline);
+    vertical-align: -3px;
+    appearance: none;
+    border: 1px solid var(--input);
+    border-radius: 4px;
+    background: var(--background) no-repeat center / 11px 11px;
+    cursor: pointer;
+  }
+  .rich-text input[type="checkbox"]:checked {
+    border-color: var(--primary);
+    background-color: var(--primary);
+    /* 체크는 채움 위 글자색(검정) — 공통 체크 부품과 같게 */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23222' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' d='M2 8.5l3.5 3.5 8-8'/%3E%3C/svg%3E");
+  }
+  .rich-text input[type="checkbox"]:disabled {
+    cursor: default;
+  }
+  .rich-text blockquote {
+    border-left: 4px solid var(--border);
+    padding-left: var(--spacing-group);
+    color: var(--muted-foreground);
+  }
+  .rich-text code {
+    border-radius: 4px;
+    background: var(--muted);
+    padding: 0 var(--spacing-tight);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .rich-text pre {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: var(--spacing-group);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    white-space: pre-wrap;
+  }
+  .rich-text pre code {
+    background: transparent;
+    padding: 0;
+  }
+  .rich-text table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  /* 좁은 화면에서 열이 많은 표가 화면 전체를 옆으로 밀지 않게 표 안에서만 가로로 */
+  @media (width < 48rem) {
+    .rich-text table {
+      display: block;
+      overflow-x: auto;
+    }
+  }
+  .rich-text th,
+  .rich-text td {
+    min-width: 3rem;
+    border: 1px solid var(--border);
+    padding: var(--spacing-tight) var(--spacing-inline);
+    vertical-align: top;
+  }
+  .rich-text th {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    text-align: left;
+  }
+  .rich-text hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+  /* 편집기 — 비었을 때 안내 문구(aria-placeholder) */
+  .rich-text-editor {
+    position: relative;
+    outline: none;
+  }
+  .rich-text-editor[data-empty]::before {
+    content: attr(aria-placeholder);
+    position: absolute;
+    top: var(--spacing-group);
+    left: var(--spacing-group);
+    color: var(--muted-foreground);
+    pointer-events: none;
+  }
+  /* 위키 문서($wiki wiki-doc) — 서식 글 위에 단락 번호·작은 제목·위키 링크만 더한다.
+     CSS 모듈의 :global() 은 Tailwind 변환을 거치며 글자 그대로 나가 브라우저가 버려서(11-21) 여기에 둔다 */
+  .wiki-doc h2 {
+    margin-top: var(--spacing-section);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: var(--spacing-tight);
+    scroll-margin-top: var(--spacing-group);
+  }
+  .wiki-doc h3 {
+    margin-top: var(--spacing-group);
+    font-size: 16px;
+    font-weight: 700;
+    scroll-margin-top: var(--spacing-group);
+  }
+  .wiki-doc > :first-child {
+    margin-top: 0;
+  }
+  .wiki-doc .wiki-num {
+    color: var(--primary-text);
+    text-decoration: none;
+  }
+  .wiki-doc .wiki-link {
+    text-decoration: none;
+  }
+  .wiki-doc .wiki-link:hover {
+    text-decoration: underline;
+  }
+  /* 없는 문서 — 누르면 만들기(나무위키의 빨간 링크) */
+  .wiki-doc .wiki-missing {
+    color: var(--destructive);
+  }
+}
+
+/* 스크롤바 — 옛 사이트처럼 얇게(사용자 11-19 — 앱 메모 목록의 Windows 기본 막대가 굵고 위아래 화살표가 있어 어색했다). 사이트·앱 창 같이.
+   화면 전체(html)는 표준 얇은 막대, 안쪽 스크롤 칸(목록 등)은 6px 둥근 막대 — html 의 scrollbar-color 가 물려 내려가면 Chrome 이 아래 꾸밈 대신
+   Windows 기본 막대를 그려서 안쪽은 auto 로 끊는다(옛 사이트 11-07). 색은 입력칸 테두리(눈에 보이되 튀지 않게), 올리면 메인 색 */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-input) transparent;
+}
+html * {
+  scrollbar-color: auto;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-input);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-primary);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
